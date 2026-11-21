@@ -8,6 +8,11 @@
 
 <!--
   MODUL: personen_editor.html
+  ÄNDERUNG 19.11.2026, 10:38 (Personalakte Lieferung B): Der Speichern-Knopf baut die
+         Daten nicht mehr selbst, sondern über ../bos_personen_schreiben.js —
+         derselbe Schreibweg wie in der Personalakte. Geschrieben wird dasselbe
+         wie vorher (Vergleich alte/neue Seite: konten/_PRUEF_personalakte_werkzeuge/).
+         Sonst nichts geändert.
   ZWECK: Verwaltet die SchichtPlaner-Personenliste — Planungsattribute
          (Status, Stammschicht, Arbeitstage, Sperren, Konto-Verknüpfung)
          in Firestore, aber bewusst OHNE Namen dort. Vor- UND Nachname
@@ -239,6 +244,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../bos_firebase_config.js"></script>
 <script src="../bos_namen.js"></script>
+<script src="../bos_personen_schreiben.js"></script>
 <script src="../bos_theme_sync.js"></script>
 <script src="../bos_density_sync.js"></script>
 <link rel="stylesheet" href="../bos_design_tokens.css">
@@ -595,6 +601,7 @@
     // bearbeitete Person nichts tun. Seit Schritt 8 gibt es hier auch
     // keinen Namen mehr (Namen: Kontenverwaltung, Reiter „Namen“).
     if (!bearbeiteteId) { alert('Neue Personen legt die Kontenverwaltung an (Reiter „Namen“). Hier bitte zuerst eine Person aus der Liste wählen.'); return; }
+    if (!window.BOS_PERSONEN_SCHREIBEN) { alert('Speichern nicht möglich — nichts geschrieben: bos_personen_schreiben.js ist nicht geladen. Die App ganz schließen und neu öffnen.'); return; }
 
     var arbeitstageAktiv = Array.from(document.querySelectorAll('#fArbeitstage .chip.active')).map(function (c) { return c.dataset.tag; });
     // Ohne diese Rückfrage liess sich eine Person mit arbeitstage:[] anlegen
@@ -603,47 +610,29 @@
     if (!arbeitstageAktiv.length) {
       if (!confirm('Es ist KEIN Arbeitstag ausgewählt.\n\nDie Person würde damit an keinem einzigen Tag eingeplant werden können. Ist das wirklich gewollt?\n\nAbbrechen und Tage auswählen ist normalerweise richtig.')) return;
     }
-    var arbeitstage = arbeitstageAktiv.length < 7 ? arbeitstageAktiv : undefined;
     var freieTagOptionenAktiv = Array.from(document.querySelectorAll('#fFreieTagOptionen .chip.active')).map(function (c) { return c.dataset.tag; });
     var gesperrteSchichten = Array.from(document.querySelectorAll('#fGesperrt .chip.active')).map(function (c) { return c.dataset.schicht; });
 
     var id = bearbeiteteId;
-    // 26.09.2026: Verknüpfung ändert nur die Kontenverwaltung (Admin). Hier
-    // wird der vorhandene Wert unverändert mitgeschrieben — die Regel lässt
-    // eine Änderung durch das normale Konto ohnehin nicht zu.
-    var bosKontoId = (bearbeitetePerson && bearbeitetePerson.bosKontoId) || null;
-    var teilbereich = document.getElementById('fTeilbereich').value || null;
-    var maxSonntageRoh = document.getElementById('fMaxSonntage').value;
-    var maxSonntageProMonat = maxSonntageRoh === '' ? null : Math.max(0, parseInt(maxSonntageRoh, 10) || 0);
-
-    var daten = {
+    // 19.11.2026 (Personalakte Lieferung B): Was aus den Feldern in die
+    // Datenbank geht, baut bos_personen_schreiben.js — derselbe Weg wie in
+    // der Personalakte. Die Regeln dazu stehen dort im Kopf: Stammschicht
+    // und Teilbereich leer = null, Arbeitstage nur bei weniger als sieben
+    // (C-2), einsatzfaehig übernehmen statt überschreiben (C-7),
+    // imSchichtplan nur bei Änderung (#59), nie bosKontoId.
+    var ohneKonto = window.BOS_PERSONEN_SCHREIBEN.ausFormular({
       status: document.getElementById('fStatus').value,
       abteilung: document.getElementById('fAbteilung').value,
-      teilbereich: teilbereich,
-      // Leer bedeutet "noch nicht festgelegt" und wird als null geschrieben,
-      // nicht als "" -- damit die Liste weiterhin "Stammschicht offen"
-      // anzeigt und T-48 seine Handhabe behält. Gleiches Muster wie
-      // teilbereich/bosKontoId zwei Zeilen darüber (17.09.2026, Gegen-Check).
-      stammschicht: document.getElementById('fStammschicht').value || null,
+      teilbereich: document.getElementById('fTeilbereich').value,
+      stammschicht: document.getElementById('fStammschicht').value,
       aktiv: document.getElementById('fAktiv').checked,
-      // Dieses Formular zeigt einsatzfaehig nicht an. Ein vorhandener Wert
-      // wird deshalb übernommen statt überschrieben -- vorher setzte jedes
-      // Speichern hier fest true und hätte eine anderswo gesetzte Sperre
-      // still zurückgenommen (C-7).
-      einsatzfaehig: (bearbeitetePerson && bearbeitetePerson.einsatzfaehig != null) ? bearbeitetePerson.einsatzfaehig : true,
+      imSchichtplan: document.getElementById('fImSchichtplan').checked,
       keinRotierenderFreierTag: document.getElementById('fKeinRotierenderFreierTag').checked,
-      maxSonntageProMonat: maxSonntageProMonat,
-      bosKontoId: bosKontoId,
-      arbeitstage: arbeitstage || null,
-      freieTagOptionen: freieTagOptionenAktiv.length ? freieTagOptionenAktiv : null,
-      gesperrteSchichten: gesperrteSchichten.length ? gesperrteSchichten : null
-    };
-
-    // #59: imSchichtplan nur schreiben, wenn sich der Wert ändert. Bestands-
-    // personen ohne Feld bekommen so keins, solange niemand den Schalter
-    // anfasst. Verglichen wird mit der Bedeutung (fehlt = im Plan).
-    var imPlanNeu = document.getElementById('fImSchichtplan').checked;
-    if (imPlanNeu !== window.BOS_NAMEN.imSchichtplan(bearbeitetePerson || {})) daten.imSchichtplan = imPlanNeu;
+      maxSonntage: document.getElementById('fMaxSonntage').value,
+      arbeitstage: arbeitstageAktiv,
+      freieTagOptionen: freieTagOptionenAktiv,
+      gesperrteSchichten: gesperrteSchichten
+    }, bearbeitetePerson, { imSchichtplan: window.BOS_NAMEN.imSchichtplan }).daten;
 
     var btn = document.getElementById('speichernBtn');
     btn.disabled = true; btn.textContent = 'Speichert …';
@@ -651,9 +640,7 @@
     // Bestehende Person: update() OHNE bosKontoId — so kann ein veralteter
     // Wert aus der geladenen Liste die Verknüpfung nie überschreiben (sie
     // könnte inzwischen in der Kontenverwaltung geändert worden sein). Alle
-    // übrigen Felder stehen ausdrücklich in daten (auch als null), update()
-    // setzt sie also genauso vollständig wie vorher set().
-    var ohneKonto = Object.assign({}, daten); delete ohneKonto.bosKontoId;
+    // übrigen Felder stehen ausdrücklich in den Daten (auch als null).
     var schreiben = window.db.collection('personen').doc(id).update(ohneKonto);
     schreiben.then(function () {
       btn.disabled = false; btn.textContent = 'Speichern';

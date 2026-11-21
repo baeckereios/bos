@@ -6,8 +6,8 @@
   ZWECK: Alles zu einer Person an einem Ort. Links ein Baum (Schicht, Abteilung,
          Person; dazu die Konten ohne Person), rechts die Akte: Name, Planung,
          Positionen, Konto, Rechte, Urlaub, sonstige Abwesenheit, Wunschtag,
-         Bankkonto. STUFE 1: NUR LESEN. Bearbeitet wird in den alten Seiten, zu
-         denen jeder Abschnitt springt.
+         Bankkonto. STUFE 2: Planung, Urlaub und sonstige Abwesenheit lassen sich
+         hier bearbeiten; alles andere bleibt lesend mit Sprung zur alten Seite.
   ZUGANG: Rolle admin (Zugriffsschutz) UND Admin-Passwort (Admin-Sitzung wie in
          der Kontenverwaltung). Vor der Anmeldung ist nichts geladen. Die Sitzung
          wird nie gespeichert und endet beim Verlassen, mit 🔒 Sperren oder nach
@@ -31,14 +31,33 @@
          bos_namen.js ab v1.4, mit uebernimm() und leeren() (Anzeigename:
          die Akte lädt die Namen selbst und gibt sie dorthin; eigene Reihenfolge
          Rufname/Beschreibung gibt es hier nicht).
-  KEIN SCHREIBEN: Diese Datei enthält keinen Schreibaufruf (Wächter-Test).
+  SCHREIBEN (seit v2.0): genau drei Dinge, alle über die Admin-Verbindung und
+         alle über die zwei gemeinsamen Module (dieselben wie in den alten Seiten):
+         - Planungsfelder einer Person: bos_personen_schreiben.js, update() in einer
+           Transaktion, nie bosKontoId.
+         - Urlaub / sonstige Abwesenheit anlegen, ändern, löschen:
+           bos_abwesenheiten_schreiben.js, immer mit der Positivliste GRUENDE.
+           Einen Krank-Eintrag kann diese Seite weder anlegen noch anfassen.
+         - beim Übernehmen einer Urlaubsanfrage das Feld uebernommenAm an ihr.
+         Diese Datei ruft selbst kein set/update/delete an einem Dokument auf, außer
+         dem einen tx.update() der Planung (Wächter-Test).
+         Gleichzeitiges Bearbeiten: Vor dem Schreiben wird das Dokument frisch
+         gelesen und mit dem Stand beim Öffnen des Formulars verglichen. Weicht
+         etwas ab, wird nichts geschrieben und das Feld genannt.
+         Ungespeichertes: bos_ungespeichert.js (Launcher-Rückfrage, Verlassen);
+         Wechsel der Person, „Neu laden“ und 🔒 fragen selbst nach. Die Leerlauf-
+         Sperre verwirft ohne Rückfrage (Sicherheit geht vor) und sagt es.
   BEKANNTE OFFENE PUNKTE:
     - Die alten Seiten können nicht „bei dieser Person“ öffnen; ein Sprung landet
       an ihrem Anfang.
     - Ein Sprung verlässt die Akte. Sie sperrt sich dabei (gewollt).
-    - Bearbeiten: Stufe 2 (Planung, Urlaub, Sonstiges), Stufe 3 (Name, Konto, Rechte).
+    - Bearbeiten: Stufe 3 (Name, Konto, Rechte) folgt mit Kern-Ja.
 
   CHANGELOG
+    2026-11-19 · 10:38 · v2.0 · Lieferung B: Bearbeiten von Planung, Urlaub und sonstiger
+      Abwesenheit, Übernehmen einer Urlaubsanfrage. Lädt neu bos_ungespeichert.js,
+      bos_personen_schreiben.js, bos_abwesenheiten_schreiben.js. Lesen, Baum,
+      Krank-Grenze, Sperren unverändert.
     2026-11-18 · 19:40 · v1.0 · Lieferung A (Start KC 19:37). Inhaltlich wie v0.2; mit dieser
       Lieferung in bos_app_registry.js und bos_permissions.js eingetragen (nur admin),
       bos_namen.js v1.4 bringt uebernimm() und leeren().
@@ -145,7 +164,7 @@
   .abschnitt .liste-titel:first-of-type { margin-top: 2px; }
   .felder + .liste-titel { margin-top: 12px; }
   .liste { list-style: none; }
-  .liste li { padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: .88rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .liste li { padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: .88rem; line-height: 1.4; overflow-wrap: anywhere; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .liste li:last-child { border-bottom: none; }
   .liste li.vergangen { color: var(--faint); }
   .liste li.leer-zeile { color: var(--dim); font-style: italic; }
@@ -155,6 +174,21 @@
   .ab-laedt { font-size: .82rem; color: var(--dim); font-style: italic; padding: 2px 0 6px; }
   .spruenge { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; }
   .spruenge a { color: var(--amber); font-size: .82rem; text-decoration: underline dotted; text-underline-offset: 3px; padding: 8px 0; min-height: 40px; display: inline-flex; align-items: center; }
+  /* Bearbeiten (Stufe 2) */
+  .z-knoepfe { display: flex; gap: 6px; flex: 0 0 auto; }
+  .z-btn { background: transparent; border: 1px solid var(--border); color: var(--text); border-radius: 7px; min-width: 40px; min-height: 40px; font-size: 1rem; cursor: pointer; font-family: var(--font); }
+  .z-btn.breit { padding: 0 10px; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--amber); }
+  .knopf-zeile.links { justify-content: flex-start; margin-top: 10px; }
+  .formular { border: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+  .formular:disabled { opacity: .6; }
+  .f-zeile { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--dim); }
+  .f-zeile select, .f-zeile input { font: inherit; font-size: .95rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 9px 10px; min-height: 42px; width: 100%; }
+  .f-haken { display: flex; align-items: center; gap: 10px; font-size: .9rem; min-height: 40px; }
+  .f-haken input { width: 22px; height: 22px; accent-color: var(--amber); flex: 0 0 auto; }
+  .chip-reihe { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: transparent; border: 1px solid var(--border); color: var(--dim); border-radius: 999px; padding: 0 12px; min-height: 40px; min-width: 44px; font-family: var(--font); font-weight: 700; font-size: .85rem; cursor: pointer; }
+  .chip.active { background: var(--amber); border-color: var(--amber); color: var(--bos-bg, #1a1710); }
+  .ab-ok { font-size: .82rem; color: var(--green); line-height: 1.45; border: 1px solid var(--green); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
@@ -251,6 +285,9 @@
 <script src="../bos_namen.js"></script>
 <script src="../bos_ordnerbaum.js"></script>
 <script src="../bos_admin_sitzung.js"></script>
+<script src="../bos_ungespeichert.js"></script>
+<script src="../bos_personen_schreiben.js"></script>
+<script src="../bos_abwesenheiten_schreiben.js"></script>
 <script src="personalakte_logik.js"></script>
 
 <script>
@@ -292,7 +329,27 @@ const I18N_DE = {
   test_fund: '✕ Nicht sauber. Bitte nichts weiter öffnen und die rote Zeile dem Bau-Chat melden.',
   test_fehler: '✕ Der Test konnte nicht vollständig laufen: {text}',
   test_umfang: 'Geprüft: {abfragen} Abfragen{akte}.', test_umfang_akte: ', davon {zahl} für die geöffnete Akte',
-  hilfe_titel: 'Hilfe · Personalakte'
+  hilfe_titel: 'Hilfe · Personalakte',
+  /* Bearbeiten (Stufe 2) */
+  bearbeiten: '✎ Bearbeiten', neu_urlaub: '＋ Urlaub eintragen', neu_sonstiges: '＋ Abwesenheit eintragen', uebernehmen: 'Übernehmen',
+  aendern_titel: 'Zeitraum ändern', loeschen_titel: 'Zeitraum löschen', speichern: 'Speichern', speichert: 'Speichert …',
+  gespeichert: '✓ Gespeichert.', geloescht: '✓ Gelöscht.', loescht: 'Löscht …',
+  form_neu: 'Neuer Zeitraum.', form_aendern: 'Zeitraum {zeitraum} ändern.',
+  form_aus_anfrage: 'Aus der Anfrage {zeitraum}. Mit dem Speichern wird der Zeitraum eingetragen und die Anfrage als übernommen markiert.',
+  verwerfen_frage: 'Im offenen Formular ist etwas noch nicht gespeichert.\n\nVerwerfen?',
+  loeschen_frage: 'Den Zeitraum {zeitraum} wirklich löschen?',
+  verworfen: 'Ungespeicherte Änderungen wurden verworfen.',
+  person_weg: 'Diese Person gibt es in der Datenbank nicht mehr. Nichts gespeichert. Bitte „Neu laden“.',
+  inzwischen_geaendert: 'Inzwischen woanders geändert ({felder}). Nichts gespeichert. Bitte „Neu laden“ und die Änderung noch einmal eintragen.',
+  eintrag_geaendert: 'Der Eintrag ist inzwischen woanders geändert worden. Nichts gespeichert. Bitte „Neu laden“.',
+  eintrag_weg: 'Den Eintrag gibt es nicht mehr. Bitte „Neu laden“.',
+  anfrage_weg: 'Diese Anfrage gibt es nicht mehr. Nichts gespeichert. Bitte „Neu laden“.',
+  anfrage_schon: 'Diese Anfrage ist inzwischen übernommen worden. Nichts gespeichert. Bitte „Neu laden“.',
+  antrag_fehler: 'Der Zeitraum IST gespeichert ({nummer}). Nur die Anfrage konnte nicht als übernommen markiert werden: {text} Folge: Die Anfrage steht weiter als offen da. Nicht noch einmal übernehmen, der Zeitraum wäre sonst doppelt eingetragen.',
+  fehler_zeit_schreiben: 'Zeitlimit: Die Datenbank hat nach {sekunden} Sekunden nicht geantwortet. Ob gespeichert wurde, ist unklar. Verbindung prüfen, „Neu laden“ und nachsehen, bevor du es noch einmal versuchst.',
+  art_nicht_erlaubt: 'Diese Art kann in der Akte nicht gespeichert werden.',
+  nicht_gespeichert: 'Nicht gespeichert: {text}',
+  feld_personId: 'Person', feld_grund: 'Art', feld_von: 'Von', feld_bis: 'Bis'
 };
 function t(key, w) {
   const s = I18N_DE[key];
@@ -307,10 +364,11 @@ function wendeI18nAn() {
 
 /* Nutzer-Hilfetext — wörtlich wie in konten/PERSONALAKTE_DOKU.md, Abschnitt „Nutzer-Hilfetext“ (die Doku ist die Quelle). */
 const helpData = [
-  { titel: 'Wozu ist die Personalakte da?', text: ['Hier steht alles zu einer Person an einem Ort: Name, Planung, Positionen, Konto, Rechte, Urlaub, sonstige Abwesenheit, Wunschtage und das Bankkonto. Bisher lag das über mehrere Seiten verteilt.', 'Im Moment kannst du hier nur lesen. Unter jedem Kasten steht ein Verweis auf die Seite, in der du den Teil änderst. Der Verweis verlässt die Akte; sie sperrt sich dabei, und du brauchst danach wieder das Admin-Passwort.'] },
+  { titel: 'Wozu ist die Personalakte da?', text: ['Hier steht alles zu einer Person an einem Ort: Name, Planung, Positionen, Konto, Rechte, Urlaub, sonstige Abwesenheit, Wunschtage und das Bankkonto. Bisher lag das über mehrere Seiten verteilt.', 'Planung, Urlaub und sonstige Abwesenheit änderst du direkt hier. Für alles andere steht unter dem Kasten ein Verweis auf die Seite, in der du den Teil änderst. Der Verweis verlässt die Akte; sie sperrt sich dabei, und du brauchst danach wieder das Admin-Passwort.'] },
   { titel: 'Anmelden und Sperren', text: ['Die Akte öffnet sich nur mit dem Admin-Passwort, wie die Kontenverwaltung. Vorher ist nichts geladen.', 'Nach 5 Minuten ohne Tippen sperrt sie sich von selbst. Eine Minute vorher erscheint oben ein Hinweis; ein Tipp irgendwohin genügt, dann laufen die 5 Minuten neu.', 'Mit „🔒 Sperren“ sperrst du sofort. Auch wenn du die Seite verlässt, ist die Anmeldung weg. Beim Sperren wird alles Geladene vom Bildschirm und aus dem Speicher der Seite genommen.'] },
   { titel: 'Der Baum links', text: ['Oben stehen die Schichten, darunter die Abteilungen, darunter die Personen. Die Zahl hinter einem Ast sagt, wie viele Personen darin stehen.', '„Stammschicht offen“: Personen, bei denen noch keine Stammschicht eingetragen ist. „Nicht im Schichtplan“: Hausmeister, Fahrer, Büro. „Inaktiv“: ausgeschieden, aber noch nicht gelöscht.', 'Ganz unten stehen Konten, die zu keiner Person gehören: Stationskonten, Konten ohne Person und Systemkonten.', 'Steht hinter einer Person „kein Konto“, hat sie keinen Zugang zu BäckereiOS.', 'Am Handy und am Tablet hochkant öffnest du den Baum mit dem Knopf „☰ Person wählen“.'] },
   { titel: 'Suchen', text: ['Im Suchfeld findest du eine Person über ihren Namen, ihre Nummer (z. B. P07) oder die Kennung ihres Kontos. Der Baum zeigt dann nur die Treffer.'] },
+  { titel: 'Bearbeiten', text: ['Planung: „✎ Bearbeiten“ öffnet dieselben Felder wie der Personen-Editor. Gespeichert wird dasselbe wie dort.', 'Urlaub und sonstige Abwesenheit: Mit „＋ … eintragen“ legst du einen Zeitraum an, mit ✎ änderst du ihn, mit × löschst du ihn. Eine offene Urlaubsanfrage trägst du mit „Übernehmen“ ein; sie gilt danach als übernommen, und ihr Satz wandert ungesehen mit in den Eintrag, wie im Abwesenheiten-Editor.', 'Es ist immer nur ein Formular offen. Wechselst du die Person, lädst du neu oder sperrst du die Akte, fragt die Seite nach, bevor Ungespeichertes verloren geht. Sperrt sich die Akte nach 5 Minuten von selbst, ist Ungespeichertes weg.', 'Hat inzwischen jemand auf einer anderen Seite dasselbe geändert, speichert die Akte nichts und nennt das Feld. Dann „Neu laden“ und noch einmal eintragen.', 'Fehlt bei einer Person der Status oder die Abteilung, steht dort „bitte wählen“. Die Akte trägt nichts von selbst ein.', 'Krankheit kannst du hier weder eintragen noch ändern. Dafür bleibt der Krankmelder.'] },
   { titel: 'Was hier nicht steht', text: ['Krankheit kommt in der Akte nicht vor. Krank-Einträge werden gar nicht erst geladen.', 'Die Sätze, die jemand zu einem Urlaub, einem Wunschtag oder einer Absage dazugeschrieben hat, zeigt die Akte nicht. Du siehst Datum und Art. Den Satz liest du auf der alten Seite.', 'Begründungen kommen technisch mit aufs Gerät, werden aber weder angezeigt noch gespeichert.', 'Mit „Krank-Grenze prüfen“ zählt die Seite selbst nach, ob beides hält. Steht dort „Sauber“, ist alles in Ordnung.'] },
   { titel: 'Bankkonto', text: ['Du siehst den aktuellen Stand, wie auf der Seite „Bankkonto“. Einen Verlauf Woche für Woche gibt es in BäckereiOS nicht, und von Hand buchen kann man auch nicht.'] },
   { titel: 'Wenn etwas rot ist', text: ['Steht in einem Kasten eine rote Meldung, konnte dieser Teil nicht geladen werden. Die Meldung nennt den Grund. Die anderen Kästen stimmen trotzdem.', 'Steht über dem Baum eine rote „Zählprobe“, fehlt im Baum jemand. Das darf nicht sein — bitte melden.'] }
@@ -325,7 +383,8 @@ const PLANUNGS_QUELLEN = ['positionen', 'abwesenheiten', 'einreichungen', 'bankk
 /* ============================== Zustand ============================== */
 const L = window.BOS_PERSONALAKTE_LOGIK;
 const Z = L ? L.neuerZustand() : {};     /* ALLES Geladene. Beim Sperren: L.leere(Z). */
-const S = { sitzung: null, baum: null, lauf: 0, baumDaten: null, mehr: {}, fehler: [] };   /* nur Bedienung, keine Personendaten */
+const S = { sitzung: null, baum: null, lauf: 0, baumDaten: null, mehr: {}, fehler: [], form: null, meldung: null };   /* nur Bedienung; form = das EINE offene Formular (Eingaben, keine geladenen Dokumente) */
+const PS = window.BOS_PERSONEN_SCHREIBEN, AS = window.BOS_ABWESENHEITEN_SCHREIBEN;
 const el = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 function zeige(id, an) { el(id).classList.toggle('hidden', !an); }
@@ -423,6 +482,197 @@ function ladeKnoten(knotenId) {
   return Promise.all(arbeit).then(function () { if (gilt() && Z.gewaehlt === knotenId) zeichneAkte(); });
 }
 
+/* ============================== Bearbeiten (Stufe 2) ============================== */
+/* Was geschrieben wird, bauen NUR die zwei gemeinsamen Module (PS, AS). Diese Seite sammelt die Eingaben, fragt nach und meldet. */
+function zeitstempel() { return window.firebase.firestore.FieldValue.serverTimestamp(); }
+function fehlerMit(code, text) { const e = new Error(text); e.code = code; return e; }
+function gewaehltePerson() { return (Z.gewaehlt && Z.gewaehlt.indexOf('p:') === 0) ? Z.gewaehlt.slice(2) : null; }
+/* Holt die Eingaben aus den Feldern ins offene Formular (vor jedem Neuzeichnen und vor dem Speichern). */
+function leseFormular() {
+  const f = S.form, box = el('akte').querySelector('.formular');
+  if (!f || !box || f.laeuft) return;
+  box.querySelectorAll('[data-feld]').forEach(function (e) { f.werte[e.getAttribute('data-feld')] = e.type === 'checkbox' ? e.checked : e.value; });
+}
+function formGeaendert() { if (!S.form) return false; leseFormular(); return JSON.stringify(S.form.werte) !== S.form.start; }
+function darfVerwerfen() { return !formGeaendert() || window.confirm(t('verwerfen_frage')); }
+function oeffneForm(f) {
+  f.werte = JSON.parse(JSON.stringify(f.vorlage.werte)); f.start = JSON.stringify(f.werte); f.fehler = ''; f.laeuft = false;
+  S.form = f; S.meldung = null;
+  zeichneAkte();
+  const erstes = el('akte').querySelector('.formular [data-feld]'); if (erstes) erstes.focus();
+}
+function oeffnePlanung() {
+  const id = gewaehltePerson(), v = id ? L.planungFormular(Z, id) : null;
+  if (!v) return;
+  oeffneForm({ art: 'planung', abschnitt: 'planung', knotenId: Z.gewaehlt, personId: id, vorlage: v, merk: L.planungMerk(Z, id), kopf: '' });
+}
+/* o: { abschnitt, grund } neu · { abschnitt, eintragId } ändern · { abschnitt, anfrageId } aus einer Urlaubsanfrage */
+function oeffneZeitraum(o) {
+  const id = gewaehltePerson();
+  if (!id) return;
+  let v = null, kopf = t('form_neu');
+  if (o.anfrageId) {
+    const an = L.anfrageVon(Z, Z.gewaehlt, o.anfrageId);
+    if (!an) { S.meldung = { abschnitt: o.abschnitt, rot: true, text: t('anfrage_weg') }; zeichneAkte(); return; }
+    v = L.abwesenheitFormular(Z, { grund: 'urlaub', von: an.von, bis: an.bis }); kopf = t('form_aus_anfrage', { zeitraum: an.zeitraum });
+  } else if (o.eintragId) {
+    v = L.abwesenheitFormular(Z, { eintragId: o.eintragId });
+    if (!v) { S.meldung = { abschnitt: o.abschnitt, rot: true, text: t('eintrag_weg') }; zeichneAkte(); return; }
+    kopf = t('form_aendern', { zeitraum: v.zeitraum });
+  } else v = L.abwesenheitFormular(Z, { grund: o.grund });
+  oeffneForm({ art: 'zeitraum', abschnitt: o.abschnitt, knotenId: Z.gewaehlt, personId: id, eintragId: o.eintragId || null, anfrageId: o.anfrageId || null,
+    vorlage: v, merk: o.eintragId ? L.abwesenheitMerk(Z, o.eintragId) : null, kopf: kopf, vorgang: AS.vorgang() });
+}
+function schreibFehlertext(err, quelle) {
+  const code = (err && err.code) || '';
+  if (code === 'zeitlimit') return t('fehler_zeit_schreiben', { sekunden: Math.round(ZEITLIMIT_MS / 1000) });
+  if (code === 'bos/geaendert' && err.felder) return t('inzwischen_geaendert', { felder: err.felder.map(function (x) { return t('feld_' + x); }).join(', ') });
+  if (code === 'bos/grund') return t('eintrag_geaendert');
+  if (code === 'bos/weg' && !err.eigenerText) return t('eintrag_weg');
+  if (code.indexOf('bos/') === 0) return err.message;
+  return t('nicht_gespeichert', { text: fehlertext(err, quelle) });
+}
+/* Lädt EINE Grund-Abfrage neu (nach dem Speichern). */
+function ladeQuelle(id) {
+  const lauf = S.lauf, a = L.abfragen().filter(function (x) { return x.id === id; })[0];
+  return hole(a).then(function (dok) {
+    if (lauf !== S.lauf || !S.sitzung.entsperrt()) return;
+    L.nimmAuf(Z, id, dok); zeichne();
+  }, function (err) {
+    if (lauf !== S.lauf || !S.sitzung.entsperrt()) return;
+    console.error('[Personalakte] Abfrage ' + id + ' gescheitert:', err);
+    Z.fehler[id] = fehlertext(err, id); zeichne();
+  });
+}
+function speichereForm() {
+  const f = S.form;
+  if (!f || f.laeuft) return;
+  leseFormular();
+  const lauf = S.lauf;
+  const gilt = function () { return lauf === S.lauf && S.sitzung.entsperrt() && S.form === f; };
+  let arbeit, quelle;
+  if (f.art === 'planung') {
+    quelle = 'personen';
+    const mangel = L.planungPruefe(f.werte);
+    if (mangel) { f.fehler = mangel; zeichneAkte(); return; }
+    const opt = { imSchichtplan: window.BOS_NAMEN.imSchichtplan };
+    if (PS.ausFormular(f.werte, null, opt).keineArbeitstage && !window.confirm(PS.TEXT_KEINE_ARBEITSTAGE)) return;
+    const db = adb(), ref = db.collection('personen').doc(f.personId);
+    arbeit = db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (snap) {
+        if (!snap.exists) throw Object.assign(fehlerMit('bos/weg', t('person_weg')), { eigenerText: true });
+        const roh = snap.data();                                  /* lebt nur in dieser Funktion */
+        const anders = L.planungUnterschiede(f.merk, f.personId, roh);
+        if (anders.length) throw fehlerMit('bos/geaendert', t('inzwischen_geaendert', { felder: anders.join(', ') }));
+        tx.update(ref, PS.ausFormular(f.werte, roh, opt).daten);  /* nie bosKontoId; einsatzfaehig aus dem FRISCHEN Stand */
+      });
+    }).then(function () { return {}; });
+  } else {
+    quelle = 'abwesenheiten';
+    const eingabe = { personId: f.personId, grund: f.werte.grund, von: f.werte.von, bis: f.werte.bis };
+    const opt = { zeitstempel: zeitstempel, erlaubteGruende: L.GRUENDE };
+    const mangel = AS.pruefe(eingabe, opt);
+    if (mangel) { f.fehler = AS.TEXTE[mangel] || t('art_nicht_erlaubt'); zeichneAkte(); return; }
+    if (f.eintragId) arbeit = AS.aendereGeprueft(adb(), f.eintragId, f.merk, eingabe, opt);
+    else if (f.anfrageId) arbeit = hole(L.abfrageAnfrage(f.anfrageId)).then(function (dok) {
+      const roh = dok.length ? dok[0].daten : null, stand = L.anfrageStand(roh);
+      const schon = stand === 'schon';
+      if (stand !== 'offen') throw Object.assign(fehlerMit(schon ? 'bos/geaendert' : 'bos/weg', t(schon ? 'anfrage_schon' : 'anfrage_weg')), { eigenerText: true });
+      /* Der Satz der Anfrage geht — wie im Abwesenheiten-Editor — mit in den Eintrag. Er steht nur in dieser einen
+         Variablen: nie im Zustand der Seite, nie auf dem Bildschirm (Ulf, U3: nicht zeigen). */
+      const satz = typeof roh['begruendung'] === 'string' ? roh['begruendung'] : '';
+      f.vorgang.anfrageId = f.anfrageId;
+      return AS.speichere(adb(), f.vorgang, Object.assign({}, eingabe, { begruendung: satz }), opt);
+    });
+    else arbeit = AS.speichere(adb(), f.vorgang, eingabe, opt);
+  }
+  f.laeuft = true; f.fehler = ''; zeichneAkte();
+  mitZeitlimit(arbeit).then(function (erg) {
+    if (!gilt()) return;
+    S.form = null;
+    S.meldung = (erg && erg.antragsFehler)
+      ? { abschnitt: 'urlaub', rot: true, text: t('antrag_fehler', { nummer: erg.eintragId, text: fehlertext(erg.antragsFehler, 'einreichungen') }) }
+      : { abschnitt: f.art === 'planung' ? 'planung' : f.werte.grund, text: t('gespeichert') };
+    zeichneAkte();
+    ladeQuelle(quelle);
+    if (f.anfrageId) { L.vergissKnoten(Z, f.knotenId); ladeKnoten(f.knotenId); }
+  }, function (err) {
+    console.error('[Personalakte] Speichern gescheitert:', err);
+    if (!gilt()) return;
+    f.laeuft = false; f.fehler = schreibFehlertext(err, quelle); zeichneAkte();
+  });
+}
+function loescheZeitraum(eintragId, abschnitt) {
+  const merk = L.abwesenheitMerk(Z, eintragId), v = L.abwesenheitFormular(Z, { eintragId: eintragId });
+  if (!merk || !v) { S.meldung = { abschnitt: abschnitt, rot: true, text: t('eintrag_weg') }; zeichneAkte(); return; }
+  if (!window.confirm(t('loeschen_frage', { zeitraum: v.zeitraum }))) return;
+  const lauf = S.lauf, gilt = function () { return lauf === S.lauf && S.sitzung.entsperrt(); };
+  S.meldung = { abschnitt: abschnitt, text: t('loescht') }; zeichneAkte();
+  mitZeitlimit(AS.loescheGeprueft(adb(), eintragId, merk, { erlaubteGruende: L.GRUENDE })).then(function () {
+    if (!gilt()) return;
+    S.meldung = { abschnitt: abschnitt, text: t('geloescht') }; zeichneAkte();
+    ladeQuelle('abwesenheiten');
+  }, function (err) {
+    console.error('[Personalakte] Löschen gescheitert:', err);
+    if (!gilt()) return;
+    S.meldung = { abschnitt: abschnitt, rot: true, text: schreibFehlertext(err, 'abwesenheiten') }; zeichneAkte();
+  });
+}
+function auswahlHtml(feld, optionen, wert, text) {
+  return '<label class="f-zeile"><span>' + esc(text) + '</span><select data-feld="' + feld + '">' + optionen.map(function (o) {
+    return '<option value="' + esc(o.wert) + '"' + (o.wert === wert ? ' selected' : '') + '>' + esc(o.text) + '</option>'; }).join('') + '</select></label>';
+}
+function hakenHtml(feld, an, text) { return '<label class="f-haken"><input type="checkbox" data-feld="' + feld + '"' + (an ? ' checked' : '') + '><span>' + esc(text) + '</span></label>'; }
+function chipsHtml(feld, optionen, werte, text) {
+  return '<div class="f-zeile"><span>' + esc(text) + '</span><div class="chip-reihe" role="group" aria-label="' + esc(text) + '">' + optionen.map(function (o) {
+    const an = werte.indexOf(o.wert) !== -1;
+    return '<button type="button" class="chip' + (an ? ' active' : '') + '" data-chip="' + feld + '" data-wert="' + esc(o.wert) + '" aria-pressed="' + (an ? 'true' : 'false') + '">' + esc(o.text) + '</button>'; }).join('') + '</div></div>';
+}
+function formularHtml(f) {
+  const o = f.vorlage.optionen, x = f.vorlage.texte, w = f.werte;
+  let h = '<fieldset class="formular" data-form-art="' + f.art + '"' + (f.laeuft ? ' disabled' : '') + '>';
+  if (f.kopf) h += '<div class="ab-hinweis">' + esc(f.kopf) + '</div>';
+  if (f.art === 'planung') {
+    h += auswahlHtml('status', o.status, w.status, x.status) + auswahlHtml('abteilung', o.abteilung, w.abteilung, x.abteilung)
+      + auswahlHtml('teilbereich', o.teilbereich, w.teilbereich, x.teilbereich) + auswahlHtml('stammschicht', o.stammschicht, w.stammschicht, x.stammschicht)
+      + hakenHtml('aktiv', w.aktiv, x.aktiv) + hakenHtml('imSchichtplan', w.imSchichtplan, x.imSchichtplan)
+      + chipsHtml('arbeitstage', o.tage, w.arbeitstage, x.arbeitstage) + chipsHtml('freieTagOptionen', o.tage, w.freieTagOptionen, x.freieTagOptionen)
+      + chipsHtml('gesperrteSchichten', o.schichten, w.gesperrteSchichten, x.gesperrteSchichten)
+      + hakenHtml('keinRotierenderFreierTag', w.keinRotierenderFreierTag, x.keinRotierenderFreierTag)
+      + '<label class="f-zeile"><span>' + esc(x.maxSonntage) + '</span><input type="number" min="0" step="1" inputmode="numeric" data-feld="maxSonntage" value="' + esc(w.maxSonntage) + '"></label>';
+    f.vorlage.hinweise.forEach(function (y) { h += '<div class="ab-hinweis">⚠︎ ' + esc(y) + '</div>'; });
+  } else {
+    h += auswahlHtml('grund', o.grund, w.grund, x.grund)
+      + '<label class="f-zeile"><span>' + esc(x.von) + '</span><input type="date" data-feld="von" value="' + esc(w.von) + '"></label>'
+      + '<label class="f-zeile"><span>' + esc(x.bis) + '</span><input type="date" data-feld="bis" value="' + esc(w.bis) + '"></label>';
+  }
+  if (f.fehler) h += '<div class="ab-fehler" role="alert">✕ ' + esc(f.fehler) + '</div>';
+  return h + '<div class="knopf-zeile"><button type="button" class="btn btn-outline" data-form="abbrechen">' + esc(t('abbrechen')) + '</button>'
+    + '<button type="button" class="btn btn-amber" data-form="speichern">' + esc(t(f.laeuft ? 'speichert' : 'speichern')) + '</button></div></fieldset>';
+}
+/* Ein Klick in der Akte, der zum Bearbeiten gehört. true = erledigt. */
+function bearbeitenKlick(ziel) {
+  const nah = function (attr) { return ziel.closest ? ziel.closest('[' + attr + ']') : null; };
+  const abschnittVon = function (e) { const s = e.closest('[data-abschnitt]'); return s ? s.getAttribute('data-abschnitt') : ''; };
+  let b;
+  if ((b = nah('data-chip'))) {
+    const f = S.form; if (!f || f.laeuft) return true;
+    const feld = b.getAttribute('data-chip'), wert = b.getAttribute('data-wert'), reihenfolge = (feld === 'gesperrteSchichten' ? f.vorlage.optionen.schichten : f.vorlage.optionen.tage).map(function (o) { return o.wert; });
+    const an = f.werte[feld].indexOf(wert) === -1;
+    f.werte[feld] = reihenfolge.filter(function (w) { return w === wert ? an : f.werte[feld].indexOf(w) !== -1; });
+    b.classList.toggle('active', an); b.setAttribute('aria-pressed', an ? 'true' : 'false');
+    return true;
+  }
+  if ((b = nah('data-form'))) { if (b.getAttribute('data-form') === 'speichern') speichereForm(); else if (darfVerwerfen()) { S.form = null; zeichneAkte(); } return true; }
+  if (S.form) return false;                                       /* solange ein Formular offen ist, gibt es keine weiteren Bearbeiten-Knöpfe */
+  if ((b = nah('data-bearbeiten'))) { oeffnePlanung(); return true; }
+  if ((b = nah('data-neu'))) { oeffneZeitraum({ abschnitt: abschnittVon(b), grund: b.getAttribute('data-neu') }); return true; }
+  if ((b = nah('data-aendern'))) { oeffneZeitraum({ abschnitt: abschnittVon(b), eintragId: b.getAttribute('data-aendern') }); return true; }
+  if ((b = nah('data-uebernehmen'))) { oeffneZeitraum({ abschnitt: abschnittVon(b), anfrageId: b.getAttribute('data-uebernehmen') }); return true; }
+  if ((b = nah('data-loeschen'))) { loescheZeitraum(b.getAttribute('data-loeschen'), abschnittVon(b)); return true; }
+  return false;
+}
+
 /* ============================== Zeichnen ============================== */
 /* Der Baum erscheint erst, wenn Personen, Namen UND Konten da sind (oder gescheitert): sonst stünde für einen
    Augenblick „kein Name hinterlegt“ oder „kein Konto“ an Personen, bei denen das gar nicht stimmt. */
@@ -455,20 +705,29 @@ function zeichne() {
   el('auffaellig').innerHTML = esc(t('auffaellig_titel')) + '<ul>' + au.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'; zeige('auffaellig', au.length > 0);
   zeichneAkte();
 }
-function listeHtml(schluessel, l) {
+function listeHtml(schluessel, l, knoepfe) {
   let h = '<div class="liste-titel">' + esc(l.titel) + '</div>';
   if (l.fehler) return h + '<div class="ab-fehler" role="alert">' + esc(l.fehler) + '</div>';
   if (l.laedt) return h + '<div class="ab-laedt">' + esc(t('ab_laedt')) + '</div>';
   if (!l.zeilen.length) return h + '<ul class="liste"><li class="leer-zeile">' + esc(l.leer) + '</li></ul>';
   const alle = !!S.mehr[schluessel];
   const zeilen = alle ? l.zeilen : l.zeilen.slice(0, LISTE_KURZ);
-  h += '<ul class="liste">' + zeilen.map(function (z) { return '<li' + (z.vergangen ? ' class="vergangen"' : '') + '>' + esc(z.text) + '</li>'; }).join('') + '</ul>';
+  h += '<ul class="liste">' + zeilen.map(function (z) {
+    let k = '';
+    if (knoepfe && z.eintragId) k = '<span class="z-knoepfe"><button type="button" class="z-btn" data-aendern="' + esc(z.eintragId) + '" title="' + esc(t('aendern_titel')) + '" aria-label="' + esc(t('aendern_titel')) + '">✎</button>'
+      + '<button type="button" class="z-btn" data-loeschen="' + esc(z.eintragId) + '" title="' + esc(t('loeschen_titel')) + '" aria-label="' + esc(t('loeschen_titel')) + '">×</button></span>';
+    if (knoepfe && z.anfrageId) k = '<span class="z-knoepfe"><button type="button" class="z-btn breit" data-uebernehmen="' + esc(z.anfrageId) + '">' + esc(t('uebernehmen')) + '</button></span>';
+    return '<li' + (z.vergangen ? ' class="vergangen"' : '') + '><span>' + esc(z.text) + '</span>' + k + '</li>';
+  }).join('') + '</ul>';
   if (l.zeilen.length > LISTE_KURZ) h += '<button type="button" class="mehr-btn" data-mehr="' + esc(schluessel) + '">' + esc(alle ? t('weniger') : t('mehr', { zahl: l.zeilen.length })) + '</button>';
   return h;
 }
 function zeichneAkte() {
   const box = el('akte');
   const pfad = el('pfadBtn');
+  leseFormular();                              /* Eingaben eines offenen Formulars überleben das Neuzeichnen */
+  if (S.form && S.form.knotenId !== Z.gewaehlt) S.form = null;
+  const imFeld = (S.form && document.activeElement && document.activeElement.getAttribute) ? document.activeElement.getAttribute('data-feld') : null;
   if (!Z.gewaehlt) { box.innerHTML = '<div class="leer">' + esc(t(schmal() ? 'akte_leer_schmal' : 'akte_leer')) + '</div>'; pfad.textContent = t('baum_waehlen'); return; }
   const a = L.akte(Z, Z.gewaehlt, { nameFn: nameFn(), umfeld: umfeld() });
   if (!a) { box.innerHTML = '<div class="leer">' + esc(t('akte_weg')) + '</div>'; pfad.textContent = t('baum_waehlen'); return; }
@@ -480,21 +739,35 @@ function zeichneAkte() {
     h += '<section class="abschnitt" data-abschnitt="' + esc(ab.id) + '"><h3>' + esc(ab.titel) + '</h3>';
     if (ab.fehler) h += '<div class="ab-fehler" role="alert">✕ ' + esc(ab.fehler) + '</div>';
     else if (ab.laedt) h += '<div class="ab-laedt">' + esc(t('ab_laedt')) + '</div>';
+    if (S.meldung && S.meldung.abschnitt === ab.id) h += '<div class="' + (S.meldung.rot ? 'ab-fehler" role="alert">✕ ' : 'ab-ok" role="status">') + esc(S.meldung.text) + '</div>';
     if (!ab.fehler && !ab.laedt) {
-      if (ab.felder.length) h += '<dl class="felder">' + ab.felder.map(function (f) { return '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') + '</dl>';
-      ab.listen.forEach(function (l, i) { h += listeHtml(a.knotenId + '|' + ab.id + '|' + i, l); });
+      const formHier = !!S.form && S.form.abschnitt === ab.id;
+      const frei = a.art === 'person' && !S.form;            /* Bearbeiten-Knöpfe nur an einer Person und nur, solange kein Formular offen ist */
+      if (formHier && S.form.art === 'planung') h += formularHtml(S.form);
+      else {
+        if (ab.felder.length) h += '<dl class="felder">' + ab.felder.map(function (f) { return '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') + '</dl>';
+        ab.listen.forEach(function (l, i) { h += listeHtml(a.knotenId + '|' + ab.id + '|' + i, l, frei); });
+        if (formHier) h += formularHtml(S.form);
+        else if (frei && ab.bearbeiten) h += '<div class="knopf-zeile links"><button type="button" class="btn btn-outline" data-bearbeiten="' + esc(ab.bearbeiten) + '">' + esc(t('bearbeiten')) + '</button></div>';
+        else if (frei && ab.neu) { const urlaub = ab.neu === 'urlaub'; h += '<div class="knopf-zeile links"><button type="button" class="btn btn-outline" data-neu="' + esc(ab.neu) + '">' + esc(t(urlaub ? 'neu_urlaub' : 'neu_sonstiges')) + '</button></div>'; }
+      }
     }
     ab.hinweise.forEach(function (x) { h += '<div class="ab-hinweis">' + esc(x) + '</div>'; });
     if (ab.spruenge.length) h += '<div class="spruenge">' + ab.spruenge.map(function (s) { return '<a href="' + esc(s.href) + '">' + esc(t('sprung', { text: s.text })) + '</a>'; }).join('') + '</div>';
     h += '</section>';
   });
   box.innerHTML = h + '</div>';
+  if (imFeld) { const wieder = box.querySelector('.formular [data-feld="' + imFeld + '"]'); if (wieder) wieder.focus(); }
 }
 function setzeBaumOffen(an) {
   document.body.classList.toggle('baum-offen', !!an);
   el('pfadBtn').setAttribute('aria-expanded', an ? 'true' : 'false');
 }
 function waehle(knotenId) {
+  if (knotenId !== Z.gewaehlt) {
+    if (!darfVerwerfen()) { S.baum.zeichne(); return; }       /* Ungespeichertes: die alte Wahl bleibt stehen */
+    S.form = null; S.meldung = null;
+  }
   Z.gewaehlt = knotenId;
   setzeBaumOffen(false);
   S.baum.zeichne();
@@ -510,6 +783,7 @@ function leereAlles() {
   S.lauf++;                                  /* laufende Abfragen kommen ins Leere */
   L.leere(Z);
   S.baumDaten = null; S.sichtbar = []; S.mehr = {}; S.angefangen = false;
+  S.form = null; S.meldung = null;           /* auch Ungespeichertes ist nach dem Sperren weg */
   window.BOS_NAMEN.leeren();
   if (S.baum) S.baum.offen().forEach(function (id) { S.baum.umschalten(id, false); });
   ['baum', 'akte', 'zaehlFehler', 'ladeFehler', 'aktivHinweis', 'auffaellig', 'selbsttestZeilen', 'selbsttestErgebnis', 'trefferZeile'].forEach(function (id) { el(id).innerHTML = ''; });
@@ -581,9 +855,11 @@ function starte() {
   el('helpZuBtn').addEventListener('click', function () { zeige('helpOverlay', false); });
   el('fehlerZuBtn').addEventListener('click', function () { S.fehler = []; zeige('fehlerLeiste', false); });
   const fehlt = [['firebase', 'Firebase (firebase-app-compat.js)'], ['BOS_ACCOUNTS', 'bos_accounts.js'], ['BOS_ADMIN_SITZUNG', 'bos_admin_sitzung.js'],
-    ['BOS_PERSONALAKTE_LOGIK', 'personalakte_logik.js'], ['BOS_ORDNERBAUM', 'bos_ordnerbaum.js'], ['BOS_NAMEN', 'bos_namen.js']].filter(function (m) { return !window[m[0]]; });
+    ['BOS_PERSONALAKTE_LOGIK', 'personalakte_logik.js'], ['BOS_ORDNERBAUM', 'bos_ordnerbaum.js'], ['BOS_NAMEN', 'bos_namen.js'],
+    ['BOS_UNGESPEICHERT', 'bos_ungespeichert.js'], ['BOS_PERSONEN_SCHREIBEN', 'bos_personen_schreiben.js'], ['BOS_ABWESENHEITEN_SCHREIBEN', 'bos_abwesenheiten_schreiben.js']].filter(function (m) { return !window[m[0]]; });
   const zuAlt = fehlt.length ? '' : (typeof window.BOS_ACCOUNTS.adminFirestore !== 'function' ? 'bos_accounts.js' :
-    ((typeof window.BOS_NAMEN.uebernimm !== 'function' || typeof window.BOS_NAMEN.leeren !== 'function') ? 'bos_namen.js' : ''));
+    ((typeof window.BOS_NAMEN.uebernimm !== 'function' || typeof window.BOS_NAMEN.leeren !== 'function' || typeof window.BOS_NAMEN.imSchichtplan !== 'function') ? 'bos_namen.js' :
+    (typeof L.planungFormular !== 'function' ? 'personalakte_logik.js' : '')));
   if (fehlt.length || zuAlt) {
     el('gesperrtErr').textContent = fehlt.length ? t('modul_fehlt', { datei: fehlt.map(function (m) { return m[1]; }).join(', ') }) : t('modul_alt', { datei: zuAlt });
     zeige('gesperrtErr', true); el('entsperrenBtn').disabled = true;
@@ -598,7 +874,11 @@ function starte() {
   S.sitzung = window.BOS_ADMIN_SITZUNG.erzeuge({
     konten: window.BOS_ACCOUNTS,
     beiEntsperrt: zeigeEntsperrt,
-    beiGesperrt: function (grund, info) { zeigeGesperrt(grund, ''); if (info && info.art === 'rueckkehr') oeffneAnmeldung(); },
+    ungespeichert: function () { return formGeaendert(); },
+    beiGesperrt: function (grund, info) {
+      zeigeGesperrt([grund, (info && info.hatteAenderungen && String(grund || '').indexOf(t('verworfen')) === -1) ? t('verworfen') : ''].filter(Boolean).join(' '), '');   /* beim Leerlauf sagt es der Baustein schon selbst */
+      if (info && info.art === 'rueckkehr') oeffneAnmeldung();
+    },
     beiVorwarnung: function (rest, vergangen) {
       if (rest === null) { zeige('leerlaufStreifen', false); return; }
       el('leerlaufStreifen').textContent = t('leerlauf', { minuten: Math.floor(vergangen / 60000), sekunden: rest });
@@ -606,17 +886,20 @@ function starte() {
     }
   });
   el('entsperrenBtn').addEventListener('click', oeffneAnmeldung);
-  el('sperrenBtn').addEventListener('click', function () { S.sitzung.sperren(); });
+  el('sperrenBtn').addEventListener('click', function () { if (!darfVerwerfen()) return; S.form = null; S.sitzung.sperren(); });
+  /* Launcher (✕ am Fenster) und Verlassen der Seite fragen über diesen einen Weg nach (#77) */
+  window.BOS_UNGESPEICHERT.melde(function () { return formGeaendert(); }, { laeuft: function () { return !!(S.form && S.form.laeuft); } });
   el('adminPwCancel').addEventListener('click', schliesseAnmeldung);
   el('adminPwConfirm').addEventListener('click', bestaetigeAnmeldung);
   el('adminPwInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') bestaetigeAnmeldung(); });
   el('suchfeld').addEventListener('input', function () { Z.suche = el('suchfeld').value; if (S.sitzung.entsperrt()) zeichne(); });
-  el('neuLadenBtn').addEventListener('click', function () { const g = Z.gewaehlt; ladeAlles().then(function () { if (g && S.sitzung.entsperrt() && L.akte(Z, g)) waehle(g); }); });
+  el('neuLadenBtn').addEventListener('click', function () { if (!darfVerwerfen()) return; S.form = null; S.meldung = null; const g = Z.gewaehlt; ladeAlles().then(function () { if (g && S.sitzung.entsperrt() && L.akte(Z, g)) waehle(g); }); });
   el('selbsttestBtn').addEventListener('click', selbsttest);
   el('selbsttestZuBtn').addEventListener('click', function () { zeige('selbsttestOverlay', false); el('selbsttestZeilen').innerHTML = ''; });
   el('pfadBtn').addEventListener('click', function () { setzeBaumOffen(true); });
   el('baumZuBtn').addEventListener('click', function () { setzeBaumOffen(false); });
   el('akte').addEventListener('click', function (e) {
+    if (bearbeitenKlick(e.target)) return;
     const b = e.target.closest ? e.target.closest('[data-mehr]') : null;
     if (!b) return;
     const k = b.getAttribute('data-mehr'); S.mehr[k] = !S.mehr[k]; zeichneAkte();

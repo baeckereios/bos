@@ -19,7 +19,14 @@
         (Ulf, U3: „nicht zeigen“). Kein reinige…() gibt Freitext zurück.
      3. Die Wochenpläne werden nie abgefragt (Krankmelder-Spuren, Tagesbuchungen).
 
-   Kein Schreiben. Stufe 1 liest nur.
+   SCHREIBEN (seit Stufe 2, v2.0): Diese Datei schreibt weiterhin NICHT. Sie
+   liefert der Seite nur, was ein Formular zeigt (planungFormular,
+   abwesenheitFormular), prüft die Eingabe (planungPruefe) und hält fest, womit
+   beim Speichern verglichen wird (planungMerk, planungUnterschiede,
+   abwesenheitMerk). Was in die Datenbank geht, bauen die zwei gemeinsamen
+   Module bos_personen_schreiben.js und bos_abwesenheiten_schreiben.js — dieselben,
+   die auch der Personen-Editor und der Abwesenheiten-Editor rufen.
+   Ein Formular bietet als Art eines Zeitraums nur GRUENDE an.
 
    ABFRAGEN: Grunddaten einmal beim Öffnen (abfragen()). Einreichungen und der
    Kontostand erst beim Öffnen einer Akte und nur für diese (abfragenFuer()).
@@ -41,6 +48,10 @@
      2026-11-18 · 05:11 · v1 · Erstfassung (Personalakte Lieferung A, Vorarbeit)
      2026-11-18 · 10:06 · v1.1 · Antwort KC 09:17: eigene Namens-Reihenfolge entfernt
        (anzeigeName ruft nur noch nameFn, sonst lauter Abbruch).
+     2026-11-19 · 10:38 · v2.0 · Lieferung B (Bearbeiten): Formular- und Vergleichs-
+       funktionen für Planung, Urlaub und sonstige Abwesenheit; die Zeilen der
+       Akte tragen jetzt die Nummer ihres Eintrags bzw. ihrer Anfrage. Lesen,
+       Baum, Krank-Grenze und Selbsttest unverändert.
    ================================================================ */
 (function (global) {
   'use strict';
@@ -123,6 +134,14 @@
     e_wichtig: 'wichtig', e_nachgetragen: 'nachgetragen', e_eingereicht: 'eingereicht {am}', e_uebernommen: 'übernommen {am}', e_offen: 'offen', e_trenner: ' · ',
     f_saldo: 'Saldo', f_wochen: 'Gezählte Wochen', f_sa: 'Sa-Kombi', f_mo: 'Mo-Kombi', f_wunsch: 'Wunschtag', f_schuld: 'Schuld (freie Tage)', f_stand: 'Stand vom',
     hinweis_kein_stand: 'Noch kein Kontostand — die Person kam noch in keinem offiziellen Plan vor.',
+    /* Bearbeiten (Stufe 2) */
+    grund_urlaub: 'Urlaub', grund_sonstiges: 'Sonstiger Ausfall',
+    wahl_bitte: '— bitte wählen —', wahl_kein_teilbereich: '— keiner —', wahl_schicht_offen: '— noch nicht festgelegt —',
+    f_art_zeitraum: 'Art', f_von: 'Von', f_bis: 'Bis',
+    form_status_fehlt: 'Bitte einen Status wählen. Bei dieser Person ist noch keiner festgelegt.',
+    form_abteilung_fehlt: 'Bitte eine Abteilung wählen. Bei dieser Person ist noch keine festgelegt.',
+    form_aktiv_fehlt: 'Das Feld „aktiv“ fehlt bei dieser Person. Der Haken steht hier so, wie die Planung es liest (aktiv). Mit dem Speichern wird es fest eingetragen.',
+    form_unbekannt: '{feld}: In der Datenbank steht „{wert}“. Das kennt das Formular nicht; beim Speichern wird es durch deine Auswahl ersetzt.',
     /* Sprünge */
     sprung_konten: 'In der Kontenverwaltung bearbeiten', sprung_personen: 'Im Personen-Editor bearbeiten', sprung_positionen: 'Im Positionen-Editor bearbeiten',
     sprung_abwesenheiten: 'Im Abwesenheiten-Editor bearbeiten', sprung_entwuerfe: 'In den Entwürfen bearbeiten', sprung_sonntagsplan: 'Im Sonntagsplan bearbeiten',
@@ -183,7 +202,7 @@
   function zeilen(l) { return l.map(function (t) { return { text: t }; }); }
 
   /* ---------- Abfragen (Beschreibung; die Seite baut daraus die echte Abfrage) ---------- */
-  /* Jede Sammlung, die die Akte liest, steht in abfragen() oder abfragenFuer() — und nur dort. */
+  /* Jede Sammlung, die die Akte liest, steht in abfragen(), abfragenFuer() oder abfrageAnfrage() — und nur dort. */
   function abfragen() {
     return [
       { id: 'personen', sammlung: 'personen', filter: [] },
@@ -211,6 +230,13 @@
       aus.push({ id: 'bankkonto', sammlung: 'konten', dokument: personId });
     }
     return aus;
+  }
+  /* Stufe 2, nur beim Übernehmen einer Urlaubsanfrage: dieses eine Dokument frisch (ist es noch offen?). */
+  function abfrageAnfrage(anfrageId) { return { id: 'anfrage', sammlung: 'bos_events', dokument: String(anfrageId) }; }
+  /* 'offen' | 'schon' (inzwischen übernommen) | 'weg' (gibt es nicht mehr oder ist keine Urlaubsanfrage) */
+  function anfrageStand(roh) {
+    if (!roh || roh.type !== 'urlaub_anfrage') return 'weg';
+    return roh.uebernommenAm ? 'schon' : 'offen';
   }
   /* Baut die Abfrage an einer Firestore-Verbindung (oder Attrappe mit collection().where()/doc()). */
   function baueAbfrage(db, a) {
@@ -505,7 +531,7 @@
   function abwesenheitenVon(z, personId, grund, heute) {
     return z.abwesenheiten.filter(function (a) { return a.personId === personId && a.grund === grund; })
       .sort(function (a, b) { return (b.von || '').localeCompare(a.von || ''); })
-      .map(function (a) { return { text: T('zeitraum', { von: tagText(a.von), bis: tagText(a.bis) }), vergangen: !!(a.bis && heute && a.bis < heute) }; });
+      .map(function (a) { return { text: T('zeitraum', { von: tagText(a.von), bis: tagText(a.bis) }), vergangen: !!(a.bis && heute && a.bis < heute), eintragId: a.id }; });
   }
   /* Einreichungen: über die Nummer (nachgetragen, übernommen) ODER über das Konto (selbst eingereicht). st = Stand des Knotens. */
   function einreichungenVon(st, personId, kennung, art) {
@@ -527,7 +553,9 @@
   function einreichungsZeilen(st, personId, kennung, art, heute) {
     return einreichungenVon(st, personId, kennung, art).map(function (e) {
       var alt = art === 'urlaub_anfrage' ? !!e.uebernommenAm : !!(e.datum && heute && e.datum < heute);
-      return { text: einreichungText(e), vergangen: alt };
+      var zeile = { text: einreichungText(e), vergangen: alt };
+      if (art === 'urlaub_anfrage' && !e.uebernommenAm && istTag(e.von) && istTag(e.bis)) zeile.anfrageId = e.id;   /* offen und vollständig: lässt sich übernehmen */
+      return zeile;
     });
   }
   /* Rechte eines Kontos. umfeld: { apps: BOS_APPS, permissions: BOS_PERMISSIONS, can: BOS_ACCESS.can, rollen: BOS_ROLES } */
@@ -627,7 +655,7 @@
       felder: [[T('f_nummer'), id], [T('f_beschreibung'), name.beschreibung || T('w_keine_beschreibung')], [T('f_rufname'), name.rufname || T('w_kein_rufname')],
         [T('f_angezeigt'), anzeigeName(id, o.nameFn)]] }));
 
-    abschnitte.push(abschnitt(z, st, { id: 'planung', quelle: 'personen', spruenge: ['personen'],
+    abschnitte.push(abschnitt(z, st, { id: 'planung', quelle: 'personen', spruenge: ['personen'], bearbeiten: 'planung',
       felder: [
         [T('f_status'), wort('status_', STATUS, p.status) || p.status || T('w_offen')],
         [T('f_im_plan'), p.imSchichtplan ? T('ja') : T('nein')],
@@ -652,13 +680,13 @@
     else abschnitte.push(abschnitt(z, st, { id: 'konto', quelle: 'konten', spruenge: ['konten'],
       hinweise: [kn2 ? T('hinweis_konto_leer', { kennung: kn2 }) : T('hinweis_kein_konto')] }));
 
-    abschnitte.push(abschnitt(z, st, { id: 'urlaub', quelle: 'abwesenheiten', spruenge: ['abwesenheiten'],
+    abschnitte.push(abschnitt(z, st, { id: 'urlaub', quelle: 'abwesenheiten', spruenge: ['abwesenheiten'], neu: 'urlaub',
       listen: [
         { titel: T('l_eingetragen'), zeilen: abwesenheitenVon(z, id, 'urlaub', heute), leer: T('leer_urlaub') },
         { titel: T('l_anfragen'), zeilen: einreichungsZeilen(st, id, kn2, 'urlaub_anfrage', heute), leer: T('leer_anfragen'), quelle: 'einreichungen' }
       ] }));
 
-    abschnitte.push(abschnitt(z, st, { id: 'sonstiges', quelle: 'abwesenheiten', spruenge: ['abwesenheiten'],
+    abschnitte.push(abschnitt(z, st, { id: 'sonstiges', quelle: 'abwesenheiten', spruenge: ['abwesenheiten'], neu: 'sonstiges',
       listen: [{ titel: T('l_eingetragen'), zeilen: abwesenheitenVon(z, id, 'sonstiges', heute), leer: T('leer_sonstiges') }] }));
 
     abschnitte.push(abschnitt(z, st, { id: 'wunschtag', quelle: 'einreichungen', spruenge: ['entwuerfe', 'sonntagsplan'],
@@ -679,6 +707,102 @@
     return { art: 'person', knotenId: kz, id: id, titel: anzeigeName(id, o.nameFn),
       unter: kn2 ? T('kopf_person_konto', { id: id, kennung: kn2 }) : T('kopf_person_ohne', { id: id }),
       hinweise: p.aktivFeldFehlt ? [T('hinweis_aktiv_fehlt')] : [], abschnitte: abschnitte };
+  }
+
+  /* ---------- Bearbeiten (Stufe 2): was ein Formular zeigt und womit beim Speichern verglichen wird ----------
+     Diese Funktionen schreiben nichts und bauen keine Schreibdaten. */
+  var PLANUNG_FELDER = ['status', 'abteilung', 'teilbereich', 'stammschicht', 'aktiv', 'aktivFeldFehlt', 'imSchichtplan', 'einsatzfaehig',
+    'keinRotierenderFreierTag', 'maxSonntageProMonat', 'arbeitstage', 'freieTagOptionen', 'gesperrteSchichten'];
+  var PLANUNG_FELD_TEXT = { status: 'f_status', abteilung: 'f_abteilung', teilbereich: 'f_teilbereich', stammschicht: 'f_stammschicht', aktiv: 'f_aktiv', aktivFeldFehlt: 'f_aktiv',
+    imSchichtplan: 'f_im_plan', einsatzfaehig: 'f_einsatz', keinRotierenderFreierTag: 'f_kein_rot', maxSonntageProMonat: 'f_sonntage', arbeitstage: 'f_arbeitstage',
+    freieTagOptionen: 'f_freie_tage', gesperrteSchichten: 'f_gesperrt' };
+  function planungAuszug(p) {
+    var m = {};
+    PLANUNG_FELDER.forEach(function (f) { m[f] = (p[f] === undefined) ? null : p[f]; });
+    return JSON.parse(JSON.stringify(m));
+  }
+  /* Der Stand der Planungsfelder, wie er beim Öffnen des Formulars geladen war. */
+  function planungMerk(z, personId) { var p = z.personen[personId]; return p ? planungAuszug(p) : null; }
+  /* Vergleicht den gemerkten Stand mit einem FRISCH gelesenen Dokument → Namen der Felder, die inzwischen anders sind. */
+  function planungUnterschiede(merk, personId, frischRoh) {
+    var frisch = planungAuszug(reinigePerson(personId, frischRoh)), aus = [];
+    PLANUNG_FELDER.forEach(function (f) {
+      if (JSON.stringify((merk || {})[f]) === JSON.stringify(frisch[f])) return;
+      var name = T(PLANUNG_FELD_TEXT[f]);
+      if (aus.indexOf(name) === -1) aus.push(name);
+    });
+    return aus;
+  }
+  function auswahl(vorsilbe, werte, leerText) {
+    var o = werte.map(function (w) { return { wert: w, text: T(vorsilbe + w) }; });
+    if (leerText) o.unshift({ wert: '', text: leerText });
+    return o;
+  }
+  /* Was das Planungs-Formular für eine Person zeigt. Eine Lücke bei Status oder Abteilung bleibt eine Lücke („bitte wählen“),
+     sie wird nicht still durch einen Vorgabewert gefüllt. */
+  function planungFormular(z, personId) {
+    var p = z.personen[personId];
+    if (!p) return null;
+    var kennt = function (l, w) { return l.indexOf(w) !== -1; };
+    var hinweise = [];
+    if (p.aktivFeldFehlt) hinweise.push(T('form_aktiv_fehlt'));
+    [['status', STATUS, 'f_status'], ['abteilung', ABTEILUNGEN, 'f_abteilung'], ['teilbereich', TEILBEREICHE, 'f_teilbereich'], ['stammschicht', SCHICHTEN, 'f_stammschicht']].forEach(function (x) {
+      if (p[x[0]] && !kennt(x[1], p[x[0]])) hinweise.push(T('form_unbekannt', { feld: T(x[2]), wert: p[x[0]] }));
+    });
+    var nur = function (l, erlaubt) { return erlaubt.filter(function (t) { return (l || []).indexOf(t) !== -1; }); };
+    return {
+      werte: {
+        status: kennt(STATUS, p.status) ? p.status : '', abteilung: kennt(ABTEILUNGEN, p.abteilung) ? p.abteilung : '',
+        teilbereich: kennt(TEILBEREICHE, p.teilbereich) ? p.teilbereich : '', stammschicht: kennt(SCHICHTEN, p.stammschicht) ? p.stammschicht : '',
+        aktiv: p.aktiv, imSchichtplan: p.imSchichtplan, keinRotierenderFreierTag: p.keinRotierenderFreierTag,
+        maxSonntage: p.maxSonntageProMonat === null ? '' : String(p.maxSonntageProMonat),
+        arbeitstage: p.arbeitstage ? nur(p.arbeitstage, TAGE) : TAGE.slice(),
+        freieTagOptionen: nur(p.freieTagOptionen, TAGE), gesperrteSchichten: nur(p.gesperrteSchichten, SCHICHTEN)
+      },
+      optionen: {
+        status: auswahl('status_', STATUS, kennt(STATUS, p.status) ? null : T('wahl_bitte')),
+        abteilung: auswahl('abteilung_', ABTEILUNGEN, kennt(ABTEILUNGEN, p.abteilung) ? null : T('wahl_bitte')),
+        teilbereich: auswahl('teilbereich_', TEILBEREICHE, T('wahl_kein_teilbereich')),
+        stammschicht: auswahl('schicht_', SCHICHTEN, T('wahl_schicht_offen')),
+        tage: auswahl('tag_', TAGE), schichten: auswahl('schicht_', SCHICHTEN)
+      },
+      texte: { status: T('f_status'), abteilung: T('f_abteilung'), teilbereich: T('f_teilbereich'), stammschicht: T('f_stammschicht'), aktiv: T('f_aktiv'), imSchichtplan: T('f_im_plan'),
+        keinRotierenderFreierTag: T('f_kein_rot'), maxSonntage: T('f_sonntage'), arbeitstage: T('f_arbeitstage'), freieTagOptionen: T('f_freie_tage'), gesperrteSchichten: T('f_gesperrt') },
+      hinweise: hinweise
+    };
+  }
+  /* null = in Ordnung, sonst der Text der Beanstandung. */
+  function planungPruefe(werte) {
+    var w = werte || {};
+    if (STATUS.indexOf(w.status) === -1) return T('form_status_fehlt');
+    if (ABTEILUNGEN.indexOf(w.abteilung) === -1) return T('form_abteilung_fehlt');
+    return null;
+  }
+  function abwesenheitVon(z, eintragId) { return z.abwesenheiten.filter(function (a) { return a.id === eintragId; })[0] || null; }
+  /* Womit beim Ändern oder Löschen eines Zeitraums verglichen wird. */
+  function abwesenheitMerk(z, eintragId) {
+    var a = abwesenheitVon(z, eintragId);
+    return a ? { personId: a.personId, grund: a.grund, von: a.von, bis: a.bis } : null;
+  }
+  /* Formular für einen Zeitraum. vorlage: { eintragId } (ändern) | { grund, von, bis } (neu, auch aus einer Anfrage).
+     Als Art gibt es nur die Positivliste. */
+  function abwesenheitFormular(z, vorlage) {
+    var v = vorlage || {};
+    var a = v.eintragId ? abwesenheitVon(z, v.eintragId) : null;
+    if (v.eintragId && !a) return null;
+    var q = a || v;
+    return {
+      werte: { grund: GRUENDE.indexOf(q.grund) !== -1 ? q.grund : GRUENDE[0], von: istTag(q.von) ? q.von : '', bis: istTag(q.bis) ? q.bis : '' },
+      optionen: { grund: auswahl('grund_', GRUENDE) },
+      texte: { grund: T('f_art_zeitraum'), von: T('f_von'), bis: T('f_bis') },
+      zeitraum: a ? T('zeitraum', { von: tagText(a.von), bis: tagText(a.bis) }) : ''
+    };
+  }
+  /* Die offene Urlaubsanfrage einer geöffneten Akte (nur Zeitraum, nie der Satz dazu). */
+  function anfrageVon(z, knotenId, anfrageId) {
+    var st = z.proKnoten[knotenId];
+    var e = ((st && st.einreichungen) || []).filter(function (x) { return x.id === anfrageId && x.art === 'urlaub_anfrage'; })[0];
+    return (e && !e.uebernommenAm && istTag(e.von) && istTag(e.bis)) ? { id: e.id, von: e.von, bis: e.bis, zeitraum: T('zeitraum', { von: tagText(e.von), bis: tagText(e.bis) }) } : null;
   }
 
   /* ---------- Selbsttest der Krank-Grenze (Go KC Punkt 6) ----------
@@ -710,12 +834,14 @@
 
   var api = {
     GRUENDE: GRUENDE, EINREICHUNG_ARTEN: EINREICHUNG_ARTEN, HAKEN: HAKEN, SPRUNG_ZIEL: SPRUNG_ZIEL, DE: DE, T: T, setzeUebersetzer: setzeUebersetzer,
-    abfragen: abfragen, abfragenFuer: abfragenFuer, baueAbfrage: baueAbfrage,
+    abfragen: abfragen, abfragenFuer: abfragenFuer, abfrageAnfrage: abfrageAnfrage, anfrageStand: anfrageStand, baueAbfrage: baueAbfrage,
     reinigePerson: reinigePerson, reinigeName: reinigeName, reinigeKonto: reinigeKonto, reinigePosition: reinigePosition,
     reinigeAbwesenheit: reinigeAbwesenheit, reinigeEinreichung: reinigeEinreichung, reinigeBankkonto: reinigeBankkonto, reinigeGruppe: reinigeGruppe,
     neuerZustand: neuerZustand, leere: leere, nimmAuf: nimmAuf,
     knotenStand: knotenStand, nimmEinreichungenAuf: nimmEinreichungenAuf, nimmBankkontoAuf: nimmBankkontoAuf, vergissKnoten: vergissKnoten,
     anzeigeName: anzeigeName, baum: baum, filterBaum: filterBaum, akte: akte, rechteVon: rechteVon, poolsVon: poolsVon,
+    planungMerk: planungMerk, planungUnterschiede: planungUnterschiede, planungFormular: planungFormular, planungPruefe: planungPruefe,
+    abwesenheitMerk: abwesenheitMerk, abwesenheitFormular: abwesenheitFormular, anfrageVon: anfrageVon, PLANUNG_FELDER: PLANUNG_FELDER,
     selbsttest: selbsttest, tagText: tagText, zeitText: zeitText, heuteIso: heuteIso, millis: millis
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

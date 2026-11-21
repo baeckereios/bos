@@ -8,6 +8,11 @@
 
 <!--
   MODUL: abwesenheiten_editor.html
+  ÄNDERUNG 19.11.2026, 10:38 (Personalakte Lieferung B): Der Speichern-Knopf prüft und
+         schreibt über ../bos_abwesenheiten_schreiben.js — derselbe Schreibweg
+         wie in der Personalakte. Meldungen, Reihenfolge und geschriebene Daten
+         sind dieselben wie vorher (Vergleich alte/neue Seite:
+         konten/_PRUEF_personalakte_werkzeuge/). Löschen und alles andere unverändert.
   ZWECK: Kombiniertes Werkzeug für Krankheit, Urlaub und sonstigen Ausfall
          — Zeiträume, in denen eine Person nicht einsetzbar ist. Bewusst
          NUR vom Vorgesetzten bedient (Ulf, 12.09.2026): keine Selbst-
@@ -156,6 +161,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="../bos_firebase_config.js"></script>
 <script src="../bos_namen.js"></script>
+<script src="../bos_abwesenheiten_schreiben.js"></script>
 <script src="../bos_druck.js"></script>
 <script src="../bos_theme_sync.js"></script>
 <script src="../bos_density_sync.js"></script>
@@ -557,52 +563,42 @@
   });
 
   document.getElementById('speichernBtn').addEventListener('click', function () {
-    var personId = document.getElementById('fPerson').value;
-    var von = document.getElementById('fVon').value;
-    var bis = document.getElementById('fBis').value;
-    if (!personId) { alert('Bitte eine Person wählen.'); return; }
-    if (!von || !bis) { alert('Bitte Von- und Bis-Datum angeben.'); return; }
-    if (bis < von) { alert('„Bis" liegt vor „Von" — bitte prüfen.'); return; }
-
-    var daten = {
-      personId: personId,
+    // 19.11.2026 (Personalakte Lieferung B): Prüfung, Daten und die zwei
+    // Schreibschritte stehen in bos_abwesenheiten_schreiben.js — derselbe
+    // Weg wie in der Personalakte. Diese Seite setzt KEINE Liste erlaubter
+    // Gründe; hier bleiben alle drei Arten möglich.
+    var AS = window.BOS_ABWESENHEITEN_SCHREIBEN;
+    if (!AS) { alert('Speichern nicht möglich — der Zeitraum wurde NICHT gespeichert: bos_abwesenheiten_schreiben.js ist nicht geladen. Die App ganz schließen und neu öffnen.'); return; }
+    var eingabe = {
+      personId: document.getElementById('fPerson').value,
       grund: document.getElementById('fArt').value,
-      von: von,
-      bis: bis,
-      bindend: true,
-      begruendung: document.getElementById('fBegruendung').value.trim(),
-      bearbeitetAm: firebase.firestore.FieldValue.serverTimestamp()
+      von: document.getElementById('fVon').value,
+      bis: document.getElementById('fBis').value,
+      begruendung: document.getElementById('fBegruendung').value
     };
+    var mangel = AS.pruefe(eingabe);
+    if (mangel) { alert(AS.TEXTE[mangel]); return; }
 
     var btn = document.getElementById('speichernBtn');
     btn.disabled = true; btn.textContent = 'Speichert …';
 
     // ID einmal festlegen und behalten -- ein zweiter Speicherversuch nach
     // einer Fehlermeldung schreibt damit in DASSELBE Dokument statt ein
-    // zweites anzulegen (A-2).
-    if (!bearbeiteteId && !neueEintragId) neueEintragId = window.db.collection('abwesenheiten').doc().id;
-    var eintragId = bearbeiteteId || neueEintragId;
-    var ref = window.db.collection('abwesenheiten').doc(eintragId);
-    if (!bearbeiteteId) daten.erstelltAm = firebase.firestore.FieldValue.serverTimestamp();
+    // zweites anzulegen (A-2). Das Modul legt sie beim ersten Versuch fest
+    // (sofort, noch vor dem Schreiben), die Seite merkt sie sich wie bisher.
+    var vorgang = { bearbeiteteId: bearbeiteteId, neueId: neueEintragId, anfrageId: uebernehmeAnfrageId };
+    var zusage = AS.speichere(window.db, vorgang, eingabe, { zeitstempel: function () { return firebase.firestore.FieldValue.serverTimestamp(); } });
+    neueEintragId = vorgang.neueId;
+    var eintragId = vorgang.bearbeiteteId || vorgang.neueId;
 
-    ref.set(daten, { merge: true }).then(function () {
-      // Schritt 1 ist durch. Schritt 2 ist die bewusste, dokumentierte
-      // Ausnahme vom Append-only-Prinzip bei Urlaubsanfragen: NUR dieses
-      // eine Feld, NUR damit eine übernommene Anfrage nicht dauerhaft als
-      // "offen" stehen bleibt.
-      // Eigener catch: ein Fehlschlag HIER darf nicht als "Speichern
-      // fehlgeschlagen" gemeldet werden -- der Zeitraum steht dann bereits
-      // in Firestore, und wer daraufhin erneut speichert, hat sonst zwei
-      // Einträge (A-2).
-      if (!uebernehmeAnfrageId) return null;
-      return window.db.collection('bos_events').doc(uebernehmeAnfrageId)
-        .update({ uebernommenAm: firebase.firestore.FieldValue.serverTimestamp() })
-        .then(function () { return null; })
-        .catch(function (err) {
-          console.error('[Abwesenheiten] Antrag konnte nicht als übernommen markiert werden:', err);
-          return err;
-        });
-    }).then(function (antragsFehler) {
+    // Schritt 1 (Zeitraum) und Schritt 2 (nur bei einer übernommenen Anfrage:
+    // NUR das Feld uebernommenAm, die bewusste Ausnahme vom Append-only-
+    // Prinzip) laufen im Modul. Scheitert nur Schritt 2, kommt das hier als
+    // antragsFehler an und wird NICHT als "Speichern fehlgeschlagen"
+    // gemeldet -- der Zeitraum steht dann bereits in Firestore (A-2).
+    zusage.then(function (ergebnis) {
+      var antragsFehler = ergebnis.antragsFehler;
+      if (antragsFehler) console.error('[Abwesenheiten] Antrag konnte nicht als übernommen markiert werden:', antragsFehler);
       btn.disabled = false; btn.textContent = 'Speichern';
       document.getElementById('formular').classList.remove('offen');
       formularZuruecksetzen();
