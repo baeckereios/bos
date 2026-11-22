@@ -52,6 +52,11 @@
        funktionen für Planung, Urlaub und sonstige Abwesenheit; die Zeilen der
        Akte tragen jetzt die Nummer ihres Eintrags bzw. ihrer Anfrage. Lesen,
        Baum, Krank-Grenze und Selbsttest unverändert.
+     2026-11-22 · 02:24 · v3.0 · Stufe 3a (der Reiter „Namen“ zieht in die Akte): Ast
+       „Namen ohne Person“ (Knoten n:…), Marke „ohne Namen“, Zählung dafür; der
+       Abschnitt „Name“ ist bearbeitbar (ohne Sprung), der Abschnitt „Konto“ meldet
+       eine Verknüpfung ins Leere als lösbar; Formular-Funktionen für Namen und
+       „Neue Person“. Geschrieben wird in konten/personalakte_schreiben.js.
    ================================================================ */
 (function (global) {
   'use strict';
@@ -142,6 +147,16 @@
     form_abteilung_fehlt: 'Bitte eine Abteilung wählen. Bei dieser Person ist noch keine festgelegt.',
     form_aktiv_fehlt: 'Das Feld „aktiv“ fehlt bei dieser Person. Der Haken steht hier so, wie die Planung es liest (aktiv). Mit dem Speichern wird es fest eingetragen.',
     form_unbekannt: '{feld}: In der Datenbank steht „{wert}“. Das kennt das Formular nicht; beim Speichern wird es durch deine Auswahl ersetzt.',
+    /* Namen und neue Person (Stufe 3a) */
+    ast_namen_ohne_person: 'Namen ohne Person', marke_ohne_namen: 'ohne Namen', kopf_name_ohne_person: '{id} · Namenseintrag ohne Person',
+    hinweis_kein_name: 'Kein Namenseintrag. Auf Zetteln und Listen steht diese Person nur mit ihrer Nummer.',
+    hinweis_archiv: 'Zu dieser Nummer gibt es einen Namenseintrag, aber keine Person (mehr).',
+    doppel_rufname: 'Rufname von {nr}', doppel_beschreibung: 'Beschreibung von {nr}',
+    f_im_plan_frage: 'Steht diese Person im Schichtplan?', plan_ja: 'im Schichtplan', plan_nein: 'nicht im Schichtplan',
+    plan_hinweis: 'Ja für Backstube und Konditorei. Nein für alle, die nie eingeteilt werden — Hausmeister, Fahrer, Verkauf, Büro.',
+    neu_plan_fehlt: 'Bitte wählen: Steht die neue Person im Schichtplan — ja oder nein?',
+    neu_status_fehlt: 'Bitte einen Status wählen.', neu_abteilung_fehlt: 'Bitte eine Abteilung wählen.',
+    name_leer: 'Bitte eine Beschreibung eingeben. Einen Namenseintrag gibt es nur mit Beschreibung.', name_zu_lang: 'Die Beschreibung ist länger als {max} Zeichen.',
     /* Sprünge */
     sprung_konten: 'In der Kontenverwaltung bearbeiten', sprung_personen: 'Im Personen-Editor bearbeiten', sprung_positionen: 'Im Positionen-Editor bearbeiten',
     sprung_abwesenheiten: 'Im Abwesenheiten-Editor bearbeiten', sprung_entwuerfe: 'In den Entwürfen bearbeiten', sprung_sonntagsplan: 'Im Sonntagsplan bearbeiten',
@@ -417,6 +432,8 @@
   function baum(z, opt) {
     var o = opt || {};
     var kontenDa = !z.fehler.konten;
+    var namenDa = !z.fehler.namen && Object.prototype.hasOwnProperty.call(z.geladen, 'namen');          /* erst wenn die Namensliste da ist, heißt „kein Eintrag“ wirklich „ohne Namen“ */
+    var ohneNamen = [];
     var nach = {};                                               /* Ast-Kennung → [Personen-Knoten] */
     var ids = Object.keys(z.personen);
     var ohneAktiv = [];
@@ -426,8 +443,12 @@
       var n = anzeigeName(id, o.nameFn);
       var k = kontoVonPerson(z, p);
       var e = z.namen[id] || {};
-      var blatt = { id: 'p:' + id, name: T('knoten_person', { id: id, name: n }), art: 'person', kinder: [],
-        zahl: !kontenDa ? null : (!p.bosKontoId ? T('marke_kein_konto') : (k ? null : T('marke_konto_fehlt'))),
+      var marken = [];
+      if (namenDa && !z.namen[id]) { marken.push(T('marke_ohne_namen')); ohneNamen.push(id); }
+      if (kontenDa && !p.bosKontoId) marken.push(T('marke_kein_konto'));
+      if (kontenDa && p.bosKontoId && !k) marken.push(T('marke_konto_fehlt'));
+      var blatt = { id: 'p:' + id, name: n.indexOf(id) === 0 ? n : T('knoten_person', { id: id, name: n }), art: 'person', kinder: [],   /* ohne Namen steht die Nummer schon vorn */
+        zahl: marken.length ? marken.join(' · ') : null,
         such: klein([id, n, e.beschreibung, e.rufname, p.bosKontoId].join(' ')), sortName: n, sortId: id };
       var ast = astDerPerson(p);
       (nach[ast] = nach[ast] || []).push(blatt);
@@ -475,13 +496,24 @@
       knoten.push(kopf('k:system', T('ast_system'), sortiert(system), 'kopf'));
     }
 
+    /* Stufe 3a: Namenseinträge ohne Person (der Reiter „Namen“ nennt sie „Archiv“). Der Ast erscheint nur, wenn es welche gibt. */
+    var archiv = [];
+    if (namenDa) Object.keys(z.namen).forEach(function (id) {
+      if (z.personen[id]) return;
+      var n = anzeigeName(id, o.nameFn), e = z.namen[id] || {};
+      archiv.push({ id: 'n:' + id, name: T('knoten_person', { id: id, name: n }), art: 'name', kinder: [], zahl: null,
+        such: klein([id, n, e.beschreibung, e.rufname].join(' ')), sortName: n, sortId: id });
+    });
+    if (archiv.length) knoten.push(kopf('n:ohne', T('ast_namen_ohne_person'), sortiert(archiv), 'kopf'));
+
     var imBaum = 0;
     Object.keys(nach).forEach(function (a) { imBaum += nach[a].length; });
     var kontenImBaum = orte.length + ohne.length + system.length + kontenBeiPersonen;
     return {
       knoten: knoten,
       zaehl: { personenImBaum: imBaum, personenGesamt: ids.length, personenStimmt: imBaum === ids.length,
-        kontenImBaum: kontenImBaum, kontenGesamt: Object.keys(z.konten).length, kontenStimmt: kontenImBaum === Object.keys(z.konten).length },
+        kontenImBaum: kontenImBaum, kontenGesamt: Object.keys(z.konten).length, kontenStimmt: kontenImBaum === Object.keys(z.konten).length,
+        ohneNamen: ohneNamen.length, namenOhnePerson: archiv.length },
       ohneAktivFeld: ohneAktiv.sort(),
       auffaellig: kontenDa ? auffaellig.sort() : [],
       /* zu Anfang offen: die Schichten mit ihren Abteilungen. „Inaktiv“ und die Sonder-Äste bleiben zu. */
@@ -596,7 +628,7 @@
     var q = quelleStand(z, st, a.quelle);
     a.titel = T('ab_' + a.id);
     a.fehler = q.fehler; a.laedt = q.laedt;
-    a.felder = a.felder || []; a.hinweise = a.hinweise || []; a.spruenge = (a.spruenge || []).map(sprung);
+    a.felder = a.felder || []; a.hinweise = a.hinweise || []; a.warnungen = a.warnungen || []; a.spruenge = (a.spruenge || []).map(sprung);
     a.listen = (a.listen || []).map(function (l) {
       var eigen = l.quelle && l.quelle !== a.quelle;
       var lq = eigen ? quelleStand(z, st, l.quelle) : { fehler: null, laedt: false };
@@ -623,6 +655,16 @@
     ];
   }
   /* Die Akte zu einem Baum-Knoten ('p:P07' oder 'k:kennung'). opt: { nameFn, umfeld, heute } */
+  /* Abschnitt „Name“ — seit Stufe 3a hier bearbeitbar, deshalb ohne Sprung in die Kontenverwaltung.
+     name: { nummer, vorhanden, beschreibung, rufname } sagt der Seite, welche Knöpfe sie zeigt. */
+  function nameAbschnitt(z, st, id, nameFn) {
+    var e = z.namen[id] || null, name = e || { beschreibung: '', rufname: '' };
+    return abschnitt(z, st, { id: 'name', quelle: 'namen', spruenge: [],
+      name: { nummer: id, vorhanden: !!e, beschreibung: name.beschreibung || '', rufname: name.rufname || '' },
+      felder: [[T('f_nummer'), id], [T('f_beschreibung'), name.beschreibung || T('w_keine_beschreibung')], [T('f_rufname'), name.rufname || T('w_kein_rufname')],
+        [T('f_angezeigt'), anzeigeName(id, nameFn)]],
+      hinweise: e ? [] : [T('hinweis_kein_name')] });
+  }
   function akte(z, knotenId, opt) {
     var o = opt || {};
     var heute = o.heute || heuteIso();
@@ -643,17 +685,20 @@
       return { art: 'konto', knotenId: kz, id: kn, titel: konto.name || kn,
         unter: T('kopf_konto', { art: wort('art_', ARTEN, konto.art) || T('art_konto'), kennung: kn }), hinweise: [], abschnitte: ab };
     }
+    if (kz.indexOf('n:') === 0) {                               /* Stufe 3a: Namenseintrag ohne Person — nur der Abschnitt „Name“ */
+      var nid = kz.slice(2), ne = z.namen[nid];
+      if (!ne || z.personen[nid]) return null;
+      return { art: 'name', knotenId: kz, id: nid, titel: anzeigeName(nid, o.nameFn), unter: T('kopf_name_ohne_person', { id: nid }),
+        hinweise: [T('hinweis_archiv')], abschnitte: [nameAbschnitt(z, st, nid, o.nameFn)] };
+    }
     if (kz.indexOf('p:') !== 0) return null;
     var id = kz.slice(2), p = z.personen[id];
     if (!p) return null;
-    var name = z.namen[id] || { beschreibung: '', rufname: '' };
     var konto2 = kontoVonPerson(z, p);
     var kn2 = p.bosKontoId || null;
     var abschnitte = [];
 
-    abschnitte.push(abschnitt(z, st, { id: 'name', quelle: 'namen', spruenge: ['konten'],
-      felder: [[T('f_nummer'), id], [T('f_beschreibung'), name.beschreibung || T('w_keine_beschreibung')], [T('f_rufname'), name.rufname || T('w_kein_rufname')],
-        [T('f_angezeigt'), anzeigeName(id, o.nameFn)]] }));
+    abschnitte.push(nameAbschnitt(z, st, id, o.nameFn));
 
     abschnitte.push(abschnitt(z, st, { id: 'planung', quelle: 'personen', spruenge: ['personen'], bearbeiten: 'planung',
       felder: [
@@ -678,7 +723,9 @@
 
     if (konto2) abschnitte = abschnitte.concat(kontoAbschnitte(z, st, konto2, o.umfeld));
     else abschnitte.push(abschnitt(z, st, { id: 'konto', quelle: 'konten', spruenge: ['konten'],
-      hinweise: [kn2 ? T('hinweis_konto_leer', { kennung: kn2 }) : T('hinweis_kein_konto')] }));
+      loesen: kn2 || null,                                      /* Stufe 3a: Verknüpfung auf ein Konto, das es nicht gibt (N-27) */
+      warnungen: kn2 ? [T('hinweis_konto_leer', { kennung: kn2 })] : [],
+      hinweise: kn2 ? [] : [T('hinweis_kein_konto')] }));
 
     abschnitte.push(abschnitt(z, st, { id: 'urlaub', quelle: 'abwesenheiten', spruenge: ['abwesenheiten'], neu: 'urlaub',
       listen: [
@@ -805,6 +852,50 @@
     return (e && !e.uebernommenAm && istTag(e.von) && istTag(e.bis)) ? { id: e.id, von: e.von, bis: e.bis, zeitraum: T('zeitraum', { von: tagText(e.von), bis: tagText(e.bis) }) } : null;
   }
 
+  /* ---------- Stufe 3a: Namen und „Neue Person“ — was die Formulare zeigen. Geschrieben wird in personalakte_schreiben.js. ---------- */
+  /* Die Namensliste als schlichte Tabelle { P07: { beschreibung, rufname } } für die Doppelnamen-Prüfung. */
+  function namenListe(z) {
+    var aus = {};
+    Object.keys(z.namen).forEach(function (id) { aus[id] = { beschreibung: z.namen[id].beschreibung || '', rufname: z.namen[id].rufname || '' }; });
+    return aus;
+  }
+  /* Alle Kennungen, die eine Nummer belegen: Personen UND Namenseinträge (wie hoechsteBekannteNummer der Kontenverwaltung). */
+  function bekannteNummern(z) {
+    var ids = Object.keys(z.personen);
+    Object.keys(z.namen).forEach(function (id) { if (ids.indexOf(id) === -1) ids.push(id); });
+    return ids.sort();
+  }
+  /* Womit beim Ändern der Beschreibung / Leeren des Rufnamens verglichen wird. null = kein Namenseintrag. */
+  function nameMerk(z, id) { var e = z.namen[id]; return e ? { beschreibung: e.beschreibung || '', rufname: e.rufname || '' } : null; }
+  function nameFormular(z, id) {
+    if (!z.personen[id] && !z.namen[id]) return null;
+    var e = z.namen[id] || null;
+    return { werte: { beschreibung: e ? (e.beschreibung || '') : '' }, vorhanden: !!e, texte: { beschreibung: T('f_beschreibung') } };
+  }
+  /* treffer: Ergebnis von namensDoppel() des Schreib-Moduls → Zeilen für Warnung und Rückfrage */
+  function doppelZeilen(treffer) {
+    return (treffer || []).map(function (x) { return T(x.art === 'rufname' ? 'doppel_rufname' : 'doppel_beschreibung', { nr: x.nr }); });
+  }
+  function nameMangel(grund, max) { return grund === 'leer' ? T('name_leer') : (grund === 'zu_lang' ? T('name_zu_lang', { max: max }) : null); }
+  /* Fenster „Neue Person“. Status und Abteilung: DIESELBEN Listen und Bezeichnungen wie im Planungs-Formular, keine eigene.
+     Nichts ist vorgewählt — auch „im Schichtplan“ nicht (#59). */
+  function neuePersonFormular() {
+    return {
+      werte: { beschreibung: '', imSchichtplan: null, status: '', abteilung: '' },
+      optionen: { status: auswahl('status_', STATUS, T('wahl_bitte')), abteilung: auswahl('abteilung_', ABTEILUNGEN, T('wahl_bitte')) },
+      statusWerte: STATUS.slice(), abteilungWerte: ABTEILUNGEN.slice(),
+      texte: { beschreibung: T('f_beschreibung'), frage: T('f_im_plan_frage'), ja: T('plan_ja'), nein: T('plan_nein'), hinweis: T('plan_hinweis'), status: T('f_status'), abteilung: T('f_abteilung') }
+    };
+  }
+  /* null = vollständig, sonst der Text dessen, was fehlt (die Beschreibung prüft das Schreib-Modul). */
+  function neuePersonPruefe(werte) {
+    var w = werte || {};
+    if (typeof w.imSchichtplan !== 'boolean') return T('neu_plan_fehlt');
+    if (w.imSchichtplan && STATUS.indexOf(w.status) === -1) return T('neu_status_fehlt');
+    if (w.imSchichtplan && ABTEILUNGEN.indexOf(w.abteilung) === -1) return T('neu_abteilung_fehlt');
+    return null;
+  }
+
   /* ---------- Selbsttest der Krank-Grenze (Go KC Punkt 6) ----------
      roh:   { abfrageId: [ rohe Dokumentdaten ] } — frisch geholt, nur für diesen Test, danach verworfen.
      z:     der gereinigte Zustand der Seite.
@@ -842,6 +933,8 @@
     anzeigeName: anzeigeName, baum: baum, filterBaum: filterBaum, akte: akte, rechteVon: rechteVon, poolsVon: poolsVon,
     planungMerk: planungMerk, planungUnterschiede: planungUnterschiede, planungFormular: planungFormular, planungPruefe: planungPruefe,
     abwesenheitMerk: abwesenheitMerk, abwesenheitFormular: abwesenheitFormular, anfrageVon: anfrageVon, PLANUNG_FELDER: PLANUNG_FELDER,
+    namenListe: namenListe, bekannteNummern: bekannteNummern, nameMerk: nameMerk, nameFormular: nameFormular, doppelZeilen: doppelZeilen, nameMangel: nameMangel,
+    neuePersonFormular: neuePersonFormular, neuePersonPruefe: neuePersonPruefe,
     selbsttest: selbsttest, tagText: tagText, zeitText: zeitText, heuteIso: heuteIso, millis: millis
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -53,7 +53,19 @@
     - Ein Sprung verlässt die Akte. Sie sperrt sich dabei (gewollt).
     - Bearbeiten: Stufe 3 (Name, Konto, Rechte) folgt mit Kern-Ja.
 
+  STUFE 3a (v3.0): Der Reiter „Namen“ aus „Konten & Rollen“ ist hier angekommen —
+         „＋ Neue Person“, Beschreibung ändern oder nachtragen, Rufname leeren,
+         Verknüpfung auf ein Konto lösen, das es nicht gibt. Geschrieben wird das
+         alles in konten/personalakte_schreiben.js (fünf Transaktionen); diese Datei
+         sammelt die Eingaben, fragt nach und meldet. Was die Akte dabei NICHT kann:
+         einen Rufnamen setzen, verknüpfen oder umverknüpfen, löschen. Die
+         Kontenverwaltung (Kern) ist nicht angefasst; ihr Reiter bleibt bis Stufe 3b.
+         Grenze seitdem: der Mensch in der Akte, der Zugang in „Konten & Rollen“.
+
   CHANGELOG
+    2026-11-22 · 02:24 · v3.0 · Stufe 3a: Namen und neue Personen (siehe oben). Lädt neu
+      personalakte_schreiben.js. Der Sprung am Abschnitt „Name“ entfällt. Lesen, Planung,
+      Urlaub, Krank-Grenze, Sperren unverändert.
     2026-11-19 · 10:38 · v2.0 · Lieferung B: Bearbeiten von Planung, Urlaub und sonstiger
       Abwesenheit, Übernehmen einer Urlaubsanfrage. Lädt neu bos_ungespeichert.js,
       bos_personen_schreiben.js, bos_abwesenheiten_schreiben.js. Lesen, Baum,
@@ -188,6 +200,9 @@
   .chip-reihe { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { background: transparent; border: 1px solid var(--border); color: var(--dim); border-radius: 999px; padding: 0 12px; min-height: 40px; min-width: 44px; font-family: var(--font); font-weight: 700; font-size: .85rem; cursor: pointer; }
   .chip.active { background: var(--amber); border-color: var(--amber); color: var(--bos-bg, #1a1710); }
+  .f-zaehler { float: right; font-variant-numeric: tabular-nums; }
+  .ab-warn { font-size: .8rem; color: var(--amber); line-height: 1.45; }
+  .dialog .formular { margin-top: 0; }
   .ab-ok { font-size: .82rem; color: var(--green); line-height: 1.45; border: 1px solid var(--green); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 </style>
@@ -228,6 +243,7 @@
     <button type="button" class="btn btn-outline pfad-btn" id="pfadBtn" aria-expanded="false" aria-controls="baumSpalte">—</button>
     <input type="search" id="suchfeld" autocomplete="off" data-i18n-placeholder="suche_platzhalter" aria-label="Suchen">
     <span id="trefferZeile"></span>
+    <button type="button" class="btn btn-outline" id="neuPersonBtn" data-i18n="neu_person">＋ Neue Person</button>
     <button type="button" class="btn btn-outline" id="neuLadenBtn" data-i18n="neu_laden">↻ Neu laden</button>
     <button type="button" class="btn btn-outline" id="selbsttestBtn" data-i18n="selbsttest">Krank-Grenze prüfen</button>
   </div>
@@ -255,6 +271,13 @@
       <button type="button" class="btn btn-outline" id="adminPwCancel" data-i18n="abbrechen">Abbrechen</button>
       <button type="button" class="btn btn-amber" id="adminPwConfirm" data-i18n="bestaetigen">Bestätigen</button>
     </div>
+  </div>
+</div>
+
+<div id="neuPersonOverlay" class="overlay hidden">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="neuPersonTitel">
+    <h2 id="neuPersonTitel" data-i18n="neu_person_titel">Neue Person</h2>
+    <div id="neuPersonInhalt"></div>
   </div>
 </div>
 
@@ -288,6 +311,7 @@
 <script src="../bos_ungespeichert.js"></script>
 <script src="../bos_personen_schreiben.js"></script>
 <script src="../bos_abwesenheiten_schreiben.js"></script>
+<script src="personalakte_schreiben.js"></script>
 <script src="personalakte_logik.js"></script>
 
 <script>
@@ -349,7 +373,23 @@ const I18N_DE = {
   fehler_zeit_schreiben: 'Zeitlimit: Die Datenbank hat nach {sekunden} Sekunden nicht geantwortet. Ob gespeichert wurde, ist unklar. Verbindung prüfen, „Neu laden“ und nachsehen, bevor du es noch einmal versuchst.',
   art_nicht_erlaubt: 'Diese Art kann in der Akte nicht gespeichert werden.',
   nicht_gespeichert: 'Nicht gespeichert: {text}',
-  feld_personId: 'Person', feld_grund: 'Art', feld_von: 'Von', feld_bis: 'Bis'
+  feld_personId: 'Person', feld_grund: 'Art', feld_von: 'Von', feld_bis: 'Bis',
+  /* Namen und neue Person (Stufe 3a) */
+  neu_person: '＋ Neue Person', neu_person_titel: 'Neue Person', anlegen: 'Anlegen', legt_an: 'Legt an …',
+  status_ohne_namen: '{zahl} ohne Namen', status_namen_ohne_person: '{zahl} Namen ohne Person',
+  name_aendern: '✎ Beschreibung ändern', name_nachtragen: '＋ Beschreibung nachtragen', rufname_leeren: 'Rufname leeren', loesen: 'Verknüpfung lösen',
+  form_name_neu: 'Beschreibung nachtragen. Sie ist danach für alle mit Konto lesbar.',
+  doppel_hinweis: '⚠︎ Gleicher Name wie: {liste}. Im Plan stünden zwei gleiche Namen.',
+  doppel_frage: 'Achtung — im Plan stünden zwei gleiche Namen:\n{liste}\n\nTrotzdem speichern? (Abbrechen: etwas dazuschreiben.)',
+  neu_frage: 'Neue Person „{name}“ anlegen, {plan}?\n\nSie bekommt die nächste freie Nummer — für immer.',
+  plan_ja_text: 'im Schichtplan', plan_nein_text: 'NICHT im Schichtplan',
+  angelegt: '✓ {id} angelegt.',
+  name_frage_aendern: 'Die Beschreibung von {id} auf „{name}“ ändern?\n\nDie Beschreibung ist danach für alle mit Konto lesbar.',
+  name_frage_neu: 'Für {id} die Beschreibung „{name}“ eintragen?\n\nDie Beschreibung ist danach für alle mit Konto lesbar.',
+  rufname_frage: 'Den Rufnamen „{rufname}“ von {id} leeren?\n\nDie Person heißt danach überall „{name}“. Einen Rufnamen eintragen kann nur die Person selbst.',
+  rufname_geleert: '✓ Rufname geleert.',
+  loesen_frage: 'Die Verknüpfung von {id} mit dem Konto „{kennung}“ lösen?\n\nDieses Konto gibt es nicht. Die Person hat danach kein Konto. Neu verknüpfen geht in „Konten & Rollen“.',
+  geloest: '✓ Verknüpfung gelöst.'
 };
 function t(key, w) {
   const s = I18N_DE[key];
@@ -364,11 +404,14 @@ function wendeI18nAn() {
 
 /* Nutzer-Hilfetext — wörtlich wie in konten/PERSONALAKTE_DOKU.md, Abschnitt „Nutzer-Hilfetext“ (die Doku ist die Quelle). */
 const helpData = [
-  { titel: 'Wozu ist die Personalakte da?', text: ['Hier steht alles zu einer Person an einem Ort: Name, Planung, Positionen, Konto, Rechte, Urlaub, sonstige Abwesenheit, Wunschtage und das Bankkonto. Bisher lag das über mehrere Seiten verteilt.', 'Planung, Urlaub und sonstige Abwesenheit änderst du direkt hier. Für alles andere steht unter dem Kasten ein Verweis auf die Seite, in der du den Teil änderst. Der Verweis verlässt die Akte; sie sperrt sich dabei, und du brauchst danach wieder das Admin-Passwort.'] },
+  { titel: 'Wozu ist die Personalakte da?', text: ['Hier steht alles zu einer Person an einem Ort: Name, Planung, Positionen, Konto, Rechte, Urlaub, sonstige Abwesenheit, Wunschtage und das Bankkonto. Bisher lag das über mehrere Seiten verteilt.', 'Name, Planung, Urlaub und sonstige Abwesenheit änderst du direkt hier. Für alles andere steht unter dem Kasten ein Verweis auf die Seite, in der du den Teil änderst. Der Verweis verlässt die Akte; sie sperrt sich dabei, und du brauchst danach wieder das Admin-Passwort.'] },
   { titel: 'Anmelden und Sperren', text: ['Die Akte öffnet sich nur mit dem Admin-Passwort, wie die Kontenverwaltung. Vorher ist nichts geladen.', 'Nach 5 Minuten ohne Tippen sperrt sie sich von selbst. Eine Minute vorher erscheint oben ein Hinweis; ein Tipp irgendwohin genügt, dann laufen die 5 Minuten neu.', 'Mit „🔒 Sperren“ sperrst du sofort. Auch wenn du die Seite verlässt, ist die Anmeldung weg. Beim Sperren wird alles Geladene vom Bildschirm und aus dem Speicher der Seite genommen.'] },
   { titel: 'Der Baum links', text: ['Oben stehen die Schichten, darunter die Abteilungen, darunter die Personen. Die Zahl hinter einem Ast sagt, wie viele Personen darin stehen.', '„Stammschicht offen“: Personen, bei denen noch keine Stammschicht eingetragen ist. „Nicht im Schichtplan“: Hausmeister, Fahrer, Büro. „Inaktiv“: ausgeschieden, aber noch nicht gelöscht.', 'Ganz unten stehen Konten, die zu keiner Person gehören: Stationskonten, Konten ohne Person und Systemkonten.', 'Steht hinter einer Person „kein Konto“, hat sie keinen Zugang zu BäckereiOS.', 'Am Handy und am Tablet hochkant öffnest du den Baum mit dem Knopf „☰ Person wählen“.'] },
   { titel: 'Suchen', text: ['Im Suchfeld findest du eine Person über ihren Namen, ihre Nummer (z. B. P07) oder die Kennung ihres Kontos. Der Baum zeigt dann nur die Treffer.'] },
   { titel: 'Bearbeiten', text: ['Planung: „✎ Bearbeiten“ öffnet dieselben Felder wie der Personen-Editor. Gespeichert wird dasselbe wie dort.', 'Urlaub und sonstige Abwesenheit: Mit „＋ … eintragen“ legst du einen Zeitraum an, mit ✎ änderst du ihn, mit × löschst du ihn. Eine offene Urlaubsanfrage trägst du mit „Übernehmen“ ein; sie gilt danach als übernommen, und ihr Satz wandert ungesehen mit in den Eintrag, wie im Abwesenheiten-Editor.', 'Es ist immer nur ein Formular offen. Wechselst du die Person, lädst du neu oder sperrst du die Akte, fragt die Seite nach, bevor Ungespeichertes verloren geht. Sperrt sich die Akte nach 5 Minuten von selbst, ist Ungespeichertes weg.', 'Hat inzwischen jemand auf einer anderen Seite dasselbe geändert, speichert die Akte nichts und nennt das Feld. Dann „Neu laden“ und noch einmal eintragen.', 'Fehlt bei einer Person der Status oder die Abteilung, steht dort „bitte wählen“. Die Akte trägt nichts von selbst ein.', 'Krankheit kannst du hier weder eintragen noch ändern. Dafür bleibt der Krankmelder.'] },
+  { titel: 'Namen und neue Personen', text: ['Nummer und Name jeder Person stehen im Kasten „Name“. Neue Personen legst du mit „＋ Neue Person“ über dem Baum an; sonst entstehen sie nur beim Beschriften eines neuen Kontos in „Konten & Rollen“. Einsatzdaten (Schicht, Tage, Sperren) pflegst du im Kasten „Planung“ oder im Personen-Editor. Inaktive Personen stehen im Ast „Inaktiv“. Ist eine Person mit einem Konto verknüpft, das es nicht gibt, steht das rot im Kasten „Konto“, mit „Verknüpfung lösen“.', 'Die Beschreibung ist der Name, unter dem du die Person führst, höchstens 30 Zeichen. Sie ist für alle mit Konto lesbar. Gleicht sie dem Namen einer anderen Person, warnt die Akte, denn im Plan stünden dann zwei gleiche Namen. Einen Rufnamen trägt nur die Person selbst ein; du kannst ihn hier nur leeren. Auf Zetteln und Listen steht der Rufname, sonst die Beschreibung.', 'Jede Änderung speicherst du für sich, Person für Person. Eine neue Nummer wird nie ein zweites Mal vergeben, und eine Person lässt sich nicht löschen.', 'Steht am Ende des Baums „Namen ohne Person“, gibt es dort einen Namenseintrag, zu dem die Person fehlt. Den Namen kannst du auch dort ändern.'] },
+  { titel: '„Steht diese Person im Schichtplan?“ — was soll ich wählen?', text: ['Die Frage kommt bei jeder NEUEN Person: bei „＋ Neue Person“ hier und beim Beschriften mit „neue Person“ in „Konten & Rollen“. Es gibt keine Vorauswahl, „Anlegen“ bleibt grau, bis du gewählt hast. Ja für Backstube und Konditorei. Nein für alle, die nie eingeteilt werden — Hausmeister, Fahrer, Verkauf, Büro. Mit „nein“ fehlt die Person in Entwürfen, Rotation, Bankkonto, Sonntagsplan und allen Auswahllisten der Planung; Konto, Reparaturanfrage und alles andere funktionieren wie bei jeder Person. Später umstellen geht im Kasten „Planung“ (Haken „Steht im Schichtplan“) oder im Personen-Editor. Beim Verknüpfen einer vorhandenen Person in „Konten & Rollen“ wird nichts gefragt und nichts geändert.', 'Wählst du „im Schichtplan“, fragt die Akte zusätzlich nach Status und Abteilung, beides ohne Vorauswahl. Wählst du „nicht im Schichtplan“, fragt sie beides nicht und trägt auch nichts ein.'] },
+  { titel: 'Person oder Konto?', text: ['Eine Person ist, wer hier arbeitet. Sie braucht kein Konto.', 'Ein Konto ist, wer sich anmeldet: eine Person oder ein Ort, zum Beispiel ein Tablet an einer Station.', 'Die Akte kümmert sich um den Menschen: Name, Planung, Urlaub. „Konten & Rollen“ kümmert sich um den Zugang: Kennung, Passwort, Rolle, Rechte.', 'Welches Konto zu welcher Person gehört, verknüpfst du in „Konten & Rollen“. Die Akte zeigt das Konto nur an und springt dorthin.'] },
   { titel: 'Was hier nicht steht', text: ['Krankheit kommt in der Akte nicht vor. Krank-Einträge werden gar nicht erst geladen.', 'Die Sätze, die jemand zu einem Urlaub, einem Wunschtag oder einer Absage dazugeschrieben hat, zeigt die Akte nicht. Du siehst Datum und Art. Den Satz liest du auf der alten Seite.', 'Begründungen kommen technisch mit aufs Gerät, werden aber weder angezeigt noch gespeichert.', 'Mit „Krank-Grenze prüfen“ zählt die Seite selbst nach, ob beides hält. Steht dort „Sauber“, ist alles in Ordnung.'] },
   { titel: 'Bankkonto', text: ['Du siehst den aktuellen Stand, wie auf der Seite „Bankkonto“. Einen Verlauf Woche für Woche gibt es in BäckereiOS nicht, und von Hand buchen kann man auch nicht.'] },
   { titel: 'Wenn etwas rot ist', text: ['Steht in einem Kasten eine rote Meldung, konnte dieser Teil nicht geladen werden. Die Meldung nennt den Grund. Die anderen Kästen stimmen trotzdem.', 'Steht über dem Baum eine rote „Zählprobe“, fehlt im Baum jemand. Das darf nicht sein — bitte melden.'] }
@@ -383,8 +426,8 @@ const PLANUNGS_QUELLEN = ['positionen', 'abwesenheiten', 'einreichungen', 'bankk
 /* ============================== Zustand ============================== */
 const L = window.BOS_PERSONALAKTE_LOGIK;
 const Z = L ? L.neuerZustand() : {};     /* ALLES Geladene. Beim Sperren: L.leere(Z). */
-const S = { sitzung: null, baum: null, lauf: 0, baumDaten: null, mehr: {}, fehler: [], form: null, meldung: null };   /* nur Bedienung; form = das EINE offene Formular (Eingaben, keine geladenen Dokumente) */
-const PS = window.BOS_PERSONEN_SCHREIBEN, AS = window.BOS_ABWESENHEITEN_SCHREIBEN;
+const S = { sitzung: null, baum: null, lauf: 0, baumDaten: null, mehr: {}, fehler: [], form: null, meldung: null, neu: null };   /* nur Bedienung; form = das EINE offene Formular (Eingaben, keine geladenen Dokumente); neu = das Fenster „Neue Person“ */
+const PS = window.BOS_PERSONEN_SCHREIBEN, AS = window.BOS_ABWESENHEITEN_SCHREIBEN, SW = window.BOS_PERSONALAKTE_SCHREIBEN;
 const el = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
 function zeige(id, an) { el(id).classList.toggle('hidden', !an); }
@@ -537,7 +580,9 @@ function ladeQuelle(id) {
   const lauf = S.lauf, a = L.abfragen().filter(function (x) { return x.id === id; })[0];
   return hole(a).then(function (dok) {
     if (lauf !== S.lauf || !S.sitzung.entsperrt()) return;
-    L.nimmAuf(Z, id, dok); zeichne();
+    L.nimmAuf(Z, id, dok);
+    if (id === 'namen') window.BOS_NAMEN.uebernimm(Z.namen);
+    zeichne();
   }, function (err) {
     if (lauf !== S.lauf || !S.sitzung.entsperrt()) return;
     console.error('[Personalakte] Abfrage ' + id + ' gescheitert:', err);
@@ -548,6 +593,7 @@ function speichereForm() {
   const f = S.form;
   if (!f || f.laeuft) return;
   leseFormular();
+  if (f.art === 'name') { speichereName(f); return; }
   const lauf = S.lauf;
   const gilt = function () { return lauf === S.lauf && S.sitzung.entsperrt() && S.form === f; };
   let arbeit, quelle;
@@ -618,8 +664,8 @@ function loescheZeitraum(eintragId, abschnitt) {
     S.meldung = { abschnitt: abschnitt, rot: true, text: schreibFehlertext(err, 'abwesenheiten') }; zeichneAkte();
   });
 }
-function auswahlHtml(feld, optionen, wert, text) {
-  return '<label class="f-zeile"><span>' + esc(text) + '</span><select data-feld="' + feld + '">' + optionen.map(function (o) {
+function auswahlHtml(feld, optionen, wert, text, attr) {
+  return '<label class="f-zeile"><span>' + esc(text) + '</span><select ' + (attr || 'data-feld') + '="' + feld + '">' + optionen.map(function (o) {
     return '<option value="' + esc(o.wert) + '"' + (o.wert === wert ? ' selected' : '') + '>' + esc(o.text) + '</option>'; }).join('') + '</select></label>';
 }
 function hakenHtml(feld, an, text) { return '<label class="f-haken"><input type="checkbox" data-feld="' + feld + '"' + (an ? ' checked' : '') + '><span>' + esc(text) + '</span></label>'; }
@@ -632,7 +678,11 @@ function formularHtml(f) {
   const o = f.vorlage.optionen, x = f.vorlage.texte, w = f.werte;
   let h = '<fieldset class="formular" data-form-art="' + f.art + '"' + (f.laeuft ? ' disabled' : '') + '>';
   if (f.kopf) h += '<div class="ab-hinweis">' + esc(f.kopf) + '</div>';
-  if (f.art === 'planung') {
+  if (f.art === 'name') {
+    h += '<label class="f-zeile"><span>' + esc(x.beschreibung) + ' <span class="f-zaehler" data-zaehler>' + zaehlerText(w.beschreibung) + '</span></span>'
+      + '<input type="text" data-feld="beschreibung" maxlength="' + SW.NAMEN_MAX + '" autocomplete="off" value="' + esc(w.beschreibung) + '"></label>'
+      + '<div class="ab-warn" data-doppel role="status">' + esc(doppelHinweis(w.beschreibung, f.personId)) + '</div>';
+  } else if (f.art === 'planung') {
     h += auswahlHtml('status', o.status, w.status, x.status) + auswahlHtml('abteilung', o.abteilung, w.abteilung, x.abteilung)
       + auswahlHtml('teilbereich', o.teilbereich, w.teilbereich, x.teilbereich) + auswahlHtml('stammschicht', o.stammschicht, w.stammschicht, x.stammschicht)
       + hakenHtml('aktiv', w.aktiv, x.aktiv) + hakenHtml('imSchichtplan', w.imSchichtplan, x.imSchichtplan)
@@ -666,11 +716,169 @@ function bearbeitenKlick(ziel) {
   if ((b = nah('data-form'))) { if (b.getAttribute('data-form') === 'speichern') speichereForm(); else if (darfVerwerfen()) { S.form = null; zeichneAkte(); } return true; }
   if (S.form) return false;                                       /* solange ein Formular offen ist, gibt es keine weiteren Bearbeiten-Knöpfe */
   if ((b = nah('data-bearbeiten'))) { oeffnePlanung(); return true; }
+  if ((b = nah('data-name-aendern'))) { oeffneName(); return true; }
+  if ((b = nah('data-rufname-leeren'))) { leereRufnameKlick(); return true; }
+  if ((b = nah('data-loesen'))) { loeseKlick(b.getAttribute('data-loesen')); return true; }
   if ((b = nah('data-neu'))) { oeffneZeitraum({ abschnitt: abschnittVon(b), grund: b.getAttribute('data-neu') }); return true; }
   if ((b = nah('data-aendern'))) { oeffneZeitraum({ abschnitt: abschnittVon(b), eintragId: b.getAttribute('data-aendern') }); return true; }
   if ((b = nah('data-uebernehmen'))) { oeffneZeitraum({ abschnitt: abschnittVon(b), anfrageId: b.getAttribute('data-uebernehmen') }); return true; }
   if ((b = nah('data-loeschen'))) { loescheZeitraum(b.getAttribute('data-loeschen'), abschnittVon(b)); return true; }
   return false;
+}
+
+/* ============================== Namen und neue Personen (Stufe 3a) ============================== */
+/* Geschrieben wird NUR in personalakte_schreiben.js (SW): fünf Transaktionen. Hier: Eingaben sammeln, nachfragen, melden. */
+function knotenNummer() { return (Z.gewaehlt && /^[pn]:/.test(Z.gewaehlt)) ? Z.gewaehlt.slice(2) : null; }
+function zaehlerText(wert) { return String(wert == null ? '' : wert).length + ' / ' + SW.NAMEN_MAX; }
+function namenDoppel(wert, eigeneNr) { return L.doppelZeilen(SW.namensDoppel(wert, eigeneNr, L.namenListe(Z))); }
+function doppelHinweis(wert, eigeneNr) { const d = namenDoppel(wert, eigeneNr); return d.length ? t('doppel_hinweis', { liste: d.join(', ') }) : ''; }
+function doppelFrage(wert, zeilen) { return t('doppel_frage', { liste: zeilen.map(function (z) { return '• „' + wert + '“ = ' + z; }).join('\n') }); }
+/* Fehler der Namens-Schreibwege: das Modul sagt selbst im Klartext, was war */
+function namenFehlertext(err, quelle) { return String((err && err.code) || '').indexOf('bos/') === 0 ? err.message : schreibFehlertext(err, quelle); }
+function etwasUngespeichert() { return formGeaendert() || neuePersonGeaendert(); }
+
+function oeffneName() {
+  const id = knotenNummer(), v = id ? L.nameFormular(Z, id) : null;
+  if (!v) return;
+  oeffneForm({ art: 'name', abschnitt: 'name', knotenId: Z.gewaehlt, personId: id, vorlage: v, merk: L.nameMerk(Z, id), kopf: v.vorhanden ? '' : t('form_name_neu') });
+}
+function speichereName(f) {
+  const lauf = S.lauf, gilt = function () { return lauf === S.lauf && S.sitzung.entsperrt() && S.form === f; };
+  const mangel = SW.pruefeBeschreibung(f.werte.beschreibung);
+  if (mangel) { f.fehler = L.nameMangel(mangel, SW.NAMEN_MAX); zeichneAkte(); return; }
+  const neu = String(f.werte.beschreibung).trim();
+  if (f.merk && neu === f.merk.beschreibung) { S.form = null; zeichneAkte(); return; }        /* nichts geändert: nichts schreiben */
+  const doppel = namenDoppel(neu, f.personId);
+  if (doppel.length && !window.confirm(doppelFrage(neu, doppel))) return;
+  if (!window.confirm(t(f.merk ? 'name_frage_aendern' : 'name_frage_neu', { id: f.personId, name: neu }))) return;
+  const arbeit = f.merk ? SW.aendereBeschreibung(adb(), f.personId, f.merk, neu) : SW.trageNameNach(adb(), f.personId, neu);
+  f.laeuft = true; f.fehler = ''; zeichneAkte();
+  mitZeitlimit(arbeit).then(function () {
+    if (!gilt()) return;
+    S.form = null; S.meldung = { abschnitt: 'name', text: t('gespeichert') }; zeichneAkte();
+    ladeQuelle('namen');
+  }, function (err) {
+    console.error('[Personalakte] Namen speichern gescheitert:', err);
+    if (!gilt()) return;
+    f.laeuft = false; f.fehler = namenFehlertext(err, 'namen'); zeichneAkte();
+  });
+}
+/* Ein Schreibweg ohne Formular (Rufname leeren, Verknüpfung lösen): Rückfrage kam schon, jetzt schreiben und melden. */
+function schreibeDirekt(abschnitt, arbeit, fertigText, quelle) {
+  const lauf = S.lauf, gilt = function () { return lauf === S.lauf && S.sitzung.entsperrt(); };
+  S.meldung = { abschnitt: abschnitt, text: t('speichert') }; zeichneAkte();
+  mitZeitlimit(arbeit).then(function () {
+    if (!gilt()) return;
+    S.meldung = { abschnitt: abschnitt, text: fertigText }; zeichneAkte();
+    ladeQuelle(quelle);
+  }, function (err) {
+    console.error('[Personalakte] Schreiben gescheitert (' + abschnitt + '):', err);
+    if (!gilt()) return;
+    S.meldung = { abschnitt: abschnitt, rot: true, text: namenFehlertext(err, quelle) }; zeichneAkte();
+  });
+}
+function leereRufnameKlick() {
+  const id = knotenNummer(), merk = id ? L.nameMerk(Z, id) : null;
+  if (!merk || !merk.rufname) return;
+  if (!window.confirm(t('rufname_frage', { rufname: merk.rufname, id: id, name: merk.beschreibung || id }))) return;
+  schreibeDirekt('name', SW.leereRufname(adb(), id, merk), t('rufname_geleert'), 'namen');          /* nur leeren — setzen kann diese Seite nicht */
+}
+function loeseKlick(kennung) {
+  const id = gewaehltePerson();
+  if (!id || !kennung) return;
+  if (!window.confirm(t('loesen_frage', { id: id, kennung: kennung }))) return;
+  schreibeDirekt('konto', SW.loeseVerknuepfung(adb(), id, kennung), t('geloest'), 'personen');
+}
+
+/* ---------- Fenster „Neue Person“ ---------- */
+function leseNeuePerson() {
+  const n = S.neu;
+  if (!n || n.laeuft) return;
+  el('neuPersonInhalt').querySelectorAll('[data-nfeld]').forEach(function (e) { n.werte[e.getAttribute('data-nfeld')] = e.value; });
+}
+function neuePersonGeaendert() {
+  if (!S.neu) return false;
+  leseNeuePerson();
+  return !!(String(S.neu.werte.beschreibung || '').trim() || S.neu.werte.imSchichtplan !== null);
+}
+function neuePersonFertig() { const w = S.neu.werte; return !SW.pruefeBeschreibung(w.beschreibung) && !L.neuePersonPruefe(w); }
+function zeichneNeuePerson() {
+  const n = S.neu, v = n.vorlage, w = n.werte, x = v.texte;
+  const knopf = function (wert, text) {
+    const an = w.imSchichtplan === wert;
+    return '<button type="button" class="chip' + (an ? ' active' : '') + '" data-nplan="' + (wert ? '1' : '0') + '" aria-pressed="' + (an ? 'true' : 'false') + '">' + esc(text) + '</button>';
+  };
+  let h = '<fieldset class="formular"' + (n.laeuft ? ' disabled' : '') + '>'
+    + '<label class="f-zeile"><span>' + esc(x.beschreibung) + ' <span class="f-zaehler" data-zaehler>' + zaehlerText(w.beschreibung) + '</span></span>'
+    + '<input type="text" data-nfeld="beschreibung" maxlength="' + SW.NAMEN_MAX + '" autocomplete="off" value="' + esc(w.beschreibung) + '"></label>'
+    + '<div class="ab-warn" data-doppel role="status">' + esc(doppelHinweis(w.beschreibung, null)) + '</div>'
+    + '<div class="f-zeile"><span>' + esc(x.frage) + '</span><div class="chip-reihe" role="group" aria-label="' + esc(x.frage) + '">' + knopf(true, x.ja) + knopf(false, x.nein) + '</div>'
+    + '<div class="ab-hinweis">' + esc(x.hinweis) + '</div></div>';
+  if (w.imSchichtplan === true) h += auswahlHtml('status', v.optionen.status, w.status, x.status, 'data-nfeld') + auswahlHtml('abteilung', v.optionen.abteilung, w.abteilung, x.abteilung, 'data-nfeld');
+  if (n.fehler) h += '<div class="ab-fehler" role="alert">✕ ' + esc(n.fehler) + '</div>';
+  h += '<div class="knopf-zeile"><button type="button" class="btn btn-outline" data-nform="abbrechen">' + esc(t('abbrechen')) + '</button>'
+    + '<button type="button" class="btn btn-amber" data-nform="anlegen"' + (neuePersonFertig() ? '' : ' disabled') + '>' + esc(t(n.laeuft ? 'legt_an' : 'anlegen')) + '</button></div></fieldset>';
+  el('neuPersonInhalt').innerHTML = h;
+}
+/* Nach jedem Tippen: Zähler, Doppelnamen-Hinweis und der Knopf „Anlegen“ (grau, bis alles gewählt ist) — ohne neu zu zeichnen. */
+function aktualisiereNeuePerson() {
+  const n = S.neu, box = el('neuPersonInhalt');
+  if (!n || n.laeuft) return;
+  leseNeuePerson();
+  const z = box.querySelector('[data-zaehler]'), d = box.querySelector('[data-doppel]'), b = box.querySelector('[data-nform="anlegen"]');
+  if (z) z.textContent = zaehlerText(n.werte.beschreibung);
+  if (d) d.textContent = doppelHinweis(n.werte.beschreibung, null);
+  if (b) b.disabled = !neuePersonFertig();
+}
+function oeffneNeuePerson() {
+  if (!darfVerwerfen()) return;
+  S.form = null; S.meldung = null;
+  const v = L.neuePersonFormular();
+  S.neu = { vorlage: v, werte: JSON.parse(JSON.stringify(v.werte)), fehler: '', laeuft: false };
+  zeichneAkte(); zeichneNeuePerson(); zeige('neuPersonOverlay', true);
+  const erstes = el('neuPersonInhalt').querySelector('[data-nfeld="beschreibung"]'); if (erstes) erstes.focus();
+}
+function schliesseNeuePerson(ohneFrage) {
+  if (!S.neu) return;
+  if (!ohneFrage && (S.neu.laeuft || (neuePersonGeaendert() && !window.confirm(t('verwerfen_frage'))))) return;
+  S.neu = null; el('neuPersonInhalt').innerHTML = ''; zeige('neuPersonOverlay', false);
+}
+/* Die Köpfe, unter denen ein Blatt im Baum hängt (zum Aufklappen nach dem Anlegen). */
+function pfadZu(knotenId) {
+  let aus = [];
+  (function such(liste, weg) { (liste || []).forEach(function (k) { if (k.id === knotenId) aus = weg; else if (k.kinder && k.kinder.length) such(k.kinder, weg.concat([k.id])); }); })(S.baumDaten ? S.baumDaten.knoten : [], []);
+  return aus;
+}
+function legeNeuePersonAn() {
+  const n = S.neu;
+  if (!n || n.laeuft) return;
+  leseNeuePerson();
+  const w = n.werte, mangelName = SW.pruefeBeschreibung(w.beschreibung);
+  const mangel = mangelName ? L.nameMangel(mangelName, SW.NAMEN_MAX) : L.neuePersonPruefe(w);
+  if (mangel) { n.fehler = mangel; zeichneNeuePerson(); return; }
+  const name = String(w.beschreibung).trim();
+  const doppel = namenDoppel(name, null);
+  if (doppel.length && !window.confirm(doppelFrage(name, doppel))) return;
+  const imPlan = w.imSchichtplan === true;
+  /* Die Rückfrage nennt die Nummer NICHT: sie entsteht erst in der Transaktion (KC Go 22.11., §4.1). */
+  if (!window.confirm(t('neu_frage', { name: name, plan: t(imPlan ? 'plan_ja_text' : 'plan_nein_text') }))) return;
+  const lauf = S.lauf, gilt = function () { return lauf === S.lauf && S.sitzung.entsperrt(); };
+  n.laeuft = true; n.fehler = ''; zeichneNeuePerson();
+  mitZeitlimit(SW.legePersonAn(adb(), { beschreibung: name, imSchichtplan: imPlan, status: w.status, abteilung: w.abteilung },
+    { bekannteIds: L.bekannteNummern(Z), statusWerte: n.vorlage.statusWerte, abteilungWerte: n.vorlage.abteilungWerte })).then(function (erg) {
+    if (!gilt()) return null;
+    schliesseNeuePerson(true);
+    return Promise.all([ladeQuelle('personen'), ladeQuelle('namen')]).then(function () {
+      if (!gilt()) return;
+      waehle('p:' + erg.id);
+      S.baum.klappeAuf(pfadZu('p:' + erg.id));
+      S.meldung = { abschnitt: 'name', text: t('angelegt', { id: erg.id }) }; zeichneAkte();
+    });
+  }, function (err) {
+    console.error('[Personalakte] Neue Person gescheitert:', err);
+    if (!gilt() || S.neu !== n) return;
+    n.laeuft = false; n.fehler = namenFehlertext(err, 'personen'); zeichneNeuePerson();
+  });
 }
 
 /* ============================== Zeichnen ============================== */
@@ -689,7 +897,8 @@ function zeichne() {
   if (da && gefiltert.offen) S.baum.klappeAuf(gefiltert.offen);
   el('trefferZeile').textContent = gefiltert.treffer === null ? '' : (gefiltert.treffer ? t('treffer', { zahl: gefiltert.treffer }) : t('kein_treffer'));
   const z = S.baumDaten.zaehl;
-  el('statusBar').textContent = da ? t('status_stand', { personen: z.personenGesamt, konten: z.kontenGesamt }) : t('status_laedt');
+  el('statusBar').textContent = !da ? t('status_laedt') : [t('status_stand', { personen: z.personenGesamt, konten: z.kontenGesamt }),
+    z.ohneNamen ? t('status_ohne_namen', { zahl: z.ohneNamen }) : '', z.namenOhnePerson ? t('status_namen_ohne_person', { zahl: z.namenOhnePerson }) : ''].filter(Boolean).join(' · ');
   /* Zählprobe: niemand darf fehlen */
   const zf = [];
   if (!z.personenStimmt) zf.push(t('zaehl_personen', { baum: z.personenImBaum, gesamt: z.personenGesamt }));
@@ -742,13 +951,17 @@ function zeichneAkte() {
     if (S.meldung && S.meldung.abschnitt === ab.id) h += '<div class="' + (S.meldung.rot ? 'ab-fehler" role="alert">✕ ' : 'ab-ok" role="status">') + esc(S.meldung.text) + '</div>';
     if (!ab.fehler && !ab.laedt) {
       const formHier = !!S.form && S.form.abschnitt === ab.id;
-      const frei = a.art === 'person' && !S.form;            /* Bearbeiten-Knöpfe nur an einer Person und nur, solange kein Formular offen ist */
+      const frei = (a.art === 'person' || a.art === 'name') && !S.form;   /* Bearbeiten-Knöpfe nur an einer Person (oder einem Namen ohne Person) und nur, solange kein Formular offen ist */
+      ab.warnungen.forEach(function (x) { h += '<div class="ab-fehler">⚠︎ ' + esc(x) + '</div>'; });
       if (formHier && S.form.art === 'planung') h += formularHtml(S.form);
       else {
         if (ab.felder.length) h += '<dl class="felder">' + ab.felder.map(function (f) { return '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>'; }).join('') + '</dl>';
         ab.listen.forEach(function (l, i) { h += listeHtml(a.knotenId + '|' + ab.id + '|' + i, l, frei); });
         if (formHier) h += formularHtml(S.form);
         else if (frei && ab.bearbeiten) h += '<div class="knopf-zeile links"><button type="button" class="btn btn-outline" data-bearbeiten="' + esc(ab.bearbeiten) + '">' + esc(t('bearbeiten')) + '</button></div>';
+        else if (frei && ab.name) h += '<div class="knopf-zeile links"><button type="button" class="btn btn-outline" data-name-aendern="1">' + esc(t(ab.name.vorhanden ? 'name_aendern' : 'name_nachtragen')) + '</button>'
+          + (ab.name.rufname ? '<button type="button" class="btn btn-outline" data-rufname-leeren="1">' + esc(t('rufname_leeren')) + '</button>' : '') + '</div>';
+        else if (frei && ab.loesen) h += '<div class="knopf-zeile links"><button type="button" class="btn btn-outline" data-loesen="' + esc(ab.loesen) + '">' + esc(t('loesen')) + '</button></div>';
         else if (frei && ab.neu) { const urlaub = ab.neu === 'urlaub'; h += '<div class="knopf-zeile links"><button type="button" class="btn btn-outline" data-neu="' + esc(ab.neu) + '">' + esc(t(urlaub ? 'neu_urlaub' : 'neu_sonstiges')) + '</button></div>'; }
       }
     }
@@ -784,6 +997,7 @@ function leereAlles() {
   L.leere(Z);
   S.baumDaten = null; S.sichtbar = []; S.mehr = {}; S.angefangen = false;
   S.form = null; S.meldung = null;           /* auch Ungespeichertes ist nach dem Sperren weg */
+  S.neu = null; el('neuPersonInhalt').innerHTML = ''; zeige('neuPersonOverlay', false);
   window.BOS_NAMEN.leeren();
   if (S.baum) S.baum.offen().forEach(function (id) { S.baum.umschalten(id, false); });
   ['baum', 'akte', 'zaehlFehler', 'ladeFehler', 'aktivHinweis', 'auffaellig', 'selbsttestZeilen', 'selbsttestErgebnis', 'trefferZeile'].forEach(function (id) { el(id).innerHTML = ''; });
@@ -856,10 +1070,11 @@ function starte() {
   el('fehlerZuBtn').addEventListener('click', function () { S.fehler = []; zeige('fehlerLeiste', false); });
   const fehlt = [['firebase', 'Firebase (firebase-app-compat.js)'], ['BOS_ACCOUNTS', 'bos_accounts.js'], ['BOS_ADMIN_SITZUNG', 'bos_admin_sitzung.js'],
     ['BOS_PERSONALAKTE_LOGIK', 'personalakte_logik.js'], ['BOS_ORDNERBAUM', 'bos_ordnerbaum.js'], ['BOS_NAMEN', 'bos_namen.js'],
-    ['BOS_UNGESPEICHERT', 'bos_ungespeichert.js'], ['BOS_PERSONEN_SCHREIBEN', 'bos_personen_schreiben.js'], ['BOS_ABWESENHEITEN_SCHREIBEN', 'bos_abwesenheiten_schreiben.js']].filter(function (m) { return !window[m[0]]; });
+    ['BOS_UNGESPEICHERT', 'bos_ungespeichert.js'], ['BOS_PERSONEN_SCHREIBEN', 'bos_personen_schreiben.js'], ['BOS_ABWESENHEITEN_SCHREIBEN', 'bos_abwesenheiten_schreiben.js'],
+    ['BOS_PERSONALAKTE_SCHREIBEN', 'personalakte_schreiben.js']].filter(function (m) { return !window[m[0]]; });
   const zuAlt = fehlt.length ? '' : (typeof window.BOS_ACCOUNTS.adminFirestore !== 'function' ? 'bos_accounts.js' :
     ((typeof window.BOS_NAMEN.uebernimm !== 'function' || typeof window.BOS_NAMEN.leeren !== 'function' || typeof window.BOS_NAMEN.imSchichtplan !== 'function') ? 'bos_namen.js' :
-    (typeof L.planungFormular !== 'function' ? 'personalakte_logik.js' : '')));
+    (typeof L.neuePersonFormular !== 'function' ? 'personalakte_logik.js' : '')));
   if (fehlt.length || zuAlt) {
     el('gesperrtErr').textContent = fehlt.length ? t('modul_fehlt', { datei: fehlt.map(function (m) { return m[1]; }).join(', ') }) : t('modul_alt', { datei: zuAlt });
     zeige('gesperrtErr', true); el('entsperrenBtn').disabled = true;
@@ -874,7 +1089,7 @@ function starte() {
   S.sitzung = window.BOS_ADMIN_SITZUNG.erzeuge({
     konten: window.BOS_ACCOUNTS,
     beiEntsperrt: zeigeEntsperrt,
-    ungespeichert: function () { return formGeaendert(); },
+    ungespeichert: function () { return etwasUngespeichert(); },
     beiGesperrt: function (grund, info) {
       zeigeGesperrt([grund, (info && info.hatteAenderungen && String(grund || '').indexOf(t('verworfen')) === -1) ? t('verworfen') : ''].filter(Boolean).join(' '), '');   /* beim Leerlauf sagt es der Baustein schon selbst */
       if (info && info.art === 'rueckkehr') oeffneAnmeldung();
@@ -888,7 +1103,23 @@ function starte() {
   el('entsperrenBtn').addEventListener('click', oeffneAnmeldung);
   el('sperrenBtn').addEventListener('click', function () { if (!darfVerwerfen()) return; S.form = null; S.sitzung.sperren(); });
   /* Launcher (✕ am Fenster) und Verlassen der Seite fragen über diesen einen Weg nach (#77) */
-  window.BOS_UNGESPEICHERT.melde(function () { return formGeaendert(); }, { laeuft: function () { return !!(S.form && S.form.laeuft); } });
+  window.BOS_UNGESPEICHERT.melde(function () { return etwasUngespeichert(); }, { laeuft: function () { return !!((S.form && S.form.laeuft) || (S.neu && S.neu.laeuft)); } });
+  /* Stufe 3a: Fenster „Neue Person“ und das Mitzählen im Namensfeld */
+  el('neuPersonBtn').addEventListener('click', oeffneNeuePerson);
+  el('neuPersonInhalt').addEventListener('click', function (e) {
+    const nah = function (attr) { return e.target.closest ? e.target.closest('[' + attr + ']') : null; };
+    let b;
+    if (!S.neu || S.neu.laeuft) return;
+    if ((b = nah('data-nplan'))) { leseNeuePerson(); S.neu.werte.imSchichtplan = b.getAttribute('data-nplan') === '1'; S.neu.fehler = ''; zeichneNeuePerson(); return; }
+    if ((b = nah('data-nform'))) { if (b.getAttribute('data-nform') === 'anlegen') legeNeuePersonAn(); else schliesseNeuePerson(false); }
+  });
+  ['input', 'change'].forEach(function (art) { el('neuPersonInhalt').addEventListener(art, aktualisiereNeuePerson); });
+  el('akte').addEventListener('input', function (e) {
+    if (!S.form || S.form.art !== 'name' || !e.target.getAttribute || e.target.getAttribute('data-feld') !== 'beschreibung') return;
+    const box = el('akte').querySelector('.formular'), z = box.querySelector('[data-zaehler]'), d = box.querySelector('[data-doppel]');
+    if (z) z.textContent = zaehlerText(e.target.value);
+    if (d) d.textContent = doppelHinweis(e.target.value, S.form.personId);
+  });
   el('adminPwCancel').addEventListener('click', schliesseAnmeldung);
   el('adminPwConfirm').addEventListener('click', bestaetigeAnmeldung);
   el('adminPwInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') bestaetigeAnmeldung(); });
