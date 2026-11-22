@@ -57,6 +57,8 @@
        Abschnitt „Name“ ist bearbeitbar (ohne Sprung), der Abschnitt „Konto“ meldet
        eine Verknüpfung ins Leere als lösbar; Formular-Funktionen für Namen und
        „Neue Person“. Geschrieben wird in konten/personalakte_schreiben.js.
+     2026-11-22 · 07:21 · v3.1 · Stufe 3b: SPRUNG_APP — zu jedem Sprungziel die Kennung der
+       Registry; jeder Sprung der Akte trägt sie jetzt mit (Feld app). Sonst nichts geändert.
    ================================================================ */
 (function (global) {
   'use strict';
@@ -82,6 +84,18 @@
     entwuerfe: '../schichtplaner/entwuerfe.html',
     sonntagsplan: '../schichtplaner/sonntagsplan.html',
     bankkonto: '../schichtplaner/bankkonto.html'
+  };
+  /* Stufe 3b: die Kennung desselben Ziels in der Registry (bos_app_registry.js). Damit kann die Seite den Launcher bitten,
+     das Ziel in einem EIGENEN Fenster zu öffnen (window.parent.BOS_FENSTER.oeffne). Ein Wächter-Test hält beide Listen
+     gegen die Registry: jede Kennung gibt es, und ihre Adresse ist die aus SPRUNG_ZIEL. */
+  var SPRUNG_APP = {
+    konten: 'konten_verwaltung',
+    personen: 'schichtplaner_personen',
+    positionen: 'schichtplaner_positionen',
+    abwesenheiten: 'schichtplaner_abwesenheiten',
+    entwuerfe: 'schichtplaner_entwuerfe',
+    sonntagsplan: 'schichtplaner_sonntagsplan',
+    bankkonto: 'schichtplaner_bankkonto'
   };
 
   /* ---------- Wörterbuch ---------- */
@@ -623,7 +637,7 @@
     }
     return { fehler: z.fehler[quelle] || null, laedt: !(Object.prototype.hasOwnProperty.call(z.geladen, quelle) || z.fehler[quelle]) };
   }
-  function sprung(name) { return { text: T('sprung_' + name), href: SPRUNG_ZIEL[name] }; }
+  function sprung(name) { return { text: T('sprung_' + name), href: SPRUNG_ZIEL[name], app: SPRUNG_APP[name] || null }; }
   function abschnitt(z, st, a) {
     var q = quelleStand(z, st, a.quelle);
     a.titel = T('ab_' + a.id);
@@ -924,7 +938,7 @@
   }
 
   var api = {
-    GRUENDE: GRUENDE, EINREICHUNG_ARTEN: EINREICHUNG_ARTEN, HAKEN: HAKEN, SPRUNG_ZIEL: SPRUNG_ZIEL, DE: DE, T: T, setzeUebersetzer: setzeUebersetzer,
+    GRUENDE: GRUENDE, EINREICHUNG_ARTEN: EINREICHUNG_ARTEN, HAKEN: HAKEN, SPRUNG_ZIEL: SPRUNG_ZIEL, SPRUNG_APP: SPRUNG_APP, DE: DE, T: T, setzeUebersetzer: setzeUebersetzer,
     abfragen: abfragen, abfragenFuer: abfragenFuer, abfrageAnfrage: abfrageAnfrage, anfrageStand: anfrageStand, baueAbfrage: baueAbfrage,
     reinigePerson: reinigePerson, reinigeName: reinigeName, reinigeKonto: reinigeKonto, reinigePosition: reinigePosition,
     reinigeAbwesenheit: reinigeAbwesenheit, reinigeEinreichung: reinigeEinreichung, reinigeBankkonto: reinigeBankkonto, reinigeGruppe: reinigeGruppe,

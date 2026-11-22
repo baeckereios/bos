@@ -19,6 +19,21 @@
       erreichbar ist die Funktion aber nur aus dem Overlay selbst.
 
   CHANGELOG
+    2026-11-22 · 07:21 · v3.13 · Feature (Personalakte Stufe 3b; Anweisung KC allgemein 22.11. 03:08,
+      Go 03:45; Kern-Datei-Freigabe Ulf 22.11. 03:08 „Kern darfst du bearbeiten“ — NUR EIN ZUSATZ)
+      - NEU window.BOS_FENSTER.oeffne(appId, opt): Eine Seite, die in einem Fenster des Launchers
+        läuft, bittet darum, eine andere App in einem EIGENEN Fenster zu öffnen
+        (window.parent.BOS_FENSTER.oeffne(...), Vorbild BOS_KACHEL_ZAHLEN). Erster Nutzer: die
+        Sprünge der Personalakte — die Akte bleibt dahinter offen und angemeldet.
+          · Geöffnet wird über launchApp(): schon offen → nach vorn (minimiert → wieder da),
+            nie ein zweites Fenster. Das rufende Fenster wird nicht angefasst.
+          · Rechte: nur, was der Launcher auch als Kachel zeigt (istSichtbar). Sonst öffnet sich
+            nichts, und die Antwort sagt warum. Kein neues Recht für irgendwen.
+          · Antwort immer als Objekt, nie als Wurf.
+      - Drei Texte: fenster.unbekannt, fenster.keinRecht, fenster.fehler.
+      - Keine vorhandene Zeile geändert. Nachweis: zusatz_launcher.py (pruefen) nimmt die drei
+        Stücke heraus, der Rest ist bytegleich mit v3.12. Beschreibung: LAUNCHER_DOKU.md,
+        Abschnitt „BOS_FENSTER“.
     2026-11-19 · 08:59 · v3.12 · Feature (Startbildschirm-Hubs; Anweisung KC allgemein 19.11. 08:16,
       Go 08:53; Kern-Datei-Freigabe Ulf 19.11. „Ja, einmal“ — nur Zusätze)
       - NEU „Hub neuer Art“ = Registry-Feld umzug: true (bos_app_registry.js, Kopf). Dafür fünf
@@ -970,6 +985,9 @@
     'window.restore': 'Wiederherstellen',
     'window.close': 'Schließen',
     'window.closeCheckFailed': 'Konnte nicht prüfen, ob in „{app}“ etwas ungespeichert ist: {grund}. Trotzdem schließen?',
+    'fenster.unbekannt': 'Die Seite „{app}“ kennt der Startbildschirm nicht.',
+    'fenster.keinRecht': '„{app}“ ist für dieses Konto nicht freigegeben.',
+    'fenster.fehler': 'Das Fenster ließ sich nicht öffnen: {grund}',
     'window.placeholder': 'Diese App ist geplant, aber noch nicht gebaut.',
     'modal.createTitle': 'Neue Kachel',
     'modal.editTitle': 'Kachel bearbeiten',
@@ -2473,6 +2491,42 @@
       wrap.appendChild(btn);
     });
   }
+  /* ---------------- BOS_FENSTER (22.11.2026, v3.13): eine Seite im Fenster bittet den Launcher, eine andere App zu öffnen ----------------
+     NUR EIN ZUSATZ. Geöffnet wird über launchApp() — derselbe Weg wie ein Tipp auf die Kachel:
+     schon offen → nach vorn, minimiert → wiederhergestellt, nie ein zweites Fenster.
+     RECHTE: nur, was der Launcher auch als Kachel zeigt (istSichtbar → isVisibleForRole →
+     BOS_ACCESS.can). Sonst öffnet sich nichts, und die Antwort sagt warum.
+     ANTWORT immer als Objekt, nie als Wurf:
+       { ok: true,  art: 'geoeffnet' | 'nach_vorn' }
+       { ok: false, grund: 'unbekannt' | 'kein_recht' | 'fehler', text: '<Satz zum Anzeigen>' }
+     opt.von: das window der rufenden Seite. Ist deren Fenster maximiert, öffnet das Ziel auch
+     maximiert (wie ein Kind aus einem maximierten Hub). Das rufende Fenster selbst bleibt, wie
+     es ist — es wird weder minimiert noch geschlossen.
+     Aufruf aus einer Seite im Fenster (gleiche Herkunft):
+       var antwort = window.parent.BOS_FENSTER.oeffne('konten_verwaltung', { von: window });
+       if (!antwort.ok) <antwort.text sichtbar anzeigen>
+     Beschreibung für andere Seiten: LAUNCHER_DOKU.md, Abschnitt „BOS_FENSTER“. */
+  window.BOS_FENSTER = {
+    VERSION: 1,
+    oeffne: function (appId, opt) {
+      try {
+        var app = getMergedApps().find(function (a) { return a.id === appId; });
+        if (!app) return { ok: false, grund: 'unbekannt', text: t('fenster.unbekannt').split('{app}').join(String(appId)) };
+        if (!istSichtbar(app)) return { ok: false, grund: 'kein_recht', text: t('fenster.keinRecht').split('{app}').join(app.name) };
+        var schonOffen = !!openWindows[appId], rufer = null;
+        if (opt && opt.von) Object.keys(openWindows).forEach(function (id) {
+          var f = openWindows[id].el.querySelector('.bos-window__body > iframe');
+          if (f && f.contentWindow === opt.von) rufer = openWindows[id];
+        });
+        launchApp(appId, { maximiert: !!(rufer && rufer.maximized) });
+        return { ok: true, art: schonOffen ? 'nach_vorn' : 'geoeffnet' };
+      } catch (err) {
+        console.error('[Launcher] BOS_FENSTER.oeffne fehlgeschlagen:', err);
+        return { ok: false, grund: 'fehler', text: t('fenster.fehler').split('{grund}').join((err && (err.message || err.code)) || String(err)) };
+      }
+    }
+  };
+
   // Bis 05.09.2026 stand hier "alle Fenster minimieren" auf Klick. Gestrichen
   // (Ulf-Entscheidung, siehe SESSION_2026-09-05_AUFGABEN_TASKBOARD_KONZEPT.md):
   // ungenutzt, und der Knopf hat jetzt eine neue Aufgabe — siehe bos_taskboard.js,

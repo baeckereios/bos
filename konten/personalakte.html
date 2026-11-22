@@ -50,8 +50,9 @@
   BEKANNTE OFFENE PUNKTE:
     - Die alten Seiten können nicht „bei dieser Person“ öffnen; ein Sprung landet
       an ihrem Anfang.
-    - Ein Sprung verlässt die Akte. Sie sperrt sich dabei (gewollt).
-    - Bearbeiten: Stufe 3 (Name, Konto, Rechte) folgt mit Kern-Ja.
+    - Ohne Launcher (Seite direkt geöffnet, alter Launcher): Ein Sprung verlässt die
+      Akte. Sie sperrt sich dabei (gewollt). Im Launcher seit Stufe 3b nicht mehr.
+    - Konto, Rechte und Gruppen bleiben in „Konten & Rollen“.
 
   STUFE 3a (v3.0): Der Reiter „Namen“ aus „Konten & Rollen“ ist hier angekommen —
          „＋ Neue Person“, Beschreibung ändern oder nachtragen, Rufname leeren,
@@ -62,7 +63,29 @@
          Kontenverwaltung (Kern) ist nicht angefasst; ihr Reiter bleibt bis Stufe 3b.
          Grenze seitdem: der Mensch in der Akte, der Zugang in „Konten & Rollen“.
 
+  STUFE 3b (v3.1): SPRÜNGE IN EIGENEM FENSTER. Läuft die Akte in einem Fenster des
+         Launchers und bietet der die Funktion an (window.parent.BOS_FENSTER.oeffne,
+         launcher.html ab v3.13), öffnet ein Sprung sein Ziel in einem eigenen Fenster.
+         Die Akte bleibt dahinter offen und angemeldet, mit derselben Person; ein offenes
+         Formular bleibt mit seinen Eingaben stehen. Zurück: ein Tipp in der Leiste.
+         Der Linktext sagt, was passiert: „… → (öffnet eigenes Fenster)“ oder wie bisher
+         „… → (Akte wird gesperrt)“. EINE Stelle entscheidet den Weg: fensterDienst().
+         Sagt der Launcher nein (kein Recht, unbekannt, Fehler), steht sein Satz rot am
+         Kasten — es wird NICHT ersatzweise im selben Fenster gesprungen.
+         Die Leerlauf-Sperre läuft unverändert: Tippen im anderen Fenster zählt nicht.
+         Der Reiter „Namen“ in „Konten & Rollen“ ist mit 3b entfernt.
+         AUTOFILL (Fund am Tablet, 22.11.): Chrome hielt das Suchfeld für den Benutzer-
+         namen zum Passwortfeld und füllte die Admin-Adresse hinein. Abhilfe: ein
+         unsichtbares Benutzerfeld direkt vor dem Passwortfeld (autocomplete="username"),
+         das Passwortfeld mit autocomplete="one-time-code" (kein Einsetzen, kein
+         Speichern — Regel „nie speichern“), das Suchfeld mit eigenem Namen. Zweites
+         Netz: Solange gesperrt ist, nimmt das Suchfeld nichts an; beim Entsperren
+         setzt die Seite es selbst auf leer.
+
   CHANGELOG
+    2026-11-22 · 07:21 · v3.1 · Stufe 3b: Sprünge in eigenem Fenster (siehe oben), Autofill-
+      Abhilfe am Suchfeld. Kein neuer Lese- oder Schreibweg. Krank-Grenze, Sperren, Namen,
+      Planung, Urlaub unverändert.
     2026-11-22 · 02:24 · v3.0 · Stufe 3a: Namen und neue Personen (siehe oben). Lädt neu
       personalakte_schreiben.js. Der Sprung am Abschnitt „Name“ entfällt. Lesen, Planung,
       Urlaub, Krank-Grenze, Sperren unverändert.
@@ -185,6 +208,9 @@
   .ab-fehler { font-size: .82rem; color: var(--red); line-height: 1.45; border: 1px solid var(--red); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; overflow-wrap: anywhere; }
   .ab-laedt { font-size: .82rem; color: var(--dim); font-style: italic; padding: 2px 0 6px; }
   .spruenge { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; }
+  .spruenge .ab-fehler { flex-basis: 100%; margin: 6px 0 0; }
+  /* nur für den Passwort-Speicher des Browsers (Stufe 3b): nimmt ihm den Benutzernamen ab, damit er nicht das Suchfeld füllt. Für Menschen und Vorleser nicht da. */
+  .nur-fuer-browser { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; opacity: 0; pointer-events: none; }
   .spruenge a { color: var(--amber); font-size: .82rem; text-decoration: underline dotted; text-underline-offset: 3px; padding: 8px 0; min-height: 40px; display: inline-flex; align-items: center; }
   /* Bearbeiten (Stufe 2) */
   .z-knoepfe { display: flex; gap: 6px; flex: 0 0 auto; }
@@ -241,7 +267,7 @@
 <div id="adminInhalt" class="hidden">
   <div class="toolbar">
     <button type="button" class="btn btn-outline pfad-btn" id="pfadBtn" aria-expanded="false" aria-controls="baumSpalte">—</button>
-    <input type="search" id="suchfeld" autocomplete="off" data-i18n-placeholder="suche_platzhalter" aria-label="Suchen">
+    <input type="search" id="suchfeld" name="akte_baum_suche" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" data-lpignore="true" data-form-type="other" data-i18n-placeholder="suche_platzhalter" aria-label="Suchen">
     <span id="trefferZeile"></span>
     <button type="button" class="btn btn-outline" id="neuPersonBtn" data-i18n="neu_person">＋ Neue Person</button>
     <button type="button" class="btn btn-outline" id="neuLadenBtn" data-i18n="neu_laden">↻ Neu laden</button>
@@ -265,7 +291,8 @@
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="adminAuthTitel">
     <h2 id="adminAuthTitel" data-i18n="anmeldung_titel">Admin-Anmeldung</h2>
     <p data-i18n="anmeldung_text">Die Personalakte ist ein Admin-Werkzeug. Anmeldung mit dem Admin-Passwort.</p>
-    <input type="password" id="adminPwInput" autocomplete="off" data-i18n-placeholder="anmeldung_platzhalter" aria-label="Admin-Passwort">
+    <input type="text" id="adminBenutzerFeld" class="nur-fuer-browser" name="username" autocomplete="username" value="Personalakte" readonly tabindex="-1" aria-hidden="true">
+    <input type="password" id="adminPwInput" name="akte_admin_passwort" autocomplete="one-time-code" data-i18n-placeholder="anmeldung_platzhalter" aria-label="Admin-Passwort">
     <p id="adminPwErr" class="fehler-text hidden" role="alert"></p>
     <div class="knopf-zeile">
       <button type="button" class="btn btn-outline" id="adminPwCancel" data-i18n="abbrechen">Abbrechen</button>
@@ -335,6 +362,9 @@ const I18N_DE = {
   akte_weg: 'Diesen Eintrag gibt es nicht mehr. Bitte links neu wählen.',
   ab_laedt: 'Lädt …', mehr: 'alle {zahl} zeigen', weniger: 'weniger zeigen',
   sprung: '{text} → (Akte wird gesperrt)',
+  sprung_fenster: '{text} → (öffnet eigenes Fenster)',
+  sprung_ohne_grund: 'Der Startbildschirm hat das Fenster nicht geöffnet und keinen Grund genannt.',
+  sprung_wurf: 'Das Fenster ließ sich nicht öffnen: {text}',
   zaehl_personen: '⚠︎ Zählprobe: Im Baum stehen {baum} Personen, in der Datenbank {gesamt}. Es fehlt jemand — bitte dem Bau-Chat melden.',
   zaehl_konten: '⚠︎ Zählprobe: Im Baum stehen {baum} Konten, in der Datenbank {gesamt}.',
   aktiv_fehlt: '⚠︎ Bei {zahl} Personen fehlt das Feld „aktiv“ ({liste}). Der Personen-Editor zeigt sie als inaktiv, die Planung und diese Akte rechnen sie als aktiv.',
@@ -404,8 +434,8 @@ function wendeI18nAn() {
 
 /* Nutzer-Hilfetext — wörtlich wie in konten/PERSONALAKTE_DOKU.md, Abschnitt „Nutzer-Hilfetext“ (die Doku ist die Quelle). */
 const helpData = [
-  { titel: 'Wozu ist die Personalakte da?', text: ['Hier steht alles zu einer Person an einem Ort: Name, Planung, Positionen, Konto, Rechte, Urlaub, sonstige Abwesenheit, Wunschtage und das Bankkonto. Bisher lag das über mehrere Seiten verteilt.', 'Name, Planung, Urlaub und sonstige Abwesenheit änderst du direkt hier. Für alles andere steht unter dem Kasten ein Verweis auf die Seite, in der du den Teil änderst. Der Verweis verlässt die Akte; sie sperrt sich dabei, und du brauchst danach wieder das Admin-Passwort.'] },
-  { titel: 'Anmelden und Sperren', text: ['Die Akte öffnet sich nur mit dem Admin-Passwort, wie die Kontenverwaltung. Vorher ist nichts geladen.', 'Nach 5 Minuten ohne Tippen sperrt sie sich von selbst. Eine Minute vorher erscheint oben ein Hinweis; ein Tipp irgendwohin genügt, dann laufen die 5 Minuten neu.', 'Mit „🔒 Sperren“ sperrst du sofort. Auch wenn du die Seite verlässt, ist die Anmeldung weg. Beim Sperren wird alles Geladene vom Bildschirm und aus dem Speicher der Seite genommen.'] },
+  { titel: 'Wozu ist die Personalakte da?', text: ['Hier steht alles zu einer Person an einem Ort: Name, Planung, Positionen, Konto, Rechte, Urlaub, sonstige Abwesenheit, Wunschtage und das Bankkonto. Bisher lag das über mehrere Seiten verteilt.', 'Name, Planung, Urlaub und sonstige Abwesenheit änderst du direkt hier. Für alles andere steht unter dem Kasten ein Verweis auf die Seite, in der du den Teil änderst.', 'Steht am Verweis „(öffnet eigenes Fenster)“, geht die andere Seite in einem eigenen Fenster auf. Die Akte bleibt dahinter offen und angemeldet, mit derselben Person; auch ein Formular, das du gerade ausfüllst, bleibt stehen. Zurück kommst du mit einem Tipp auf „Personalakte“ unten in der Leiste. Schließt du die andere Seite, steht die Akte gleich wieder da.', 'Steht am Verweis „(Akte wird gesperrt)“, läuft die Akte gerade nicht im Startbildschirm. Der Verweis verlässt die Akte; sie sperrt sich dabei, und du brauchst danach wieder das Admin-Passwort.'] },
+  { titel: 'Anmelden und Sperren', text: ['Die Akte öffnet sich nur mit dem Admin-Passwort, wie die Kontenverwaltung. Vorher ist nichts geladen.', 'Nach 5 Minuten ohne Tippen sperrt sie sich von selbst. Eine Minute vorher erscheint oben ein Hinweis; ein Tipp irgendwohin genügt, dann laufen die 5 Minuten neu.', 'Das gilt auch, wenn die Akte hinter einem anderen Fenster liegt: Tippen im anderen Fenster zählt nicht für die Akte. Kommst du nach mehr als 5 Minuten zurück, ist sie gesperrt.', 'Mit „🔒 Sperren“ sperrst du sofort. Auch wenn du die Seite verlässt, ist die Anmeldung weg. Beim Sperren wird alles Geladene vom Bildschirm und aus dem Speicher der Seite genommen.'] },
   { titel: 'Der Baum links', text: ['Oben stehen die Schichten, darunter die Abteilungen, darunter die Personen. Die Zahl hinter einem Ast sagt, wie viele Personen darin stehen.', '„Stammschicht offen“: Personen, bei denen noch keine Stammschicht eingetragen ist. „Nicht im Schichtplan“: Hausmeister, Fahrer, Büro. „Inaktiv“: ausgeschieden, aber noch nicht gelöscht.', 'Ganz unten stehen Konten, die zu keiner Person gehören: Stationskonten, Konten ohne Person und Systemkonten.', 'Steht hinter einer Person „kein Konto“, hat sie keinen Zugang zu BäckereiOS.', 'Am Handy und am Tablet hochkant öffnest du den Baum mit dem Knopf „☰ Person wählen“.'] },
   { titel: 'Suchen', text: ['Im Suchfeld findest du eine Person über ihren Namen, ihre Nummer (z. B. P07) oder die Kennung ihres Kontos. Der Baum zeigt dann nur die Treffer.'] },
   { titel: 'Bearbeiten', text: ['Planung: „✎ Bearbeiten“ öffnet dieselben Felder wie der Personen-Editor. Gespeichert wird dasselbe wie dort.', 'Urlaub und sonstige Abwesenheit: Mit „＋ … eintragen“ legst du einen Zeitraum an, mit ✎ änderst du ihn, mit × löschst du ihn. Eine offene Urlaubsanfrage trägst du mit „Übernehmen“ ein; sie gilt danach als übernommen, und ihr Satz wandert ungesehen mit in den Eintrag, wie im Abwesenheiten-Editor.', 'Es ist immer nur ein Formular offen. Wechselst du die Person, lädst du neu oder sperrst du die Akte, fragt die Seite nach, bevor Ungespeichertes verloren geht. Sperrt sich die Akte nach 5 Minuten von selbst, ist Ungespeichertes weg.', 'Hat inzwischen jemand auf einer anderen Seite dasselbe geändert, speichert die Akte nichts und nennt das Feld. Dann „Neu laden“ und noch einmal eintragen.', 'Fehlt bei einer Person der Status oder die Abteilung, steht dort „bitte wählen“. Die Akte trägt nichts von selbst ein.', 'Krankheit kannst du hier weder eintragen noch ändern. Dafür bleibt der Krankmelder.'] },
@@ -931,9 +961,37 @@ function listeHtml(schluessel, l, knoepfe) {
   if (l.zeilen.length > LISTE_KURZ) h += '<button type="button" class="mehr-btn" data-mehr="' + esc(schluessel) + '">' + esc(alle ? t('weniger') : t('mehr', { zahl: l.zeilen.length })) + '</button>';
   return h;
 }
+/* ============================== Sprünge (Stufe 3b) ============================== */
+/* DIE EINE STELLE, die den Weg entscheidet: Bietet der Launcher „öffne in eigenem Fenster“ an?
+   Ja  → der Sprung ruft ihn; die Akte bleibt offen und angemeldet.
+   Nein (Seite direkt geöffnet, alter Launcher, fremder Rahmen) → der Verweis wie bisher; die Akte sperrt beim Verlassen. */
+function fensterDienst() {
+  try {
+    const p = window.parent;
+    if (p && p !== window && p.BOS_FENSTER && typeof p.BOS_FENSTER.oeffne === 'function') return p.BOS_FENSTER;
+  } catch (err) { /* fremder Rahmen: kein Zugriff — dann der alte Weg */ }
+  return null;
+}
+/* true = der Klick war ein Sprung und ist erledigt (das Ziel ist offen, oder der Grund steht rot am Kasten). Nichts wird verworfen, nichts neu gezeichnet. */
+function sprungKlick(e) {
+  const a = e.target && e.target.closest ? e.target.closest('a[data-sprung-app]') : null;
+  if (!a) return false;
+  const dienst = fensterDienst();
+  if (!dienst) return false;                   /* inzwischen kein Launcher mehr: der Verweis selbst gilt (alter Weg) */
+  e.preventDefault();
+  const feld = a.parentNode.querySelector('[data-sprung-meldung]');
+  let antwort = null, text = '';
+  try { antwort = dienst.oeffne(a.getAttribute('data-sprung-app'), { von: window }); }
+  catch (err) { console.error('[Personalakte] Sprung fehlgeschlagen:', err); text = t('sprung_wurf', { text: (err && (err.message || err.code)) || String(err) }); }
+  if (!text && !(antwort && antwort.ok)) text = (antwort && antwort.text) || t('sprung_ohne_grund');
+  if (feld) { feld.textContent = text; feld.classList.toggle('hidden', !text); }
+  return true;
+}
+
 function zeichneAkte() {
   const box = el('akte');
   const pfad = el('pfadBtn');
+  const dienst = fensterDienst();
   leseFormular();                              /* Eingaben eines offenen Formulars überleben das Neuzeichnen */
   if (S.form && S.form.knotenId !== Z.gewaehlt) S.form = null;
   const imFeld = (S.form && document.activeElement && document.activeElement.getAttribute) ? document.activeElement.getAttribute('data-feld') : null;
@@ -966,7 +1024,10 @@ function zeichneAkte() {
       }
     }
     ab.hinweise.forEach(function (x) { h += '<div class="ab-hinweis">' + esc(x) + '</div>'; });
-    if (ab.spruenge.length) h += '<div class="spruenge">' + ab.spruenge.map(function (s) { return '<a href="' + esc(s.href) + '">' + esc(t('sprung', { text: s.text })) + '</a>'; }).join('') + '</div>';
+    if (ab.spruenge.length) h += '<div class="spruenge">' + ab.spruenge.map(function (s) {
+      const fenster = !!(dienst && s.app);                      /* Stufe 3b: mit Launcher eigenes Fenster, sonst der Verweis wie bisher */
+      return '<a href="' + esc(s.href) + '"' + (fenster ? ' data-sprung-app="' + esc(s.app) + '"' : '') + '>' + esc(t(fenster ? 'sprung_fenster' : 'sprung', { text: s.text })) + '</a>';
+    }).join('') + '<div class="ab-fehler hidden" data-sprung-meldung role="alert"></div></div>';
     h += '</section>';
   });
   box.innerHTML = h + '</div>';
@@ -1015,7 +1076,14 @@ function zeigeGesperrt(grund, fehler) {
 }
 function zeigeEntsperrt() {
   zeige('gesperrtBox', false); zeige('adminInhalt', true); zeige('sperrenBtn', true);
+  leereSuche();                                /* Stufe 3b: Das Suchfeld startet IMMER leer — auch wenn ein Browser es während der Anmeldung gefüllt hat. */
   ladeAlles();
+}
+function leereSuche() { el('suchfeld').value = ''; Z.suche = ''; }
+/* Stufe 3b: Was ins Suchfeld kommt, während gesperrt ist, hat kein Mensch getippt (das Feld ist dann nicht zu sehen) — es wird verworfen. */
+function sucheGeaendert() {
+  if (!S.sitzung || !S.sitzung.entsperrt()) { leereSuche(); return; }
+  Z.suche = el('suchfeld').value; zeichne();
 }
 function oeffneAnmeldung() {
   if (!S.sitzung) return;
@@ -1123,13 +1191,15 @@ function starte() {
   el('adminPwCancel').addEventListener('click', schliesseAnmeldung);
   el('adminPwConfirm').addEventListener('click', bestaetigeAnmeldung);
   el('adminPwInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') bestaetigeAnmeldung(); });
-  el('suchfeld').addEventListener('input', function () { Z.suche = el('suchfeld').value; if (S.sitzung.entsperrt()) zeichne(); });
+  el('suchfeld').addEventListener('input', sucheGeaendert);
+  el('suchfeld').addEventListener('change', sucheGeaendert);   /* manche Browser melden ein gefülltes Feld nur so */
   el('neuLadenBtn').addEventListener('click', function () { if (!darfVerwerfen()) return; S.form = null; S.meldung = null; const g = Z.gewaehlt; ladeAlles().then(function () { if (g && S.sitzung.entsperrt() && L.akte(Z, g)) waehle(g); }); });
   el('selbsttestBtn').addEventListener('click', selbsttest);
   el('selbsttestZuBtn').addEventListener('click', function () { zeige('selbsttestOverlay', false); el('selbsttestZeilen').innerHTML = ''; });
   el('pfadBtn').addEventListener('click', function () { setzeBaumOffen(true); });
   el('baumZuBtn').addEventListener('click', function () { setzeBaumOffen(false); });
   el('akte').addEventListener('click', function (e) {
+    if (sprungKlick(e)) return;
     if (bearbeitenKlick(e.target)) return;
     const b = e.target.closest ? e.target.closest('[data-mehr]') : null;
     if (!b) return;

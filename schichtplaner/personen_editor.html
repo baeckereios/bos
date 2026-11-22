@@ -8,6 +8,9 @@
 
 <!--
   MODUL: personen_editor.html
+  ÄNDERUNG 22.11.2026, 07:21 (Personalakte Stufe 3b): NUR TEXT. Fünf Stellen nannten den Reiter „Namen“ der
+         Kontenverwaltung; den gibt es nicht mehr. Namen und neue Personen liegen in der Personalakte
+         (konten/personalakte.html). Zwei Verweise zeigen jetzt dorthin. Kein Verhalten geändert.
   ÄNDERUNG 19.11.2026, 10:38 (Personalakte Lieferung B): Der Speichern-Knopf baut die
          Daten nicht mehr selbst, sondern über ../bos_personen_schreiben.js —
          derselbe Schreibweg wie in der Personalakte. Geschrieben wird dasselbe
@@ -327,13 +330,13 @@
   <button class="hilfe-btn" id="hilfeBtn" aria-label="Hilfe">?</button>
   <div class="eyebrow"><span class="dot"></span>SchichtPlaner</div>
   <h1>Personen</h1>
-  <div style="font-size:.8rem; color:var(--dim); margin-top:4px;">Name und Konto: <a href="../konten/konten_verwaltung.html" style="color:var(--amber, #f5a623);">Kontenverwaltung</a></div>
+  <div style="font-size:.8rem; color:var(--dim); margin-top:4px;">Name: <a href="../konten/personalakte.html" style="color:var(--amber, #f5a623);">Personalakte</a> · Konto: <a href="../konten/konten_verwaltung.html" style="color:var(--amber, #f5a623);">Kontenverwaltung</a></div>
 </header>
 
 <main>
   <div class="abschnitt-titel">Personen <span id="personenAnzahl"></span></div>
   <div id="personenListe"><div class="lade-hinweis">Lade …</div></div>
-  <p style="margin-top:10px; font-size:.82rem; color:var(--dim);">Neue Personen? Die legt die <a href="../konten/konten_verwaltung.html" style="color:var(--amber, #f5a623);">Kontenverwaltung</a> an, Reiter „Namen“ (Admin-Passwort). Hier nur die Einsatzdaten bestehender Personen.</p>
+  <p style="margin-top:10px; font-size:.82rem; color:var(--dim);">Neue Personen? Die legst du in der <a href="../konten/personalakte.html" style="color:var(--amber, #f5a623);">Personalakte</a> an, mit „＋ Neue Person“ (Admin-Passwort). Hier nur die Einsatzdaten bestehender Personen.</p>
 
   <div class="abschnitt-titel">Person bearbeiten</div>
   <div class="formular" id="formular">
@@ -455,13 +458,13 @@
     <h2>Wie funktioniert der Personen-Editor?</h2>
     <p>Jede Person bekommt eine bedeutungslose ID (z. B. „P07"). Diese ID steht in Firestore und in den Positionen/Pools — für jeden lesbar, verrät aber nichts über echte Personen.</p>
     <h3>Woher kommt der Name?</h3>
-    <p>Aus der Namensliste in der Kontenverwaltung (Reiter „Namen“): der Rufname, den sich jemand selbst gibt, sonst deine Beschreibung. Hier wird kein Name eingegeben oder gespeichert. Nachnamen gibt es im System nicht.</p>
+    <p>Aus der Namensliste (gepflegt in der Personalakte): der Rufname, den sich jemand selbst gibt, sonst deine Beschreibung. Hier wird kein Name eingegeben oder gespeichert. Nachnamen gibt es im System nicht.</p>
     <h3>Wofür ist dann noch die Konto-Verknüpfung?</h3>
     <p>Sie sagt, welches Konto zu dieser Person gehört: Wunschtage werden darüber zugeordnet, und der Kollege sieht darüber seinen eigenen Kontostand. Deshalb ändert sie nur die Admin-Anmeldung, in der Kontenverwaltung. Hier ist sie nur zu sehen.</p>
     <h3>„Steht im Schichtplan“ und „Aktiv“ — was ist der Unterschied?</h3>
     <p>„Steht im Schichtplan“ aus: Die Person gehört zum Betrieb (Konto, Reparaturanfrage …), wird aber nie eingeteilt — Hausmeister, Fahrer, Verkauf, Büro. „Aktiv“ aus: Die Person ist ausgeschieden und nur noch nicht gelöscht. Beides nimmt die Person aus der Planung, meint aber etwas anderes. In der Liste steht dann „nicht im Plan“ bzw. „Inaktiv“. Ältere Personen ohne Angabe gelten als „im Schichtplan“.</p>
     <h3>Wo lege ich neue Personen an?</h3>
-    <p>In der Kontenverwaltung, Reiter „Namen“ (Admin-Passwort). Eine neue Nummer ist eine neue Identität im System; Anlegen, Namen und Verknüpfen gibt es deshalb nur dort. Hier pflegst du die Einsatzdaten bestehender Personen — Schicht, Arbeitstage, Sperren.</p>
+    <p>In der Personalakte, mit „＋ Neue Person“ (Admin-Passwort), oder beim Beschriften eines neuen Kontos in der Kontenverwaltung. Eine neue Nummer ist eine neue Identität im System; Anlegen und Namen gibt es deshalb nur dort, das Verknüpfen mit einem Konto in der Kontenverwaltung. Hier pflegst du die Einsatzdaten bestehender Personen — Schicht, Arbeitstage, Sperren.</p>
     <button class="sheet-schluss" id="hilfeSchluss">Verstanden</button>
   </div>
 </div>
@@ -599,8 +602,8 @@
   document.getElementById('speichernBtn').addEventListener('click', function () {
     // 26.09.2026 (Schritt 3): Anlegen gibt es hier nicht mehr — ohne
     // bearbeitete Person nichts tun. Seit Schritt 8 gibt es hier auch
-    // keinen Namen mehr (Namen: Kontenverwaltung, Reiter „Namen“).
-    if (!bearbeiteteId) { alert('Neue Personen legt die Kontenverwaltung an (Reiter „Namen“). Hier bitte zuerst eine Person aus der Liste wählen.'); return; }
+    // keinen Namen mehr (Namen: Personalakte).
+    if (!bearbeiteteId) { alert('Neue Personen legst du in der Personalakte an („＋ Neue Person“). Hier bitte zuerst eine Person aus der Liste wählen.'); return; }
     if (!window.BOS_PERSONEN_SCHREIBEN) { alert('Speichern nicht möglich — nichts geschrieben: bos_personen_schreiben.js ist nicht geladen. Die App ganz schließen und neu öffnen.'); return; }
 
     var arbeitstageAktiv = Array.from(document.querySelectorAll('#fArbeitstage .chip.active')).map(function (c) { return c.dataset.tag; });

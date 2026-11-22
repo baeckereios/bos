@@ -7,6 +7,29 @@
 <!--
   MODUL: konten/konten_verwaltung.html — Konten & Rollen (Admin-Werkzeug)
   CHANGELOG
+    2026-11-22 · 07:21 · v-Akte-3b · Umbau (Personalakte Stufe 3b; Anweisung KC 22.11. 03:08, Go 03:45; Kern-Freigabe
+      Ulf 22.11. 03:08 „Kern darfst du bearbeiten“)
+      DER REITER „NAMEN“ IST WEG. Namen ändern, Rufname leeren, eine Verknüpfung auf ein Konto lösen, das es nicht gibt,
+      und „Neue Person“ gibt es seit Stufe 3a in der Personalakte (konten/personalakte.html) — dort je Person gespeichert,
+      mit frischem Vergleich. Entfernt: Reiter-Knopf, #tabNamen, das CSS dazu, der Zustand namenEntwurf/namenLeeren/
+      verknuepfungLoesen/namenGeaendert, kontoFehlt, namenZeilen, renderNamen, namenAenderungen, zeigeNamenFehler,
+      namenFehlertext, „Namen speichern“, rufnameLeerenKlick, verknuepfungLoesenKlick, legeNeuePersonAn, „+ Neue Person“.
+      GEBLIEBEN, weil „Beschriften“ es braucht: NAMEN_MAX, nummerZahl, kleinName, namensDoppel, doppelWarnung,
+      hoechsteBekannteNummer, die Schichtplan-Frage, alleNamen samt Laden. Der Adressbuch-Abgleich (nachKontoAenderung) ist
+      für alle anderen Wege unverändert.
+      „BESCHRIFTEN ALS NEUE PERSON“ wie die Akte (Ulf 22.11., Antwort 1a): Bei „im Schichtplan“ sind Status und Abteilung
+      Pflicht, ohne Vorauswahl; bei „nicht im Schichtplan“ wird beides nicht gefragt und NICHT geschrieben (vorher in
+      jedem Fall 'mitarbeiter'/'baeckerei'). In der Transaktion wird jetzt auch namen/{neu} gelesen: Gibt es den Eintrag,
+      wird nichts geschrieben. Werte und Bezeichnungen: PLAN_STATUS, PLAN_ABTEILUNG — dieselben wie in der Akte
+      (Wächter-Test), eigene Liste, damit diese Seite nicht an Dateien der Akte hängt.
+      LADEFEHLER DER NAMENSLISTE: stand nur im Reiter „Namen“ und wäre sonst still geworden — jetzt in der Zeile, in der
+      auch der Ladefehler der Personen steht, mit Code und Meldung.
+      TEXTE: Hinweis am Feld „Verknüpfte Person“, „es fehlt“ am Zugangsblatt, Meldung beim Beschriften und der Hilfe-
+      Abschnitt zur Schichtplan-Frage nennen die Personalakte statt des Reiters.
+      AUTOFILL (Fund am Tablet 22.11.): unsichtbares Benutzerfeld direkt vor #adminPwInput, das Passwortfeld mit
+      autocomplete="one-time-code". Ohne das Feld hält Chrome das letzte Textfeld davor („Neue Rolle: id“) für den
+      Benutzernamen. Zweites Netz: Beim Entsperren werden die drei Felder „Neue Rolle“ geleert.
+      NICHT angefasst: Konten, Rollen & Rechte, Gruppen, Zugangsblatt, Passwort setzen, die Haken-Beschriftungen.
     2026-11-19 · 04:59 · v-Lager-Feinschliff · Texte (Lager Feinschliff, #169/#186, B34, A30; Freigabe KC 19.11.
       04:32, Kern-Freigabe Ulf 04:32)
       Die drei Lager-Haken heißen nach der Tätigkeit, Kachelname in Klammern, darunter klein, was die Datenbank prüft:
@@ -564,6 +587,10 @@
   .plan-knopf { flex: 1 1 150px; text-transform: none; letter-spacing: 0; min-height: 44px; }
   .plan-knopf[aria-pressed="true"] { background: var(--bos-amber); border-color: var(--bos-amber); color: #1a1208; }
   .plan-hinweis { font-size: var(--bos-font-sm, .85rem); color: var(--bos-text-dim); margin-top: 6px; }
+  /* 3b (22.11.2026): Status und Abteilung beim Beschriften als neue Person */
+  .plan-mehr { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .plan-mehr-feld { flex: 1 1 150px; display: flex; flex-direction: column; gap: 4px; font-size: var(--bos-font-sm, .85rem); font-weight: 700; }
+  .plan-mehr-feld select { min-height: 44px; }
   .knopf-wartet:disabled { opacity: .45; cursor: not-allowed; transform: none; }
   .checkbox-feld .cb-label { font-size: var(--bos-font-md, .92rem); color: var(--bos-text); text-transform: none; letter-spacing: 0; font-weight: 400; }
 
@@ -609,21 +636,6 @@
   .sheet .sec { margin-bottom: var(--bos-space-sm, 16px); }
   .sheet .sec h3 { font-size: var(--bos-font-md, .9rem); color: var(--bos-amber); margin: 0 0 var(--bos-space-3xs, 4px); }
   .sheet .sec p { font-size: var(--bos-font-sm, .87rem); color: var(--bos-text); line-height: 1.5; margin: 0; }
-  /* Reiter „Namen“ (Schritt 3) */
-  .namen-kopf { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
-  .namen-kopf .bos-input { flex:1; min-width:180px; }
-  .namen-tabelle-wrap { overflow-x:auto; border:1px solid var(--bos-border); border-radius:var(--bos-radius-sm, 8px); }
-  .namen-tabelle { width:100%; border-collapse:collapse; font-size:var(--bos-font-sm, .85rem); }
-  .namen-tabelle th, .namen-tabelle td { padding:6px 8px; border-bottom:1px solid var(--bos-border); text-align:left; vertical-align:middle; }
-  .namen-tabelle th { color:var(--bos-text-dim); font-weight:600; font-size:var(--bos-font-xs, .75rem); position:sticky; top:0; background:var(--bos-surface, #1c1a17); }
-  .namen-tabelle td.nr { font-family:var(--bos-mono, monospace); white-space:nowrap; }
-  .namen-tabelle input { width:100%; min-width:120px; }
-  .namen-tabelle tr.geaendert input { border-color:var(--bos-green); }
-  .namen-tabelle tr.inaktiv td { opacity:.6; }
-  .namen-tabelle tr.archiv td { opacity:.55; font-style:italic; }
-  .namen-tabelle tr.konto-fehlt td.konto { color:var(--bos-red); font-weight:600; }
-  .namen-tabelle .inaktiv-zeichen { font-size:.8em; margin-left:4px; }
-  .namen-tabelle .rufname-leeren { font-size:var(--bos-font-xs, .72rem); padding:2px 6px; margin-left:6px; }
 </style>
 </head>
 <body>
@@ -665,7 +677,6 @@
     <div class="tab-row" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px;">   <!-- 27.10.2026, 1b: flex-wrap — vier Reiter passen am Handy (390 px) sonst nicht nebeneinander (Fund der Passwort-Prüfung) -->
       <button class="bos-btn bos-btn--amber tab-btn" data-tab="konten">Konten</button>
       <button class="bos-btn tab-btn" data-tab="rollen">Rollen &amp; Rechte</button>
-      <button class="bos-btn tab-btn" data-tab="namen">Namen</button>
       <button class="bos-btn tab-btn" data-tab="gruppen">Gruppen</button>   <!-- NEU 27.10.2026, Nachrichtenzentrale 1b -->
     </div>
 
@@ -688,23 +699,6 @@
         <div class="haken-gruppe-titel">Automatische Vorlagen (aus den Konten, nur Anzeige)</div>
         <div id="vorlagenAuto"></div>
       </div>
-    </div>
-
-    <div id="tabNamen" class="hidden">
-      <p style="color:var(--bos-text-dim); font-size:.85rem; margin:0 0 10px;">
-        Nummer und Name jeder Person. Neue Personen entstehen nur hier. Einsatzdaten (Schicht, Tage, Sperren) pflegst du im
-        <a href="../schichtplaner/personen_editor.html" style="color:var(--bos-amber);">Personen-Editor</a>.
-        ⏸ = inaktiv. Rot = verknüpft mit einem Konto, das es nicht gibt („lösen“).
-      </p>
-      <div class="namen-kopf">
-        <input type="text" id="neuPersonBeschreibung" class="bos-input" maxlength="30" placeholder="Neue Person: Beschreibung, z. B. Jörg">
-        <button class="bos-btn knopf-wartet" id="neuPersonBtn" disabled>+ Neue Person</button>
-        <button class="bos-btn bos-btn--amber" id="namenSpeichernBtn">Namen speichern</button>
-      </div>
-      <div id="neuPersonPlan" style="margin:0 0 10px;"></div>
-      <p id="namenStatus" style="font-size:.82rem; color:var(--bos-text-dim); margin:0 0 8px;"></p>
-      <p id="namenErr" class="status-err hidden"></p>
-      <div class="namen-tabelle-wrap"><div id="namenListe"></div></div>
     </div>
 
     <div id="tabKonten">
@@ -763,7 +757,9 @@
       <p id="adminAuthText" style="color:var(--bos-text-dim); font-size:.85rem; margin:0;">
         Die Kontenverwaltung ist ein Admin-Werkzeug. Anmeldung mit dem Admin-Passwort.
       </p>
-      <input type="password" id="adminPwInput" class="bos-input" placeholder="Admin-Passwort">
+      <!-- 3b (22.11.2026, Autofill): Der Browser sucht zum Passwortfeld das letzte Textfeld davor als „Benutzername“ — das war „Neue Rolle: id“. Dieses Feld nimmt ihm das ab; Menschen sehen es nicht. -->
+      <input type="text" id="adminBenutzerFeld" name="username" autocomplete="username" value="Kontenverwaltung" readonly tabindex="-1" aria-hidden="true" style="position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0; overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap; opacity:0; pointer-events:none;">
+      <input type="password" id="adminPwInput" name="konten_admin_passwort" autocomplete="one-time-code" class="bos-input" placeholder="Admin-Passwort">
       <p id="adminPwErr" class="status-err hidden"></p>
       <div class="bos-btn-row">
         <button class="bos-btn" id="adminPwCancel">Abbrechen</button>
@@ -863,7 +859,7 @@ var helpData = {
     },
     {
       heading: "„Steht diese Person im Schichtplan?“ — was soll ich wählen?",
-      text: "Die Frage kommt bei jeder NEUEN Person: beim Beschriften mit „neue Person“ und bei „+ Neue Person“ im Reiter „Namen“. Es gibt keine Vorauswahl, „Beschriften“ bzw. „+ Neue Person“ bleibt grau, bis du gewählt hast. Ja für Backstube und Konditorei. Nein für alle, die nie eingeteilt werden — Hausmeister, Fahrer, Verkauf, Büro. Mit „nein“ fehlt die Person in Entwürfen, Rotation, Bankkonto, Sonntagsplan und allen Auswahllisten der Planung; Konto, Reparaturanfrage und alles andere funktionieren wie bei jeder Person. Später umstellen geht im Personen-Editor (Schalter „Steht im Schichtplan“). Beim Verknüpfen einer vorhandenen Person wird nichts gefragt und nichts geändert."
+      text: "Die Frage kommt bei jeder NEUEN Person: hier beim Beschriften mit „neue Person“ und bei „＋ Neue Person“ in der Personalakte. Es gibt keine Vorauswahl, „Beschriften“ bleibt grau, bis du gewählt hast. Wählst du „im Schichtplan“, fragt die Seite auch nach Status und Abteilung, ebenfalls ohne Vorauswahl; bei „nicht im Schichtplan“ fragt sie beides nicht und trägt nichts ein. Ja für Backstube und Konditorei. Nein für alle, die nie eingeteilt werden — Hausmeister, Fahrer, Verkauf, Büro. Mit „nein“ fehlt die Person in Entwürfen, Rotation, Bankkonto, Sonntagsplan und allen Auswahllisten der Planung; Konto, Reparaturanfrage und alles andere funktionieren wie bei jeder Person. Später umstellen geht im Personen-Editor (Schalter „Steht im Schichtplan“). Beim Verknüpfen einer vorhandenen Person wird nichts gefragt und nichts geändert."
     },
     {
       heading: "Wie funktioniert der Konten-Tab?",
@@ -942,11 +938,7 @@ var bearbeitung = {};   // { kontoId: { role, checks: { satellitId: bool } } }
 var allePersonen = [];      // Rohdaten aus Firestore 'personen', für die Verknüpfung unten
 var personenLadefehler = null; // 26.09.2026: gesetzt, wenn nur die Personen nicht geladen werden konnten
 var alleNamen = {};         // Schritt 3: Firestore 'namen', { personId: {beschreibung, rufname} }
-var namenLadefehler = null;
-var namenEntwurf = {};      // getippte, noch nicht gespeicherte Beschreibungen
-var namenLeeren = {};       // vorgemerkt: Rufname leeren (wird mit „Namen speichern“ geschrieben)
-var verknuepfungLoesen = {}; // vorgemerkt: Verknüpfung ins Leere lösen (N-27), ebenso
-var namenGeaendert = false;
+var namenLadefehler = null;   // 3b: wird bei den Konten gezeigt (bis 3b nur im Reiter „Namen“)
 
 function anzeigeNamePerson(id) {
   // Schritt 8: nur noch die Beschreibung aus der Namensliste.
@@ -1401,7 +1393,7 @@ var KONTO_KARTEN_TABS = [
         '<div class="detail-section full">' +
           '<div class="detail-feld"><label>Verknüpfte Person (SchichtPlaner)</label>' +
           '<select onchange="setzeVerknuepftePerson(\'' + k.id + '\', this.value)">' + personOptionenHTML + '</select>' +
-          '<p style="color:var(--bos-text-faint); font-size:.76rem; margin-top:6px;">Verknüpft dieses Konto mit einer Person im SchichtPlaner (schreibt bosKontoId dort) — damit Wunschtag/Urlaub-Anfrage/Sonntag-Ablehnung die richtige Person automatisch vorschlagen können. Wirkt sofort, unabhängig vom Speichern-Knopf oben. Namen aus dem Reiter „Namen“.</p>' +
+          '<p style="color:var(--bos-text-faint); font-size:.76rem; margin-top:6px;">Verknüpft dieses Konto mit einer Person im SchichtPlaner (schreibt bosKontoId dort) — damit Wunschtag/Urlaub-Anfrage/Sonntag-Ablehnung die richtige Person automatisch vorschlagen können. Wirkt sofort, unabhängig vom Speichern-Knopf oben. Neue Personen und Namen legst du in der Personalakte an.</p>' +
           '<div id="verknuepfungStatus-' + k.id + '" style="font-size:.78rem; margin-top:6px;"></div>' +
         '</div></div>' +
         beschriftenHTML(k) +
@@ -1864,7 +1856,7 @@ function hakenFehlt(k) {
   } else if (art === 'person') {
     var p = allePersonen.filter(function (x) { return x.bosKontoId === k.id; })[0];
     if (!p) fehlt.push('verknüpfte Person');
-    else if (!(alleNamen[p.id] && String(alleNamen[p.id].beschreibung || '').trim())) fehlt.push('Beschreibung der Person ' + p.id + ' (Reiter „Namen“)');
+    else if (!(alleNamen[p.id] && String(alleNamen[p.id].beschreibung || '').trim())) fehlt.push('Beschreibung der Person ' + p.id + ' (Personalakte)');
   }
   return fehlt;
 }
@@ -2089,14 +2081,14 @@ document.getElementById('musterAnlegenBtn').addEventListener('click', function (
 });
 
 // ---- #59 (10.10.2026): Pflichtfrage „Steht diese Person im Schichtplan?“ ----
-// Gilt für BEIDE Wege, auf denen eine Person entsteht: Beschriften „neue
-// Person“ und „+ Neue Person“ im Reiter „Namen“. Zwei Knöpfe, KEINE
+// Gilt hier für Beschriften „neue Person“ (der zweite Weg, „＋ Neue Person“,
+// liegt seit 22.11.2026 in der Personalakte und fragt dasselbe). Zwei Knöpfe, KEINE
 // Vorauswahl (Poka-Yoke): Ein Vorgabewert würde aus einer sichtbaren Lücke
 // eine unsichtbare Falschangabe machen. Der Anlegen-Knopf bleibt grau, bis
 // gewählt ist. Das Ergebnis wird als imSchichtplan: true|false IMMER
 // ausdrücklich geschrieben. Bei „vorhandene Person verknüpfen“ wird nichts
 // gefragt und nichts geschrieben.
-var planWahlen = {};   // { 'b-<kontoId>' | 'neuPerson': true|false }
+var planWahlen = {};   // { 'b-<kontoId>': true|false }
 function planFrageHTML(schluessel) {
   var w = planWahlen[schluessel];
   function knopf(wert, text) {
@@ -2114,22 +2106,49 @@ function planWahl(schluessel, wert) {
     b.setAttribute('aria-pressed', String(b.getAttribute('data-wert') === String(wert === true)));
   });
   // ein stehengebliebener Hinweis „Bitte wählen …“ ist mit der Wahl erledigt
-  var hinweis = schluessel === 'neuPerson' ? document.getElementById('namenErr') : document.getElementById('bStatus-' + schluessel.slice(2));
-  if (hinweis && /im Schichtplan — ja oder nein/.test(hinweis.textContent)) {
-    hinweis.textContent = '';
-    if (schluessel === 'neuPerson') hinweis.classList.add('hidden');
+  var hinweis = document.getElementById('bStatus-' + schluessel.slice(2));
+  if (hinweis && /im Schichtplan — ja oder nein/.test(hinweis.textContent)) hinweis.textContent = '';
+  if (schluessel.indexOf('b-') === 0) {
+    // 3b: Status und Abteilung nur bei „im Schichtplan“ zeigen
+    var mehr = document.getElementById('bPlanMehr-' + schluessel.slice(2));
+    if (mehr) mehr.classList.toggle('hidden', wert !== true);
+    beschriftenKnopfAktualisieren(schluessel.slice(2));
   }
-  if (schluessel === 'neuPerson') neuPersonKnopfAktualisieren();
-  else if (schluessel.indexOf('b-') === 0) beschriftenKnopfAktualisieren(schluessel.slice(2));
 }
-function beschriftenBereit(kontoId, art) { return art !== 'b' || planGewaehlt('b-' + kontoId); }
+// ---- 3b (22.11.2026): Status und Abteilung beim Beschriften als „neue Person“ ----
+// Bis 3b trug die Seite hier still 'mitarbeiter' und 'baeckerei' ein — auch bei „nicht im Schichtplan“.
+// Jetzt wie im Fenster „Neue Person“ der Personalakte (Ulf 22.11.2026, Antwort 1a): Bei „im Schichtplan“
+// sind Status und Abteilung Pflicht, OHNE Vorauswahl; bei „nicht im Schichtplan“ wird beides nicht gefragt
+// und NICHT geschrieben. Werte und Bezeichnungen sind die der Akte (personalakte_logik.js: STATUS,
+// ABTEILUNGEN, DE.status_… / DE.abteilung_…). Eigene Liste, damit diese Seite nicht an Dateien der Akte
+// hängt (KC 22.11.); ein Wächter-Test vergleicht beide. Wer hier etwas ändert, ändert es auch dort.
+var PLAN_STATUS = [['mitarbeiter', 'Mitarbeiter/Fachkraft'], ['azubi', 'Azubi'], ['produktionshelfer', 'Produktionshelfer'], ['aushilfskraft', 'Aushilfskraft']];
+var PLAN_ABTEILUNG = [['baeckerei', 'Bäckerei'], ['konditorei', 'Konditorei']];
+var PLAN_BITTE = '— bitte wählen —';
+function planListeHTML(liste) {
+  return '<option value="">' + PLAN_BITTE + '</option>' + liste.map(function (e) { return '<option value="' + e[0] + '">' + esc(e[1]) + '</option>'; }).join('');
+}
+function planMehrHTML(kontoId) {
+  return '<div id="bPlanMehr-' + kontoId + '" class="plan-mehr' + (planWahlen['b-' + kontoId] === true ? '' : ' hidden') + '">' +
+    '<label class="plan-mehr-feld"><span>Status</span><select id="bStatusWahl-' + kontoId + '" onchange="beschriftenKnopfAktualisieren(\'' + kontoId + '\')">' + planListeHTML(PLAN_STATUS) + '</select></label>' +
+    '<label class="plan-mehr-feld"><span>Abteilung</span><select id="bAbteilungWahl-' + kontoId + '" onchange="beschriftenKnopfAktualisieren(\'' + kontoId + '\')">' + planListeHTML(PLAN_ABTEILUNG) + '</select></label></div>';
+}
+function planWert(liste, wert) { return liste.some(function (e) { return e[0] === wert; }) ? wert : ''; }
+function planName(liste, wert) { var e = liste.filter(function (x) { return x[0] === wert; })[0]; return e ? e[1] : wert; }
+// Was beim Beschriften als neue Person gewählt ist. status/abteilung '' = noch nicht gewählt (oder kein bekannter Wert).
+function beschriftenPlan(kontoId) {
+  var st = document.getElementById('bStatusWahl-' + kontoId), ab = document.getElementById('bAbteilungWahl-' + kontoId);
+  return { imPlan: planWahlen['b-' + kontoId], status: planWert(PLAN_STATUS, st ? st.value : ''), abteilung: planWert(PLAN_ABTEILUNG, ab ? ab.value : '') };
+}
+function beschriftenBereit(kontoId, art) {
+  if (art !== 'b') return true;
+  if (!planGewaehlt('b-' + kontoId)) return false;
+  var w = beschriftenPlan(kontoId);
+  return w.imPlan === false || !!(w.status && w.abteilung);
+}
 function beschriftenKnopfAktualisieren(kontoId) {
   var knopf = document.getElementById('bKnopf-' + kontoId), artEl = document.getElementById('bArt-' + kontoId);
   if (knopf && artEl) knopf.disabled = !beschriftenBereit(kontoId, artEl.value);
-}
-function neuPersonKnopfAktualisieren() {
-  var knopf = document.getElementById('neuPersonBtn');
-  if (knopf) knopf.disabled = !!namenLadefehler || !planGewaehlt('neuPerson');
 }
 function planText(wert) { return wert ? 'im Schichtplan' : 'NICHT im Schichtplan'; }
 
@@ -2149,7 +2168,7 @@ function beschriftenHTML(k) {
     '<select id="bPerson-' + k.id + '"' + (startArt === 'a' ? '' : ' class="hidden"') + ' style="margin-top:6px;"><option value="">— Person wählen —</option>' +
       freiePersonen.map(function (p) { return '<option value="' + p.id + '">' + esc(anzeigeNamePerson(p.id)) + ' (' + p.id + ')</option>'; }).join('') + '</select>' +
     '<input type="text" id="bText-' + k.id + '" class="bos-input' + (startArt === 'a' ? ' hidden' : '') + '" maxlength="30" style="margin-top:6px;" placeholder="Beschreibung, z. B. Jörg">' +
-    '<div id="bPlan-' + k.id + '"' + (startArt === 'b' ? '' : ' class="hidden"') + '>' + planFrageHTML('b-' + k.id) + '</div>' +
+    '<div id="bPlan-' + k.id + '"' + (startArt === 'b' ? '' : ' class="hidden"') + '>' + planFrageHTML('b-' + k.id) + planMehrHTML(k.id) + '</div>' +
     '<select id="bRolle-' + k.id + '" style="margin-top:6px;">' + rollenOptionsHTML(vorschlagRolle) + '</select>' +
     '<button type="button" id="bKnopf-' + k.id + '" class="bos-btn bos-btn--amber knopf-wartet" style="margin-top:8px;" onclick="beschriftenKlick(\'' + k.id + '\')"' +
       (beschriftenBereit(k.id, startArt) ? '' : ' disabled') + '>Beschriften und freischalten</button>' +
@@ -2183,16 +2202,20 @@ function beschriftenKlick(kontoId) {
   // #59: der Knopf ist ohne Wahl grau — diese Prüfung ist das zweite Schloss
   if (art === 'b' && !planGewaehlt('b-' + kontoId)) { beschriftenStatus(kontoId, 'Bitte wählen: Steht diese Person im Schichtplan — ja oder nein?', true); return; }
   var imPlan = art === 'b' ? planWahlen['b-' + kontoId] : null;
+  // 3b: bei „im Schichtplan“ Status und Abteilung — der Knopf ist ohne Wahl grau, das hier ist das zweite Schloss
+  var planB = art === 'b' ? beschriftenPlan(kontoId) : null;
+  if (art === 'b' && imPlan === true && !planB.status) { beschriftenStatus(kontoId, 'Bitte einen Status wählen.', true); return; }
+  if (art === 'b' && imPlan === true && !planB.abteilung) { beschriftenStatus(kontoId, 'Bitte eine Abteilung wählen.', true); return; }
   if (art !== 'a' && !text) { beschriftenStatus(kontoId, art === 'c' ? 'Bitte den Namen des Orts eingeben.' : 'Bitte eine Beschreibung eingeben.', true); return; }
   if (text.length > NAMEN_MAX) { beschriftenStatus(kontoId, 'Höchstens ' + NAMEN_MAX + ' Zeichen.', true); return; }
   if (art === 'a' && !(alleNamen[personId] && String(alleNamen[personId].beschreibung || '').trim())) {
-    beschriftenStatus(kontoId, 'Die Person ' + personId + ' hat noch keine Beschreibung (Reiter „Namen“).', true); return;
+    beschriftenStatus(kontoId, 'Die Person ' + personId + ' hat noch keine Beschreibung (in der Personalakte nachtragen).', true); return;
   }
   if (art === 'b') {
     var doppelB = namensDoppel(text, null, null);
     if (doppelB.length && !confirm(doppelWarnung(doppelB.map(function (t) { return '„' + text + '“ = ' + t; })))) return;
   }
-  var wer = art === 'a' ? anzeigeNamePerson(personId) + ' (' + personId + ')' : (art === 'b' ? 'neue Person „' + text + '“, ' + planText(imPlan) : 'Ort „' + text + '“');
+  var wer = art === 'a' ? anzeigeNamePerson(personId) + ' (' + personId + ')' : (art === 'b' ? 'neue Person „' + text + '“, ' + planText(imPlan) + (imPlan === true ? ', ' + planName(PLAN_STATUS, planB.status) + ', ' + planName(PLAN_ABTEILUNG, planB.abteilung) : '') : 'Ort „' + text + '“');
   if (!confirm('Rohling ' + kontoId + ' beschriften: ' + wer + ', Rolle ' + (roleName(rolle) || rolle) + ', und freischalten?')) return;
   var adminDb = window.BOS_ACCOUNTS.adminFirestore();
   var kRef = adminDb.collection('bos_accounts').doc(kontoId);
@@ -2222,14 +2245,20 @@ function beschriftenKlick(kontoId) {
         if (kd.role || kd.freigeschaltet === true) throw new Error(kontoId + ' ist kein Rohling mehr — nichts geändert.');
         var zaehler = (d[1].exists && typeof d[1].data().hoechste === 'number') ? d[1].data().hoechste : 0;
         var n = Math.max(zaehler, bekannt) + 1, id = 'P' + zweistellig(n);
-        var pRef = adminDb.collection('personen').doc(id);
-        return tx.get(pRef).then(function (p) {
-          if (p.exists) throw new Error('Die Nummer ' + id + ' gibt es schon — nichts geändert.');
-          tx.set(pRef, { status: 'mitarbeiter', abteilung: 'baeckerei', teilbereich: null, stammschicht: null,
-            aktiv: true, einsatzfaehig: true, keinRotierenderFreierTag: false, maxSonntageProMonat: null,
-            bosKontoId: kontoId, arbeitstage: null, freieTagOptionen: null, gesperrteSchichten: null,
-            imSchichtplan: imPlan });
-          tx.set(adminDb.collection('namen').doc(id), { beschreibung: text, rufname: '' });
+        var pRef = adminDb.collection('personen').doc(id), nRef = adminDb.collection('namen').doc(id);
+        // 3b: auch namen/{neu} lesen — ein Namenseintrag ohne Person belegt seine Nummer und wird nicht überschrieben
+        return Promise.all([tx.get(pRef), tx.get(nRef)]).then(function (pn) {
+          if (pn[0].exists) throw new Error('Die Nummer ' + id + ' gibt es schon — nichts geändert.');
+          if (pn[1].exists) throw new Error('Für die Nummer ' + id + ' gibt es schon einen Namenseintrag — nichts geändert.');
+          // 3b: Status und Abteilung NUR bei „im Schichtplan“, mit den GEWÄHLTEN Werten; sonst fehlen beide Felder (keine stille Annahme)
+          var neuePerson = {};
+          if (imPlan === true) { neuePerson.status = planB.status; neuePerson.abteilung = planB.abteilung; }
+          neuePerson.teilbereich = null; neuePerson.stammschicht = null;
+          neuePerson.aktiv = true; neuePerson.einsatzfaehig = true; neuePerson.keinRotierenderFreierTag = false; neuePerson.maxSonntageProMonat = null;
+          neuePerson.bosKontoId = kontoId; neuePerson.arbeitstage = null; neuePerson.freieTagOptionen = null; neuePerson.gesperrteSchichten = null;
+          neuePerson.imSchichtplan = imPlan;
+          tx.set(pRef, neuePerson);
+          tx.set(nRef, { beschreibung: text, rufname: '' });
           tx.set(zaehlerRef, { hoechste: n });
           tx.update(kRef, { role: rolle, art: 'person', freigeschaltet: true });
           return id;
@@ -2785,10 +2814,6 @@ function ladeAllesUndRender() {
     if (ergebnisse[5]) ergebnisse[5].forEach(function (doc) { adressbuchIst[doc.id] = doc.data(); });
     alleNamen = {};
     if (ergebnisse[3]) ergebnisse[3].forEach(function (doc) { alleNamen[doc.id] = doc.data(); });
-    namenEntwurf = {};
-    namenLeeren = {};
-    verknuepfungLoesen = {};
-    namenGeaendert = false;
     allePersonen = [];
     if (ergebnisse[2]) ergebnisse[2].forEach(function (doc) { allePersonen.push(Object.assign({ id: doc.id }, doc.data())); });
     var pErr = document.getElementById('kontenErr');
@@ -2797,11 +2822,18 @@ function ladeAllesUndRender() {
         ((personenLadefehler.code ? personenLadefehler.code + ' — ' : '') + (personenLadefehler.message || String(personenLadefehler)));
       pErr.classList.remove('hidden');
     }
+    // 3b (22.11.2026): Bis 3b stand ein Ladefehler der Namensliste nur im Reiter „Namen“. Ohne den Reiter bliebe er still,
+    // obwohl die Seite die Namen weiter braucht (Konten-Liste, Beschriften, Zugangsblatt, Adressbuch).
+    if (namenLadefehler && pErr) {
+      pErr.textContent = (personenLadefehler ? pErr.textContent + ' · ' : '') +
+        'Namensliste konnte nicht geladen werden — Konten sind trotzdem bedienbar, Namen fehlen in den Listen und beim Beschriften: ' +
+        ((namenLadefehler.code ? namenLadefehler.code + ' — ' : '') + (namenLadefehler.message || String(namenLadefehler)));
+      pErr.classList.remove('hidden');
+    }
     ladeGatedApps();
     fuelleMusterBereiche();
     initBearbeitung();
     renderKontenListen();
-    renderNamen();
     renderGruppen();   // NEU 27.10.2026, 1b
     geaendert = false;
     document.getElementById('saveStatus').textContent = '';
@@ -2846,8 +2878,7 @@ function zeigeGesperrt(fehlerText) {
   if (typeof schliesseZugangsblatt === 'function') schliesseZugangsblatt();
   versteckeLeerlaufStreifen();
   alleKonten = []; allePersonen = []; bearbeitung = {};
-  alleNamen = {}; namenEntwurf = {}; namenLeeren = {}; verknuepfungLoesen = {}; namenGeaendert = false;
-  var nl = document.getElementById('namenListe'); if (nl) nl.innerHTML = '';
+  alleNamen = {};
   document.getElementById('adminInhalt').classList.add('hidden');
   document.getElementById('gesperrtBox').classList.remove('hidden');
   document.getElementById('sperrenBtn').classList.add('hidden');
@@ -2865,6 +2896,8 @@ function zeigeEntsperrt() {
   document.getElementById('sperrenBtn').classList.remove('hidden');
   letzteEingabe = Date.now();
   entsperrt = true;
+  // 3b (Autofill, zweites Netz): Was ein Browser während der Anmeldung in „Neue Rolle“ gefüllt hat, hat kein Mensch getippt.
+  ['neueRolleIcon', 'neueRolleName', 'neueRolleId'].forEach(function (id) { var f = document.getElementById(id); if (f) f.value = ''; });
   zeigeLaufzeitStreifen();   // NEU 20.10.2026: Erinnerung Laufzeit der Passwort-Function
 }
 
@@ -2894,15 +2927,15 @@ function pruefeLeerlauf() {
   if (vergangen >= LEERLAUF_MS - VORWARNUNG_MS) {
     var rest = Math.max(0, Math.ceil((LEERLAUF_MS - vergangen) / 1000));
     st.textContent = '⏳ Keine Eingabe seit ' + Math.floor(vergangen / 60000) + ' Minuten — die Kontenverwaltung sperrt sich in ' + rest +
-      ' s. Tippen zum Weiterarbeiten.' + ((geaendert || namenGeaendert) ? ' Ungespeicherte Änderungen gehen dabei verloren.' : '');
+      ' s. Tippen zum Weiterarbeiten.' + (geaendert ? ' Ungespeicherte Änderungen gehen dabei verloren.' : '');
     st.classList.remove('hidden');
   } else {
     st.classList.add('hidden');
   }
 }
 function automatischSperren() {
-  var hatteAenderungen = geaendert || namenGeaendert;
-  geaendert = false; namenGeaendert = false;
+  var hatteAenderungen = geaendert;
+  geaendert = false;
   versteckeLeerlaufStreifen();
   window.BOS_ACCOUNTS.adminReauthEnde().catch(function (f) { console.error('Konten-Verwaltung: Abmelden fehlgeschlagen', f); });
   zeigeGesperrt('Nach ' + Math.round(LEERLAUF_MS / 60000) + ' Minuten ohne Eingabe automatisch gesperrt.' +
@@ -2914,8 +2947,8 @@ document.getElementById('entsperrenBtn').addEventListener('click', function () {
   oeffneAdminAuth({ typ: 'oeffnen' });
 });
 document.getElementById('sperrenBtn').addEventListener('click', function () {
-  if ((geaendert || namenGeaendert) && !confirm('Es gibt ungespeicherte Änderungen. Trotzdem sperren und verwerfen?')) return;
-  geaendert = false; namenGeaendert = false;
+  if (geaendert && !confirm('Es gibt ungespeicherte Änderungen. Trotzdem sperren und verwerfen?')) return;
+  geaendert = false;
   window.BOS_ACCOUNTS.adminReauthEnde().catch(function (f) { console.error('Konten-Verwaltung: Abmelden fehlgeschlagen', f); });
   zeigeGesperrt('');
 });
@@ -3147,7 +3180,9 @@ function fuehreAdminAktionAus(aktion) {
 // ==========================================================================
 
 // ==========================================================================
-// Reiter „Namen“ — Schritt 3 mit 3a (26.09.2026, NE-16 bis NE-19)
+// Namens-Helfer für „Beschriften“ (bis 22.11.2026 stand hier der Reiter „Namen“,
+// Schritt 3 mit 3a, 26.09.2026, NE-16 bis NE-19 — er ist in die Personalakte
+// umgezogen, siehe Kopf). Geblieben ist, was „Beschriften“ braucht.
 // ==========================================================================
 var NAMEN_MAX = 30;
 
@@ -3157,101 +3192,6 @@ function nummerZahl(id) {
   return m ? parseInt(m[1], 10) : Number.MAX_SAFE_INTEGER;
 }
 
-// N-27: zeigt die Verknüpfung einer Person auf ein Konto, das es nicht gibt?
-function kontoFehlt(person) {
-  if (!person || !person.bosKontoId) return false;
-  return !alleKonten.some(function (k) { return k.id === person.bosKontoId; });
-}
-
-// Alle Nummern: Personen plus Namenseinträge ohne Person (NE-18, Archiv).
-function namenZeilen() {
-  var personNachId = {};
-  allePersonen.forEach(function (p) { personNachId[p.id] = p; });
-  var ids = Object.keys(personNachId);
-  Object.keys(alleNamen).forEach(function (id) { if (!personNachId[id]) ids.push(id); });
-  ids.sort(function (a, b) { return (nummerZahl(a) - nummerZahl(b)) || a.localeCompare(b); });
-  return ids.map(function (id) {
-    var eintrag = alleNamen[id] || null;
-    var getippt = Object.prototype.hasOwnProperty.call(namenEntwurf, id);
-    var wert = getippt ? namenEntwurf[id] : (eintrag ? eintrag.beschreibung : '');
-    // Schritt 8: keine Vorschläge mehr (es gibt keine lokale Datei) —
-    // eine Zeile ohne Eintrag ist leer, gespeichert wird nur Getipptes.
-    return { id: id, person: personNachId[id] || null, eintrag: eintrag, wert: wert, getippt: getippt };
-  });
-}
-
-function renderNamen() {
-  var ziel = document.getElementById('namenListe');
-  if (!ziel) return;
-  var err = document.getElementById('namenErr');
-  // Ohne lesbare Namensliste wäre jede Eingabe ein „neuer“ Eintrag über
-  // womöglich vorhandene — deshalb dann nichts bedienbar, nur der Grund.
-  document.getElementById('namenSpeichernBtn').disabled = !!namenLadefehler;
-  neuPersonKnopfAktualisieren();   // #59: gesperrt bei Ladefehler ODER ohne Schichtplan-Wahl
-  if (namenLadefehler) {
-    err.textContent = 'Namensliste konnte nicht geladen werden: ' + ((namenLadefehler.code ? namenLadefehler.code + ' — ' : '') + (namenLadefehler.message || String(namenLadefehler))) +
-      ' — ist der Regelblock „namen“ veröffentlicht? Speichern und „+ Neue Person“ sind gesperrt, die Konten bleiben bedienbar.';
-    err.classList.remove('hidden');
-  }
-  var zeilen = namenZeilen();
-  var ohne = 0;
-  var html = '<table class="namen-tabelle"><thead><tr><th>Nr.</th><th>Beschreibung</th><th>Rufname</th><th>Konto</th><th></th></tr></thead><tbody>';
-  var insLeere = 0;
-  zeilen.forEach(function (z) {
-    var klassen = [];
-    if (!z.eintrag) ohne++;
-    if (Object.prototype.hasOwnProperty.call(namenEntwurf, z.id)) klassen.push('geaendert');
-    if (z.person && !z.person.aktiv) klassen.push('inaktiv');
-    if (!z.person) klassen.push('archiv');
-    var ruf;
-    if (z.eintrag && z.eintrag.rufname && namenLeeren[z.id]) {
-      klassen.push('geaendert');
-      ruf = '<s>„' + esc(z.eintrag.rufname) + '“</s> wird geleert<button class="bos-btn rufname-leeren" onclick="rufnameLeerenKlick(\'' + z.id + '\')">zurück</button>';
-    } else if (z.eintrag && z.eintrag.rufname) {
-      ruf = '„' + esc(z.eintrag.rufname) + '“<button class="bos-btn rufname-leeren" onclick="rufnameLeerenKlick(\'' + z.id + '\')">leeren</button>';
-    } else {
-      ruf = '<span style="color:var(--bos-text-dim)">—</span>';
-    }
-    var status = !z.person ? 'Archiv (Person gelöscht)' : (z.person.aktiv ? '' : 'inaktiv');
-    var kontoZelle;
-    if (kontoFehlt(z.person)) {
-      insLeere++;
-      if (verknuepfungLoesen[z.id]) {
-        klassen.push('geaendert');
-        kontoZelle = '<td class="konto"><s>' + esc(z.person.bosKontoId) + '</s> wird gelöst' +
-          '<button class="bos-btn rufname-leeren" onclick="verknuepfungLoesenKlick(\'' + z.id + '\')">zurück</button></td>';
-      } else {
-        klassen.push('konto-fehlt');
-        kontoZelle = '<td class="konto" title="Dieses Konto gibt es nicht (mehr) — Verknüpfung von vor der Kontenumstellung">' + esc(z.person.bosKontoId) +
-          ' — gibt es nicht<button class="bos-btn rufname-leeren" onclick="verknuepfungLoesenKlick(\'' + z.id + '\')">lösen</button></td>';
-      }
-    } else {
-      kontoZelle = '<td class="konto">' + esc((z.person && z.person.bosKontoId) || '—') + '</td>';
-    }
-    var inaktivZeichen = (z.person && !z.person.aktiv) ? ' <span class="inaktiv-zeichen" title="inaktiv">⏸</span>' : '';
-    html += '<tr class="' + klassen.join(' ') + '">' +
-      '<td class="nr">' + esc(z.id) + inaktivZeichen + '</td>' +
-      '<td><input class="bos-input" data-namen-id="' + esc(z.id) + '" maxlength="' + NAMEN_MAX + '" value="' + esc(z.wert || '') + '" placeholder="' + (z.eintrag ? '' : 'Beschreibung eintragen') + '"></td>' +
-      '<td>' + ruf + '</td>' +
-      kontoZelle +
-      '<td style="font-size:.75rem; color:var(--bos-text-dim)">' + status + '</td>' +
-    '</tr>';
-  });
-  html += '</tbody></table>';
-  ziel.innerHTML = html;
-  ziel.querySelectorAll('input[data-namen-id]').forEach(function (inp) {
-    inp.addEventListener('input', function () {
-      namenEntwurf[inp.dataset.namenId] = inp.value;
-      namenGeaendert = true;
-      var tr = inp.closest('tr'); tr.classList.add('geaendert');
-    });
-  });
-  document.getElementById('namenStatus').textContent = zeilen.length + ' Nummern · ' + (zeilen.length - ohne) + ' mit Namen · ' +
-    ohne + ' ohne' +
-    (insLeere ? ' · ' + insLeere + ' Verknüpfung(en) auf ein Konto, das es nicht gibt' : '');
-}
-
-// Was „Speichern“ schreiben würde. Wirft mit Klartext, wenn etwas ungültig ist.
 // N-41 (27.09.2026, Gegenrichtung zu K-19): Eine Beschreibung, die einem
 // Rufnamen oder einer Beschreibung einer ANDEREN Person gleicht (ohne
 // Groß/Klein und Randleerzeichen, wie K-8), ergäbe im Plan zwei gleiche
@@ -3281,110 +3221,6 @@ function doppelWarnung(liste) {
     '\n\nTrotzdem speichern? (Abbrechen: etwas dazuschreiben.)';
 }
 
-function namenAenderungen() {
-  var aenderungenDaten = {};   // id → { beschreibung?, rufname? } für bestehende Einträge
-  var neu = [], aenderungen = [], leeren = [];
-  namenZeilen().forEach(function (z) {
-    var wert = String(z.wert || '').trim();
-    // Ohne Eintrag wird nur geschrieben, was getippt ist.
-    if (!z.eintrag && !z.getippt) return;
-    var neuWert = !z.eintrag ? !!wert : (wert !== z.eintrag.beschreibung);
-    if (neuWert) {
-      if (!wert) throw new Error(z.id + ': Die Beschreibung darf nicht leer werden — einen Namenseintrag gibt es nur mit Beschreibung.');
-      if (wert.length > NAMEN_MAX) throw new Error(z.id + ': Beschreibung länger als ' + NAMEN_MAX + ' Zeichen.');
-    }
-    if (!z.eintrag) {
-      if (wert) neu.push({ id: z.id, beschreibung: wert });
-      return;
-    }
-    var aenderung = {};
-    if (neuWert) aenderung.beschreibung = wert;
-    if (namenLeeren[z.id] && z.eintrag.rufname) aenderung.rufname = '';
-    if ('beschreibung' in aenderung) aenderungen.push({ id: z.id });
-    if ('rufname' in aenderung) leeren.push({ id: z.id });
-    if (Object.keys(aenderung).length) aenderungenDaten[z.id] = aenderung;
-  });
-  var loesen = Object.keys(verknuepfungLoesen).filter(function (id) {
-    var p = allePersonen.filter(function (x) { return x.id === id; })[0];
-    return p && kontoFehlt(p);
-  });
-  return { neu: neu, geaendert: aenderungen, leeren: leeren, daten: aenderungenDaten, loesen: loesen };
-}
-
-function zeigeNamenFehler(text) {
-  var e = document.getElementById('namenErr');
-  e.textContent = text; e.classList.remove('hidden');
-}
-function namenFehlertext(f) { return ((f && f.code) ? f.code + ' — ' : '') + ((f && f.message) || String(f)); }
-
-document.getElementById('namenSpeichernBtn').addEventListener('click', function () {
-  var e = document.getElementById('namenErr'); e.textContent = ''; e.classList.add('hidden');
-  var plan;
-  try { plan = namenAenderungen(); } catch (f) { zeigeNamenFehler(f.message); return; }
-  var anzahlUpdates = Object.keys(plan.daten).length;
-  if (!plan.neu.length && !anzahlUpdates && !plan.loesen.length) { document.getElementById('namenStatus').textContent = 'Nichts zu speichern.'; return; }
-  // N-41: neue und geänderte Beschreibungen gegen alle anderen Namen prüfen
-  // (auch untereinander im selben Speichervorgang).
-  var neueBeschr = {};
-  plan.neu.forEach(function (x) { neueBeschr[x.id] = x.beschreibung; });
-  Object.keys(plan.daten).forEach(function (id) { if ('beschreibung' in plan.daten[id]) neueBeschr[id] = plan.daten[id].beschreibung; });
-  var doppel = [];
-  Object.keys(neueBeschr).forEach(function (id) {
-    namensDoppel(neueBeschr[id], id, neueBeschr).forEach(function (t) { doppel.push(id + ' „' + neueBeschr[id].trim() + '“ = ' + t); });
-  });
-  if (doppel.length) {
-    document.getElementById('namenStatus').textContent = '⚠ Gleiche Namen: ' + doppel.join('; ');
-    if (!confirm(doppelWarnung(doppel))) return;
-  }
-  // NF-37: die Rückfrage nennt nur, was wirklich geschrieben wird.
-  var teile = [];
-  if (plan.neu.length) teile.push(plan.neu.length + ' neue Namenseinträge');
-  if (plan.geaendert.length) teile.push(plan.geaendert.length + ' geänderte Beschreibungen');
-  if (plan.leeren.length) teile.push(plan.leeren.length + ' geleerte Rufnamen');
-  if (plan.loesen.length) teile.push(plan.loesen.length + ' gelöste Verknüpfungen');
-  if (!confirm('Speichern: ' + teile.join(', ') + '?' +
-      (plan.neu.length || plan.geaendert.length ? '\n\nDie Beschreibungen sind danach für alle mit Konto lesbar.' : ''))) return;
-  if (!window.BOS_ACCOUNTS.adminAngemeldet()) { zeigeNamenFehler('Admin-Sitzung abgelaufen — bitte neu öffnen.'); return; }
-  var adminDb = window.BOS_ACCOUNTS.adminFirestore();
-  var batch = adminDb.batch();
-  plan.neu.forEach(function (x) { batch.set(adminDb.collection('namen').doc(x.id), { beschreibung: x.beschreibung, rufname: '' }); });
-  Object.keys(plan.daten).forEach(function (id) { batch.update(adminDb.collection('namen').doc(id), plan.daten[id]); });
-  // N-27: Verknüpfung ins Leere lösen — Regel personen.update: istAdmin().
-  plan.loesen.forEach(function (id) { batch.update(adminDb.collection('personen').doc(id), { bosKontoId: null }); });
-  var btn = this; btn.disabled = true;
-  batch.commit().then(function () {
-    namenGeaendert = false;
-    return ladeAllesUndRender();
-  }).then(function () {
-    document.getElementById('namenStatus').textContent = '✓ ' + plan.neu.length + ' neu, ' + plan.geaendert.length + ' geändert, ' +
-      plan.leeren.length + ' Rufname(n) geleert, ' + plan.loesen.length + ' Verknüpfung(en) gelöst — ' + document.getElementById('namenStatus').textContent;
-    if (plan.loesen.length) nachKontoAenderung('Namen (Verknüpfung gelöst)');   // NEU 27.10.2026, 1b (Weg 7b)
-  }).catch(function (f) {
-    console.error('Konten-Verwaltung: Namen speichern fehlgeschlagen', f);
-    zeigeNamenFehler('Nicht gespeichert — nichts davon (ein Schreibvorgang): ' + namenFehlertext(f));
-  }).then(function () { btn.disabled = false; });
-});
-
-// Rufname leeren (NE-6): nur VORMERKEN, geschrieben wird mit „Namen
-// speichern“ im selben Batch. Vorher schrieb der Knopf sofort und lud neu —
-// dabei gingen getippte, ungespeicherte Beschreibungen verloren.
-function rufnameLeerenKlick(id) {
-  var eintrag = alleNamen[id];
-  if (!eintrag || !eintrag.rufname) return;
-  if (namenLeeren[id]) { delete namenLeeren[id]; }
-  else { namenLeeren[id] = true; namenGeaendert = true; }
-  renderNamen();
-}
-
-// N-27: Verknüpfung auf ein nicht vorhandenes Konto lösen — nur VORMERKEN,
-// geschrieben mit „Namen speichern“. Neu verknüpfen gibt es hier nicht
-// (dafür: Reiter „Konten“, Konto-Karte).
-function verknuepfungLoesenKlick(id) {
-  if (verknuepfungLoesen[id]) { delete verknuepfungLoesen[id]; }
-  else { verknuepfungLoesen[id] = true; namenGeaendert = true; }
-  renderNamen();
-}
-
 // Höchste Nummer, die die Seite kennt (Personen UND Namenseinträge).
 function hoechsteBekannteNummer() {
   var max = 0;
@@ -3392,70 +3228,6 @@ function hoechsteBekannteNummer() {
   Object.keys(alleNamen).forEach(function (id) { var n = nummerZahl(id); if (n !== Number.MAX_SAFE_INTEGER && n > max) max = n; });
   return max;
 }
-
-// Eine Transaktion: Zähler lesen, Nummer bestimmen, Existenz prüfen, dann
-// Person + Namenseintrag + Zähler in einem Zug. Die Web-SDK-Transaktion
-// liest nur Einzeldokumente — die höchste vorhandene Nummer kommt deshalb
-// aus der geladenen Liste; Zähler und Existenzprüfung fangen Abweichungen.
-function legeNeuePersonAn(beschreibung, imSchichtplan) {
-  // #59: ohne ausdrückliche Wahl keine Person
-  if (typeof imSchichtplan !== 'boolean') return Promise.reject(new Error('Steht die Person im Schichtplan? Bitte „im Schichtplan“ oder „nicht im Schichtplan“ wählen.'));
-  var adminDb = window.BOS_ACCOUNTS.adminFirestore();
-  var zaehlerRef = adminDb.collection('einstellungen').doc('personen_nummern');
-  var bekannt = hoechsteBekannteNummer();
-  return adminDb.runTransaction(function (tx) {
-    return tx.get(zaehlerRef).then(function (z) {
-      var zaehler = (z.exists && typeof z.data().hoechste === 'number') ? z.data().hoechste : 0;
-      var n = Math.max(zaehler, bekannt) + 1;
-      var id = 'P' + String(n).padStart(2, '0');
-      var personRef = adminDb.collection('personen').doc(id);
-      return tx.get(personRef).then(function (p) {
-        if (p.exists) throw new Error('Die Nummer ' + id + ' gibt es schon — nichts geschrieben. Seite neu öffnen und noch einmal versuchen.');
-        // Standardwerte wie im Personen-Editor für eine neue Person.
-        tx.set(personRef, {
-          status: 'mitarbeiter', abteilung: 'baeckerei', teilbereich: null, stammschicht: null,
-          aktiv: true, einsatzfaehig: true, keinRotierenderFreierTag: false, maxSonntageProMonat: null,
-          bosKontoId: null, arbeitstage: null, freieTagOptionen: null, gesperrteSchichten: null,
-          imSchichtplan: imSchichtplan
-        });
-        tx.set(adminDb.collection('namen').doc(id), { beschreibung: beschreibung, rufname: '' });
-        tx.set(zaehlerRef, { hoechste: n });
-        return id;
-      });
-    });
-  });
-}
-
-document.getElementById('neuPersonPlan').innerHTML = planFrageHTML('neuPerson');
-neuPersonKnopfAktualisieren();
-document.getElementById('neuPersonBtn').addEventListener('click', function () {
-  var e = document.getElementById('namenErr'); e.textContent = ''; e.classList.add('hidden');
-  var feld = document.getElementById('neuPersonBeschreibung');
-  var beschreibung = feld.value.trim();
-  if (!beschreibung) { zeigeNamenFehler('Bitte zuerst eine Beschreibung eingeben (z. B. „Jörg“) — eine Person gibt es nur mit Namenseintrag.'); return; }
-  if (!planGewaehlt('neuPerson')) { zeigeNamenFehler('Bitte wählen: Steht die neue Person im Schichtplan — ja oder nein?'); return; }
-  var imPlan = planWahlen.neuPerson;
-  if (beschreibung.length > NAMEN_MAX) { zeigeNamenFehler('Beschreibung länger als ' + NAMEN_MAX + ' Zeichen.'); return; }
-  var doppelNeu = namensDoppel(beschreibung, null, null);
-  if (doppelNeu.length && !confirm(doppelWarnung(doppelNeu.map(function (t) { return '„' + beschreibung + '“ = ' + t; })))) return;
-  if (namenGeaendert && !confirm('Es gibt ungespeicherte Namen. Die neue Person anlegen lädt die Liste neu — die ungespeicherten Namen gehen verloren. Trotzdem?')) return;
-  if (!confirm('Neue Person „' + beschreibung + '“ anlegen, ' + planText(imPlan) + '?\n\nSie bekommt die nächste freie Nummer — für immer. Einsatzdaten danach im Personen-Editor.')) return;
-  var btn = this; btn.disabled = true;
-  legeNeuePersonAn(beschreibung, imPlan).then(function (id) {
-    feld.value = '';
-    // nächste Person: wieder ohne Vorauswahl
-    delete planWahlen.neuPerson;
-    document.getElementById('neuPersonPlan').innerHTML = planFrageHTML('neuPerson');
-    namenGeaendert = false;
-    return ladeAllesUndRender().then(function () {
-      document.getElementById('namenStatus').textContent = '✓ ' + id + ' „' + beschreibung + '“ angelegt — Einsatzdaten im Personen-Editor ergänzen. ' + document.getElementById('namenStatus').textContent;
-    });
-  }).catch(function (f) {
-    console.error('Konten-Verwaltung: Neue Person fehlgeschlagen', f);
-    zeigeNamenFehler('Keine Person angelegt: ' + namenFehlertext(f));
-  }).then(function () { neuPersonKnopfAktualisieren(); });
-});
-
 
 // ==========================================================================
 // NEU 27.10.2026 — Nachrichtenzentrale Stufe 1b: Adressbuch, Vorlagen, Gruppen
@@ -3756,10 +3528,8 @@ document.querySelectorAll('.tab-btn').forEach(function (btn) {
     var zeigeRollen = tab === 'rollen';
     document.getElementById('tabKonten').classList.toggle('hidden', tab !== 'konten');
     document.getElementById('tabRollen').classList.toggle('hidden', !zeigeRollen);
-    document.getElementById('tabNamen').classList.toggle('hidden', tab !== 'namen');
     document.getElementById('tabGruppen').classList.toggle('hidden', tab !== 'gruppen');   // NEU 27.10.2026, 1b
     if (zeigeRollen) versucheRollenInit();
-    if (tab === 'namen') renderNamen();
     if (tab === 'gruppen') renderGruppen();   // NEU 27.10.2026, 1b
   });
 });
@@ -4073,7 +3843,7 @@ document.getElementById('exportRollenBtn').addEventListener('click', function ()
 (function (pruef) {
   if (window.BOS_UNGESPEICHERT) { window.BOS_UNGESPEICHERT.melde(pruef); return; }
   window.addEventListener('beforeunload', function (e) { if (pruef()) { e.preventDefault(); e.returnValue = ''; } });
-})(function () { return geaendert || rollenGeaendert || namenGeaendert; });
+})(function () { return geaendert || rollenGeaendert; });
 
 // ==========================================================================
 // Start — früher hinter der PIN-Schleuse, seit 18.09.2026 direkt.
