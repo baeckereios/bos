@@ -19,6 +19,28 @@
       erreichbar ist die Funktion aber nur aus dem Overlay selbst.
 
   CHANGELOG
+    2026-11-22 · 11:22 · v3.14 · Bedienung (Anweisung KC allgemein 22.11. 10:25; Ulf 22.11. 10:22 „macht irgendwie
+      keinen Sinn für mich“, Entscheidung 10:24; Kern-Datei-Freigabe Ulf 22.11. 10:24, nur für diese Änderung)
+      - Die gestrichelte „+“-Kachel (eigene Verknüpfung, openCreateModal) ist NUR NOCH IM BEARBEITEN-MODUS
+        zu sehen (Kachel lange drücken, die Kacheln wackeln). Im Normalbetrieb ist sie weder zu sehen noch
+        antippbar. Seit 16.10. (#38) stand sie bei jedem Profil dauerhaft auf dem Startbildschirm.
+      - Umsetzung: EINE CSS-Regel (#grid:not(.bos-editmode) .bos-tile--add). Kein Skript geändert:
+        renderGrid() baut die Kachel wie bisher und rechnet ihre Zelle weiter in die Rasterhöhe ein;
+        enterEditMode()/exitEditMode() setzen wie bisher nur die Klasse .bos-editmode am #grid.
+        Deshalb kann ein Neuzeichnen mitten im Bearbeiten-Modus (Drehen, Install aus dem BackStore)
+        die Kachel nicht verlieren und kein laufendes Ziehen abbrechen.
+        Bekannte Folge: Ist das Raster lückenlos voll, bleibt im Normalbetrieb unten eine Reihe frei
+        (dort erscheint im Bearbeiten-Modus das „+“). Dieselbe Höhe wie in v3.13, nur ohne Kachel.
+      - Hilfetext help.add nennt den Bearbeiten-Modus. tile.add („Kachel hinzufügen“) unverändert.
+      - Nicht betroffen: die „+“-Kachel des Profil-Bildschirms (.bos-profile-tile--add).
+      - Nachbesserung 01.12.2026 · 05:17 (F2; KC allgemein 22.11. 11:42, Nachtrag 01.12. 05:07; Version bleibt v3.14,
+        weil v3.14 noch nicht eingespielt war): Die Zelle des „+“ gilt beim ABLEGEN als FREI. endDrag() prüft die
+        Kollision gegen eine Kopie von lastDisplayPositions OHNE __add__; renderGrid() setzt das „+“ danach in die
+        nächste freie Zelle. Vorher schnappte eine Kachel neben diese Zelle, und im Normalbetrieb (das „+“ unsichtbar)
+        blieb dort ein Loch, das sich nicht füllen ließ (Ulfs Startbildschirm 22.11., 10:22).
+      - Nachweis: _PRUEF_launcher_werkzeuge/plus_kachel/zusatz_plus_kachel.py (pruefen): ohne Kopfeintrag
+        und CSS-Regel, mit der alten Hilfe-Zeile und der alten Zeile in endDrag() ist die Datei bytegleich mit v3.13.
+        Beschreibung: LAUNCHER_DOKU.md, Abschnitt „Bedienung“.
     2026-11-22 · 07:21 · v3.13 · Feature (Personalakte Stufe 3b; Anweisung KC allgemein 22.11. 03:08,
       Go 03:45; Kern-Datei-Freigabe Ulf 22.11. 03:08 „Kern darfst du bearbeiten“ — NUR EIN ZUSATZ)
       - NEU window.BOS_FENSTER.oeffne(appId, opt): Eine Seite, die in einem Fenster des Launchers
@@ -565,6 +587,12 @@
   .bos-tile--add .bos-tile__icon { background: transparent; border: 2px dashed var(--bos-border-strong); color: var(--bos-text-faint); }
   .bos-tile--add:hover { border-color: transparent; }
   .bos-tile--add:hover .bos-tile__icon { border-color: var(--bos-amber); }
+  /* 22.11.2026 (v3.14): Die „+“-Kachel (eigene Verknüpfung) gibt es nur im Bearbeiten-Modus (Ulf 22.11., 10:24).
+     Im Normalbetrieb weder zu sehen noch antippbar. renderGrid() baut sie unverändert und rechnet ihre Zelle
+     weiter in die Rasterhöhe ein: beim Einschalten springt nichts, und ein Neuzeichnen mitten im Bearbeiten-Modus
+     kann sie nicht verlieren (die Klasse .bos-editmode sitzt am #grid und überlebt das Neuzeichnen).
+     Die „+“-Kachel des Profil-Bildschirms heißt .bos-profile-tile--add und ist NICHT gemeint. */
+  #grid:not(.bos-editmode) .bos-tile--add { display: none; }
 
   .bos-tile__delete {
     position: absolute; top: -4px; left: 6px; width: 22px; height: 22px; border-radius: 50%;
@@ -1060,7 +1088,7 @@
     'help.settings': '⚙️ unten rechts → deine Einstellungen. 🌙/☀️ daneben → hell/dunkel.',
     'help.tap': 'Kachel antippen → öffnet die App in einem Fenster.',
     'help.longpress': 'Kachel lange gedrückt halten → Bearbeiten-Modus: verschieben, umbenennen, Farbe/Größe ändern.',
-    'help.add': 'Gestrichelte „+"-Kachel → eigene Verknüpfung hinzufügen.',
+    'help.add': 'Im Bearbeiten-Modus (Kachel lange drücken) erscheint die gestrichelte „+"-Kachel → eigene Verknüpfung hinzufügen.',
     'help.window': 'Fenster per Titelleiste verschieben, unten rechts an der Ecke in der Größe ändern.',
     'help.taskbar': 'Leiste unten zeigt alle geöffneten Apps — antippen wechselt oder minimiert.',
     'help.close': 'Schließen',
@@ -1716,7 +1744,13 @@
        (Querformat-)Position sonst fälschlich als "frei" erkannt worden. Span-bewusst
        seit 06.09.2026: schnappt zur nächsten Fläche, die den vollen Footprint der
        Kachel aufnimmt — verdrängt dabei NICHTS (Ulf-Entscheidung, 06.09.2026). */
-    var target = nearestFreeCell(lastDisplayPositions, col, row, dragCtx.id, lastDisplaySpans, mySpan.cols, mySpan.rows);
+    /* 01.12.2026 (v3.14 F2): Die Zelle des „+“ gilt beim Ablegen als FREI. renderGrid() trägt __add__ in
+       lastDisplayPositions ein; ohne diese Ausnahme schnappte eine Kachel neben die Zelle, und im Normalbetrieb
+       (das „+“ ist dann unsichtbar) blieb ein Loch, das sich nicht füllen ließ. renderGrid() unten setzt das „+“
+       in die nächste freie Zelle. Geprüft wird gegen eine Kopie, lastDisplayPositions bleibt unverändert. */
+    var belegt = {};
+    Object.keys(lastDisplayPositions).forEach(function (id) { if (id !== '__add__') belegt[id] = lastDisplayPositions[id]; });
+    var target = nearestFreeCell(belegt, col, row, dragCtx.id, lastDisplaySpans, mySpan.cols, mySpan.rows);
     data.positions[dragCtx.id] = target;
 
     dragCtx.tileEl.style.transform = '';
