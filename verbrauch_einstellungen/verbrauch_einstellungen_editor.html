@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" data-theme="dark">
+<!-- 2026-12-01 · 06:47 · Kalender „Zeitraum & Tage ausschließen“ in Wochen (Ulf 06:34; Bauplan 06:43, Go KC 06:45): neueste Woche oben, in der Zeile Mo … So; Monat links an der obersten Zeile, in der er auftaucht; Stufenlinie am Monatswechsel. Zukunft: die laufende Woche ganz, spätere Wochen nur mit einem Zettel / einer Erfassung darin (zählt oder nicht), ganz oben mit Satz. Aufklappen je Monat entfällt. Jede Tageskachel unverändert (tagKachel = bisheriger Schleifenkörper); tagStatus, berechneFenster, Legende, Antippen, Wurm, Ausschlussliste unberührt. Enthält die KC-Reparatur der Kopfzeilen vom 01.12. (df15406c). _protokolle/SESSION_2026-12-01_VERBRAUCH_KALENDER_WOCHEN_BAU.md -->
 <!-- 2026-10-29 · 07:57 · Stufe 2c „verständlich machen“ (Freigabe KC 29.10., 07:34; Ulf F1–F3): Kalender je Tag „Zettel da? Zählt er?“ — grün zählt gerade, grau zählt nicht (✕ ✦ ◆ ☀), nur Rahmen kein Zettel, blass zu alt (bei Feste Anzahl: nicht unter den n neuesten), gestrichelt Zukunft; Farben aus Statusfarbe/Grau statt Akzent (Blau auf Blau); Ferien je Topf richtig (Backzettel zählt). Logik als reine Funktionen in window.VE_KALENDER (eigener Block), gegen den Rechner geprüft. Neue Karte „Was gerade rechnet“ (Station/Schnellrechner) mit kleinem Wurm je Wochentag. Namen „Feste Anzahl“/„Fester Zeitraum“ und neue Feldnamen (Datenbank unverändert), Satz mit echten Zahlen unter der Rechenart, Hilfe neu. Produktnamen im Datenbestand mit esc() (N-10). Kein zusätzlicher Lesevorgang. SESSION_2026-10-29_VERBRAUCH_KALENDER_LESBAR_BAU.md -->
 <!-- 2026-10-28 · 17:41 · Backzettel Stufe 2b (Freigabe KC 28.10.): Der Batch „Sicherung + system, Stand + 1“ steht jetzt in ../bos_verbrauch_einstellungen_schreiben.js (wörtlich kopiert, Z. 1254–1262); die Backzettel-Erfassung schreibt einen ausgeschlossenen Backtag über dieselbe Mechanik. Prüfung, Meldungen, Zeitlimit, Konflikt-Deutung, Neuladen und Vorversionen bleiben hier unverändert. Fehlt das Modul: Speichern gesperrt mit roter Zeile, „Als Datei herunterladen“ geht weiter. SESSION_2026-10-28_BACKZETTEL_TAG_AUSSCHLIESSEN_BAU.md -->
 <!-- 2026-11-19 · 04:41 · Nur REGEL_DATEI: nennt jetzt die neueste Regeldatei firestore_regeln_2026-11-19_lager_feinschliff.rules (Lager Feinschliff, #169/#186; Freigabe KC 19.11. 04:32; RK §32 Nachtrag: Mindestmengen nur Rolle admin). REGEL_FASSUNG und sonst alles unverändert. -->
@@ -255,18 +256,10 @@
   .kal-legende span { display: inline-flex; align-items: center; gap: var(--bos-space-3xs, 4px); }
   .kal-legende i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 
-  .kal-monat { border: 1px solid var(--ve-rand); border-radius: 8px; margin-bottom: var(--bos-space-2xs, 6px); overflow: hidden; }
-  .kal-monat-kopf {
-    padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); font-family: var(--ve-font-label); font-weight: 700; font-size: var(--bos-font-sm, 13px);
-    background: var(--ve-oberflaeche-2); cursor: pointer; display: flex; justify-content: space-between; align-items: center;
-  }
+  /* 01.12.2026: Monatsblöcke (.kal-monat, -kopf, -body) entfallen — Kalender in Wochen. Der Pfeil bleibt, ihn nutzen die Aufklapp-Knöpfe. */
   .kal-monat-pfeil { transition: transform 0.15s; font-size: var(--bos-font-xs, 11px); color: var(--ve-text-schwach); }
-  .kal-monat.offen .kal-monat-pfeil { transform: rotate(180deg); }
-  .kal-monat-body { display: none; padding: var(--bos-space-xs, 10px); }
-  .kal-monat.offen .kal-monat-body { display: block; }
 
-  .kal-wt-zeile { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--bos-space-3xs, 3px); margin-bottom: var(--bos-space-3xs, 4px); text-align: center; font-size: var(--bos-font-2xs, 10px); color: var(--ve-text-schwach); font-weight: 700; }
-  .kal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--bos-space-3xs, 3px); }
+  /* 01.12.2026: .kal-wt-zeile und .kal-grid (Raster je Monat) entfallen — ersetzt durch .kal-wochen unten. */
   .kal-tag {
     min-height: 34px; border-radius: 6px; border: 1px dashed var(--ve-rand); background: transparent;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -286,6 +279,17 @@
   .kal-tag.zukunft { border-style: dashed; }
   .kal-tag.ausgeschlossen .kal-datum { text-decoration: line-through; opacity: 0.8; }
   .kal-legende .kal-tag { min-height: 14px; width: 18px; border-radius: 4px; display: inline-flex; font-size: 9px; }
+  /* 01.12.2026: Wochenliste (neueste Woche oben). Links der Monat (oberste Zeile, in der er auftaucht), an der
+     Monatsgrenze eine Stufenlinie. Keine Monatstönung: ein grauer Grund hieße hier „Zettel da · zählt nicht“.
+     Die Tageskachel selbst bleibt unverändert. */
+  .kal-wochen { display: grid; grid-template-columns: 2.3em repeat(7, minmax(0, 1fr)); gap: 0; }
+  .kal-wt { text-align: center; font-size: var(--bos-font-2xs, 10px); color: var(--ve-text-schwach); font-weight: 700; padding-bottom: var(--bos-space-3xs, 4px); }
+  .kal-mon { font-family: var(--ve-font-label); font-weight: 700; font-size: var(--bos-font-xs, 11px); color: var(--ve-text); padding: 4px 2px 0 0; line-height: 1.1; }
+  .kal-mon small { display: block; font-weight: 400; font-size: var(--bos-font-2xs, 9px); color: var(--ve-text-schwach); }
+  .kal-zelle { padding: 2px; }
+  .kal-zelle.kal-grenze-oben { border-top: 2px solid var(--ve-text); }
+  .kal-zelle.kal-grenze-links { border-left: 2px solid var(--ve-text); }
+  .kal-luecke { grid-column: 1 / -1; text-align: center; color: var(--ve-text-schwach); font-size: var(--bos-font-xs, 11px); line-height: 1.4; }
   .kal-status { font-size: var(--bos-font-xs, 12px); color: var(--ve-text-schwach); margin: 0 0 var(--bos-space-xs, 8px); }
 
   /* Was gerade rechnet + kleiner Wurm (29.10.2026, Stufe 2c) */
@@ -466,7 +470,9 @@
     um zu sehen, ob und wie viel angekommen ist, bevor man sich auf die Zahlen verlässt.</p>
 
     <h3>Was zeigt der Kalender?</h3>
-    <p>Jedes Kästchen beantwortet eine Frage: Gibt es für den Tag einen Zettel (bei der Mitschrift: eine Erfassung), und
+    <p>Jede Zeile ist eine Woche (Mo bis So), die neueste steht oben; links steht der Monat, die Linie zeigt den
+    Monatswechsel. Ein Zettel oder eine Erfassung mit einem Datum nach dieser Woche steht ganz oben, mit einem Satz
+    darüber. Jedes Kästchen beantwortet eine Frage: Gibt es für den Tag einen Zettel (bei der Mitschrift: eine Erfassung), und
     zählt er im Durchschnitt? <strong>Grün</strong>: da und zählt gerade. <strong>Grau</strong>: da, zählt aber nicht; das
     Zeichen sagt warum (✦ Feiertag, ✕ von dir ausgeschlossen, ◆ in der Mitschrift als besonderer Tag erfasst; ein
     Betriebsurlaub steht ohne Zeichen, der Grund im Tooltip). <strong>Nur Rahmen</strong>: kein Zettel.
@@ -1147,100 +1153,153 @@ ${datentopf === 'offiziell' ? `
     }
     renderWurm(datentopf, kalFehler ? { fehler: kalFehler } : wurmErg);
 
-    // Anzahl anzuzeigender Monate: vom aktuellen Monat zurück bis zum
-    // Monat, der die Fenstergrenze enthält, plus ein Puffermonat —
-    // gedeckelt, damit extreme Einstellungen (z. B. 365 Tage) nicht
-    // absurd viele Monate rendern.
+    /* 01.12.2026 (Ulf 06:34, Go KC 06:45): Wochen statt Monatsblöcken. Oben die Woche mit heute, darunter Woche für
+       Woche zurück; in der Zeile Mo … So vorwärts. Gezeichnet wird derselbe Zeitraum wie vorher: vom laufenden Monat
+       zurück bis zum 1. des Monats, in dem das Fenster beginnt, gedeckelt bei 14 Monaten. Einen zusätzlichen
+       „Puffermonat“ gibt es nicht (so stand es früher hier, gerechnet wurde er nie); Puffer sind die Tage zwischen
+       diesem 1. und fenster.von — sie sind blass. Tage vor diesem 1. bleiben in der untersten Zeile leer.
+       Zukunft: die laufende Woche ganz (gestrichelt); spätere Wochen nur, wenn es darin einen Zettel / eine Erfassung
+       gibt — ob er zählt oder nicht (Go KC 06:45: fast immer ein Tippfehler beim Datum, den soll man sehen) —, dann
+       ganz oben, mit Satz darüber. Jede Tageskachel ist unverändert (tagKachel = der bisherige Schleifenkörper). */
     const [vj, vm] = fenster.von.split('-').map(Number);
     let monateZurueck = (heute.getFullYear() - vj) * 12 + (heute.getMonth() - (vm - 1)) + 1;
     monateZurueck = Math.min(Math.max(monateZurueck, 1), 14);
+    const p2 = n => String(n).padStart(2, '0');
+    const ersterD = new Date(heute.getFullYear(), heute.getMonth() - (monateZurueck - 1), 1);
+    const abStr = `${ersterD.getFullYear()}-${p2(ersterD.getMonth() + 1)}-01`;           // ältester gezeichneter Tag (wie bisher)
+    const montagHeute = addTage(heuteStr, -((heute.getDay() + 6) % 7));
+    const sonntagHeute = addTage(montagHeute, 6);
 
-    let html = '';
-    for (let mOffset = 0; mOffset < monateZurueck; mOffset++) {
-      const mStart = new Date(heute.getFullYear(), heute.getMonth() - mOffset, 1);
-      const jahr = mStart.getFullYear();
-      const monat = mStart.getMonth();
-      const tageImMonat = new Date(jahr, monat + 1, 0).getDate();
-      const ersterWochentag = (new Date(jahr, monat, 1).getDay() + 6) % 7; // Mo=0
-
-      const monatVonStr = `${jahr}-${String(monat + 1).padStart(2, '0')}-01`;
-      const monatBisStr = `${jahr}-${String(monat + 1).padStart(2, '0')}-${String(tageImMonat).padStart(2, '0')}`;
-      const beruehrtFenster = monatVonStr <= fenster.bis && monatBisStr >= fenster.von;
-      const offen = mOffset === 0 || beruehrtFenster;
-
-      html += `<div class="kal-monat${offen ? ' offen' : ''}">`;
-      html += `<div class="kal-monat-kopf" data-toggle-monat="${datentopf}-m${mOffset}"><span>${MONATSNAMEN[monat]} ${jahr}</span><span class="kal-monat-pfeil">▾</span></div>`;
-      html += `<div class="kal-monat-body">`;
-      html += `<div class="kal-wt-zeile">${WOCHENTAGE_KURZ.map(w => `<div>${w}</div>`).join('')}</div>`;
-      html += `<div class="kal-grid">`;
-      for (let i = 0; i < ersterWochentag; i++) html += `<div></div>`;
-      for (let tag = 1; tag <= tageImMonat; tag++) {
-        const datumStr = `${jahr}-${String(monat + 1).padStart(2, '0')}-${String(tag).padStart(2, '0')}`;
-        const antippbar = datumStr >= fenster.von && datumStr <= fenster.bis;   // unverändert: Suchbereich
-        let st;
-        try {
-          st = K.tagStatus(datentopf, datumStr, e, karte ? (karte.get(datumStr) || { anzahl: 0, besonders: 0 }) : null, heuteStr, wurmErg ? wurmErg.benutzt : null);
-        } catch (fehler) {
-          console.error('Kalender: tagStatus fehlgeschlagen.', fehler);
-          container.innerHTML = `<div class="warnbox" role="alert">Kalender kann nicht gezeichnet werden: ${esc(fehlerText(fehler))}</div>`;
-          renderAusschlussListe(datentopf);
-          return;
-        }
-        const g = st.gruende;
-
-        let klassen = 'kal-tag';
-        klassen += st.zukunft ? ' zukunft' : ' vergangen';
-        if (antippbar) klassen += ' im-fenster';
-        if (g.feiertag) klassen += ' feiertag';
-        if (g.ferien) klassen += ' ferien';
-        if (g.vonHand) klassen += ' ausgeschlossen';
-        const titel = [];
-        if (st.bekannt && st.zettel) {
-          if (!st.zaehlt) {
-            klassen += ' zaehlt-nicht';
-            if (!st.imFenster && !st.zukunft) klassen += ' blass';
-          } else if (st.imFenster && st.benutzt) {
-            klassen += ' zaehlt';
-          } else if (st.zukunft) {
-            klassen += ' zaehlt';   // nur Mitschrift: ein Zukunftsdatum zählt im Rechner (Nebenfund N-9)
-            titel.push('Datum in der Zukunft — zählt im Rechner trotzdem schon mit');
-          } else {
-            klassen += ' zaehlt blass';
-            titel.push(st.imFenster ? `zu alt — es gibt genug neuere ${w.einheit}` : 'zu alt — liegt vor dem Zeitraum');
-          }
-          const n = karte.get(datumStr);
-          titel.unshift(`${w.da}${datentopf === 'manuell' && n.anzahl > 1 ? ` (${n.anzahl}×)` : ''} · ${st.zaehlt && (st.imFenster && st.benutzt || st.zukunft) ? 'zählt' : 'zählt nicht'}`);
-          if (datentopf === 'manuell' && n.besonders > 0) titel.push(`${n.besonders} von ${n.anzahl} als besonderer Tag erfasst`);
-        } else if (st.bekannt) {
-          if (!st.imFenster && !st.zukunft) klassen += ' blass';
-          if (!st.zukunft) titel.unshift(w.keiner);
-        }
-        if (g.feiertag) titel.push(`Feiertag: ${g.name} · zählt nicht`);
-        else if (g.betriebsurlaub) titel.push(`Betriebsurlaub: ${g.name} · zählt nicht`);
-        else if (g.ferien) titel.push(`Ferien: ${g.name}${datentopf === 'offiziell' ? ' · zählen beim Backzettel mit' : ' · zählen bei der Mitschrift nicht'}`);
-        if (g.vonHand) { const gr = K.vonHandGrund(e, datumStr); titel.push('von dir ausgeschlossen' + (gr ? ': ' + gr : '')); }
-
-        let zeichen = '';
-        if (g.vonHand) zeichen = ZEICHEN.vonHand;
-        else if (g.feiertag) zeichen = ZEICHEN.feiertag;
-        else if (st.besondersAlle) zeichen = ZEICHEN.besonders;
-        else if (g.ferien) zeichen = ZEICHEN.ferien;
-        // Betriebsurlaub: kein eigenes Zeichen (Ulf 29.10.: „BU gibt es nicht“) — grau, Grund im Tooltip
-
-        const klickbar = antippbar ? ` data-kal-tag="${datentopf}|${datumStr}"` : '';
-        html += `<div class="${klassen}" data-datum="${datumStr}"${klickbar}${titel.length ? ` title="${esc(titel.join(' · '))}"` : ''}>`;
-        html += `<div class="kal-datum">${tag}</div>`;
-        if (zeichen) html += `<div class="kal-sym">${zeichen}</div>`;
-        html += `</div>`;
+    let kalAbbruch = false;
+    const tagKachel = (datumStr) => {
+      const tag = Number(datumStr.slice(8, 10));
+      let html = '';
+      const antippbar = datumStr >= fenster.von && datumStr <= fenster.bis;   // unverändert: Suchbereich
+      let st;
+      try {
+        st = K.tagStatus(datentopf, datumStr, e, karte ? (karte.get(datumStr) || { anzahl: 0, besonders: 0 }) : null, heuteStr, wurmErg ? wurmErg.benutzt : null);
+      } catch (fehler) {
+        console.error('Kalender: tagStatus fehlgeschlagen.', fehler);
+        container.innerHTML = `<div class="warnbox" role="alert">Kalender kann nicht gezeichnet werden: ${esc(fehlerText(fehler))}</div>`;
+        renderAusschlussListe(datentopf);
+        kalAbbruch = true; return '';
       }
-      html += `</div></div></div>`;
+      const g = st.gruende;
+
+      let klassen = 'kal-tag';
+      klassen += st.zukunft ? ' zukunft' : ' vergangen';
+      if (antippbar) klassen += ' im-fenster';
+      if (g.feiertag) klassen += ' feiertag';
+      if (g.ferien) klassen += ' ferien';
+      if (g.vonHand) klassen += ' ausgeschlossen';
+      const titel = [];
+      if (st.bekannt && st.zettel) {
+        if (!st.zaehlt) {
+          klassen += ' zaehlt-nicht';
+          if (!st.imFenster && !st.zukunft) klassen += ' blass';
+        } else if (st.imFenster && st.benutzt) {
+          klassen += ' zaehlt';
+        } else if (st.zukunft) {
+          klassen += ' zaehlt';   // nur Mitschrift: ein Zukunftsdatum zählt im Rechner (Nebenfund N-9)
+          titel.push('Datum in der Zukunft — zählt im Rechner trotzdem schon mit');
+        } else {
+          klassen += ' zaehlt blass';
+          titel.push(st.imFenster ? `zu alt — es gibt genug neuere ${w.einheit}` : 'zu alt — liegt vor dem Zeitraum');
+        }
+        const n = karte.get(datumStr);
+        titel.unshift(`${w.da}${datentopf === 'manuell' && n.anzahl > 1 ? ` (${n.anzahl}×)` : ''} · ${st.zaehlt && (st.imFenster && st.benutzt || st.zukunft) ? 'zählt' : 'zählt nicht'}`);
+        if (datentopf === 'manuell' && n.besonders > 0) titel.push(`${n.besonders} von ${n.anzahl} als besonderer Tag erfasst`);
+      } else if (st.bekannt) {
+        if (!st.imFenster && !st.zukunft) klassen += ' blass';
+        if (!st.zukunft) titel.unshift(w.keiner);
+      }
+      if (g.feiertag) titel.push(`Feiertag: ${g.name} · zählt nicht`);
+      else if (g.betriebsurlaub) titel.push(`Betriebsurlaub: ${g.name} · zählt nicht`);
+      else if (g.ferien) titel.push(`Ferien: ${g.name}${datentopf === 'offiziell' ? ' · zählen beim Backzettel mit' : ' · zählen bei der Mitschrift nicht'}`);
+      if (g.vonHand) { const gr = K.vonHandGrund(e, datumStr); titel.push('von dir ausgeschlossen' + (gr ? ': ' + gr : '')); }
+
+      let zeichen = '';
+      if (g.vonHand) zeichen = ZEICHEN.vonHand;
+      else if (g.feiertag) zeichen = ZEICHEN.feiertag;
+      else if (st.besondersAlle) zeichen = ZEICHEN.besonders;
+      else if (g.ferien) zeichen = ZEICHEN.ferien;
+      // Betriebsurlaub: kein eigenes Zeichen (Ulf 29.10.: „BU gibt es nicht“) — grau, Grund im Tooltip
+
+      const klickbar = antippbar ? ` data-kal-tag="${datentopf}|${datumStr}"` : '';
+      html += `<div class="${klassen}" data-datum="${datumStr}"${klickbar}${titel.length ? ` title="${esc(titel.join(' · '))}"` : ''}>`;
+      html += `<div class="kal-datum">${tag}</div>`;
+      if (zeichen) html += `<div class="kal-sym">${zeichen}</div>`;
+      html += `</div>`;
+      return html;
+    };
+    const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+    /* Monatsschild wie in Ulfs Skizze: an der obersten Zeile, in der ein Monat auftaucht (gezählt am neuesten Tag der
+       Zeile, dem Sonntag). Die Zeile mit dem Monatswechsel trägt also den neueren Monat; die Grenze zeigt die Stufenlinie. */
+    let letzterMonat = '';
+    const wochenZeile = (montag, oben, mitNachbarOben, block) => {
+      const tage = []; for (let i = 0; i < 7; i++) tage.push(addTage(montag, i));
+      const ym = tage[6].slice(0, 7);
+      let label = '';
+      if (oben || ym !== letzterMonat) { const mm = Number(ym.slice(5, 7)); label = MON_KURZ[mm - 1] + (mm === 1 || oben ? `<small>${ym.slice(0, 4)}</small>` : ''); }
+      letzterMonat = ym;
+      let html = `<div class="kal-mon" data-woche="${montag}" data-block="${block}">${label}</div>`;
+      for (const d of tage) {
+        if (d < abStr) { html += '<div class="kal-zelle kal-leer"></div>'; continue; }
+        const stufe = [];
+        if (mitNachbarOben && addTage(d, 7).slice(0, 7) !== d.slice(0, 7)) stufe.push('kal-grenze-oben');   // Zeile darüber = 7 Tage später
+        if (d.slice(8, 10) === '01' && d !== montag) stufe.push('kal-grenze-links');
+        html += `<div class="kal-zelle${stufe.length ? ' ' + stufe.join(' ') : ''}">${tagKachel(d)}</div>`;
+        if (kalAbbruch) return null;
+      }
+      return html;
+    };
+
+    // Zettel / Erfassungen mit einem Datum nach dieser Woche — jeder, ob er zählt (Mitschrift, N-9) oder nicht
+    const spaeterZaehlt = [], spaeterNicht = [];
+    if (karte) {
+      try {
+        Array.from(karte.keys()).filter(d => d > sonntagHeute).sort().forEach(d => {
+          const st = K.tagStatus(datentopf, d, e, karte.get(d), heuteStr, wurmErg ? wurmErg.benutzt : null);
+          if (st.zettel) (st.zaehlt ? spaeterZaehlt : spaeterNicht).push(d);
+        });
+      } catch (fehler) {   // derselbe Fehlerweg wie in tagKachel
+        console.error('Kalender: tagStatus fehlgeschlagen.', fehler);
+        container.innerHTML = `<div class="warnbox" role="alert">Kalender kann nicht gezeichnet werden: ${esc(fehlerText(fehler))}</div>`;
+        renderAusschlussListe(datentopf);
+        return;
+      }
     }
+    const spaeter = spaeterZaehlt.concat(spaeterNicht);
+    const spaeterMontage = Array.from(new Set(spaeter.map(d => addTage(d, -((new Date(d + 'T12:00:00').getDay() + 6) % 7))))).sort().reverse();
+    const fmt = d => `${WOCHENTAGE_KURZ[(new Date(d + 'T12:00:00').getDay() + 6) % 7]} ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+    const satzSpaeter = (liste, zaehlt) => {
+      const eins = liste.length === 1, bz = datentopf === 'offiziell';
+      const wer = bz ? (eins ? 'Ein Zettel hat' : `${liste.length} Zettel haben`) : (eins ? 'Eine Erfassung hat' : `${liste.length} Erfassungen haben`);
+      const was = zaehlt ? (eins ? 'zählt im Rechner schon mit' : 'zählen im Rechner schon mit')
+        : bz ? (eins ? 'zählt deshalb nicht' : 'zählen deshalb nicht') : (eins ? 'zählt nicht' : 'zählen nicht');
+      const wo = eins ? `${bz ? 'Er' : 'Sie'} steht ganz oben.` : 'Sie stehen ganz oben.';
+      return `<div class="kal-hinweis kal-spaeter-satz" data-spaeter="${zaehlt ? 'zaehlt' : 'nicht'}">${wer} ein Datum nach dieser Woche und ${was}: ${liste.map(fmt).join(', ')}${bz && !zaehlt ? ' — Datum beim Erfassen vertippt?' : '.'} ${wo}</div>`;
+    };
+    let html = '';
+    if (spaeterZaehlt.length) html += satzSpaeter(spaeterZaehlt, true);
+    if (spaeterNicht.length) html += satzSpaeter(spaeterNicht, false);
+    html += `<div class="kal-wochen"><div class="kal-mon"></div>${WOCHENTAGE_KURZ.map(w => `<div class="kal-wt">${w}</div>`).join('')}`;
+    for (let i = 0; i < spaeterMontage.length; i++) {
+      const z = wochenZeile(spaeterMontage[i], i === 0, i > 0 && addTage(spaeterMontage[i], 7) === spaeterMontage[i - 1], 'spaeter'); if (z === null) return;
+      html += z;
+      const naechster = i + 1 < spaeterMontage.length ? spaeterMontage[i + 1] : montagHeute;
+      if (addTage(naechster, 7) !== spaeterMontage[i]) html += `<div class="kal-luecke">⋯</div>`;
+    }
+    const zeilen = [];
+    for (let montag = montagHeute, oben = !spaeter.length; addTage(montag, 6) >= abStr; montag = addTage(montag, -7), oben = false) {
+      const z = wochenZeile(montag, oben, montag !== montagHeute || addTage(montagHeute, 7) === spaeterMontage[spaeterMontage.length - 1], 'jetzt'); if (z === null) return;
+      zeilen.push(z);
+    }
+    html += zeilen.join('');
+    html += `</div>`;
 
     container.innerHTML = html;
 
-    container.querySelectorAll('[data-toggle-monat]').forEach(kopf => {
-      kopf.addEventListener('click', () => kopf.closest('.kal-monat').classList.toggle('offen'));
-    });
     container.querySelectorAll('[data-kal-tag]').forEach(tagEl => {
       tagEl.addEventListener('click', () => {
         const [dt, datumStr] = tagEl.dataset.kalTag.split('|');
