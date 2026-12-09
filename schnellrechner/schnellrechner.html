@@ -1,6 +1,37 @@
 <!--
   schnellrechner.html — BäckereiOS V2
   ------------------------------------------------------------
+  2026-12-09 · 09:27 · v0.28 · Nachbesserung _F4 (Kontroll-Chat 09:22, Ulf am Tablet quer) — nur CSS/Klasse
+    N8: Reihe „Produktionstage“ (neue Klasse srl-reihe-tage): Beschriftung in allen Breiten über den
+    Chips, Chips über die volle Spaltenbreite zentriert und umbrechend, Hinweis zentriert ohne Einzug.
+    Übrige Reihen unverändert (ab 430 px Spaltenbreite daneben). Keine Logik geändert.
+  2026-12-09 · 09:07 · v0.27 · Nachbesserung _F3 (Kontroll-Chat 08:55, nach Ulfs Gerätetest) — nur Darstellung
+    N4: Posten als Gegenüberstellung „Rechnerisch benötigt:“ / „Eigenes Produktionsziel:“ mit immer
+    sichtbarem Zahlenfeld (echtes <label>, Übernahme bei change/Enter, leer = kein Ziel, Fehler unter dem
+    Feld, Eingabe bleibt). Ziel gleich der Rechnung wird jetzt gespeichert (±0). Fokus-Schutz: kein
+    Neuzeichnen, solange ein Ziel-Feld den Fokus hat oder ein Finger unten ist (nachgeholt danach).
+    Ziel-Knopf und 👤 überall weg; Knöpfe nur Ändern · Löschen.
+    N5: „Produktionstage:“ beschriftet, Hinweis „antippen zum Markieren — nur Notiz“ solange nichts markiert.
+    N6: Druck mit fünf Spalten (leerer Kasten zum Reinschreiben, Tage eigene Spalte, Kopf je Seite).
+    N7: WhatsApp-Text mit denselben Begriffen. Nebenbei: Klartext, wenn bos_froster.js fehlt.
+  2026-12-09 · 04:27 · v0.26 · Nachbesserung _F2 (Kontroll-Chat 04:20), eine Lieferung zusammen mit v0.25
+    N1 (Ulf 02:32): Fehlmenge wird beim Produktwechsel VON HAND geleert (srProduktGewechselt →
+    srFehlmengeLeeren), nicht in srProduktSetzen — ✏️ Ändern trägt sie vorher ein. Hilfe Schritt 4 +1 Satz.
+    N2: Knöpfe am Posten mit Wort (Ändern · Ziel · Löschen), Spalte fest 72 px.
+    N3 (Ulf 04:14–04:20): Startfeld fest statt <select disabled> (#sr-start-feld, „Mi 09.12. · heute“,
+    aria-label „… (fest)“), Start bleibt immer heute. Hilfe Schritt 3 +1 Satz. Rechnung unverändert.
+  2026-12-09 · 02:20 · v0.25 · Sammelliste mit Drucken und WhatsApp (Anweisung KC 01:39, Freigabe KC 01:58 mit K1–K3)
+    „➕ Auf die Liste“ unter dem Ergebnis legt einen Schnappschuss an (Menge genau wie #sr-res-val,
+    Rechengrundlage Bestand/Fehlmenge/Froster/Zeitpunkt, „zu“-Tage der Rechnung). Liste unter dem Buch:
+    ✏️ Ändern (lädt zurück, gespeicherter Bestand gewinnt, Froster nicht übernommen, Zieltag außerhalb
+    → Feld leer + Hinweis), 👤 eigenes Ziel (Form statt Farbe: gestrichelter Rahmen, K2), 🗑 zweistufig,
+    📅 Tages-Chips nur als Notiz (heute bis Zieltag), 🖨️ über BOS_DRUCK, 💬 über BOS_TEILEN (neu),
+    📌 Behalten, 12 Std. Ablauf. localStorage bos_schnellrechner_liste_lokal, nie Firestore, nie an
+    BOS_KETTE — der berechne()-Aufruf ist byte-gleich. Reine Logik im Skriptblock mit der id „sr-liste-logik“.
+    Mitrepariert: überholende Rechnungen (laufende Nummer, F3), Fehlmenge geht beim Ändern nicht still
+    verloren (F1), Grund sichtbar, wenn die Froster-Zählung nicht ladbar ist (F8), Sperre mit
+    „↻ Neu laden“, wenn die Seite seit gestern offen ist (K3).
+    schnellrechner/_protokolle/SESSION_2026-12-09_SCHNELLRECHNER_SAMMELLISTE_BAU.md
   2026-10-20 · 06:59 · v0.24 · Herkunft der Einstellungen (Verbrauch aufräumen, Freigabe KC 06:20, K4)
     Zeile „gerechnet mit: …“ hängt an, woher die Verbrauchs-Einstellungen kommen (Stand N / vom Gerät / aus der
     Datei / Startwerte; BOS_VERBRAUCH.einstellungenHerkunft()). Beim Richtwert nichts (keine Einstellungen).
@@ -458,6 +489,15 @@
     color: var(--bos-text); font-family: inherit; font-weight: 700; font-size: var(--bos-font-md, 0.95rem);
   }
   select:focus, input:focus { outline: none; border-color: var(--bos-amber); }
+  /* 09.12.2026 (v0.26, N3): Startfeld fest — gleiche Größe/Form wie das Zieltag-Feld,
+     aber ohne Pfeil, ohne Auswahl-Optik, ohne Antipp-Effekt */
+  .sr-start-feld {
+    display: flex; align-items: center; min-height: var(--bos-tap-min, 44px); box-sizing: border-box;
+    padding: var(--bos-space-xs, 12px) var(--bos-space-sm, 14px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-border); background: transparent;
+    color: var(--bos-text); font-weight: 700; font-size: var(--bos-font-md, 0.95rem);
+    cursor: default; user-select: none; -webkit-user-select: none;
+  }
 
   .sr-bestand-row { display: grid; grid-template-columns: 1fr 90px; gap: var(--bos-space-xs, 10px); margin-top: var(--bos-space-2xs, 8px); }
   .sr-bestand-frisch { font-size: var(--bos-font-xs, 0.68rem); font-weight: 800; color: var(--bos-green); margin-top: var(--bos-space-2xs, 6px); }
@@ -553,6 +593,129 @@
   .sr-hilfe-schritt { margin-bottom: var(--bos-space-md, 18px); padding-bottom: var(--bos-space-sm, 14px); border-bottom:1px dashed var(--bos-border); }
   .sr-hilfe-titel { font-weight:900; color: var(--bos-amber); margin-bottom: var(--bos-space-3xs, 5px); }
   .sr-hilfe-text { font-size: var(--bos-font-sm, 0.85rem); line-height:1.6; color: var(--bos-text-dim); white-space: pre-line; }
+  /* ═══ Sammelliste (09.12.2026, v0.25) ═══════════════════════════════
+     Farben nur über Tokens (Checkliste §3a). Eigenes Ziel: Form statt
+     Farbe (KC K2, 01:58) — Zahl in --bos-text mit gestricheltem Rahmen
+     in --bos-border-strong (seit v0.27 am Ziel-Feld), immer mit der Beschriftung
+     „Eigenes Produktionsziel“ (v0.27: Worte statt 👤).
+     Warnungen immer Zeichen + Wort, Farbe nur Zugabe. */
+  .sr-bestand-grund { margin-top: var(--bos-space-2xs, 6px); font-size: var(--bos-font-xs, 0.72rem); font-weight: 700; color: var(--bos-text-dim); }
+  .sr-bestand-grund-fehler { color: var(--bos-red); font-family: monospace; font-weight: 400; }
+  .sr-lade-hinweise {
+    margin-bottom: var(--bos-space-md, 18px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px);
+    border: 1.5px dashed var(--bos-border-strong); border-radius: var(--bos-radius-sm);
+    font-size: var(--bos-font-sm, 0.8rem); color: var(--bos-text); display: flex; flex-direction: column; gap: var(--bos-space-3xs, 4px);
+  }
+  .sr-lade-hinweise .srl-lh-titel { font-weight: 800; color: var(--bos-text-dim); font-size: var(--bos-font-xs, 0.72rem); text-transform: uppercase; letter-spacing: 0.5px; }
+  .sr-lade-hinweise .srl-lh-warn { color: var(--bos-warn); font-weight: 700; }
+  .sr-liste-aktion { margin-top: var(--bos-space-md, 18px); }
+  .sr-liste-aktion-reihe { display: flex; gap: var(--bos-space-xs, 10px); align-items: stretch; }
+  .sr-liste-btn {
+    min-height: var(--bos-tap-min, 44px); min-width: var(--bos-tap-min, 44px);
+    padding: var(--bos-space-2xs, 8px) var(--bos-space-sm, 14px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-border-strong); background: var(--bos-surface-raised, var(--bos-surface));
+    color: var(--bos-text); font-family: inherit; font-weight: 800; font-size: var(--bos-font-sm, 0.85rem); cursor: pointer;
+  }
+  .sr-liste-btn-haupt { flex: 1; border-color: var(--bos-amber); color: var(--bos-amber); background: var(--bos-amber-glow-soft); }
+  .sr-liste-btn-haupt.sr-liste-ok { border-color: var(--bos-green); color: var(--bos-green); background: color-mix(in srgb, var(--bos-green) 12%, transparent); }
+  .sr-liste-btn-rot { border-color: var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 14%, transparent); }
+  .sr-liste-sperre {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--bos-space-xs, 10px); justify-content: space-between;
+    margin-bottom: var(--bos-space-xs, 10px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-warn); background: var(--bos-warn-glow-soft); color: var(--bos-warn);
+    font-weight: 800; font-size: var(--bos-font-sm, 0.8rem);
+  }
+  .sr-liste-sperre-text { flex: 1 1 200px; }
+  .sr-liste-karte {
+    max-width: 900px; margin: 0 auto var(--bos-space-lg, 22px); padding: var(--bos-space-lg, 22px);
+    background: var(--bos-surface); border: 1px solid var(--bos-border); border-radius: var(--bos-radius-lg);
+  }
+  @media (max-width: 932px) { .sr-liste-karte { margin-left: var(--bos-space-sm, 16px); margin-right: var(--bos-space-sm, 16px); } }
+  .sr-liste-kopf { margin-bottom: var(--bos-space-sm, 14px); }
+  .sr-liste-kopf .srl-k-titel { font-family: var(--bos-font-display, 'Fraunces'); font-weight: 900; font-size: var(--bos-font-lg, 1.15rem); }
+  .sr-liste-kopf .srl-k-titel span { color: var(--bos-text-dim); font-weight: 700; font-size: var(--bos-font-md, 0.95rem); }
+  .sr-liste-kopf .srl-k-behalten { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-xs, 0.75rem); font-weight: 800; color: var(--bos-text-dim); }
+  .sr-liste-kopf .srl-k-alt {
+    margin-top: var(--bos-space-2xs, 8px); padding: var(--bos-space-2xs, 8px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-warn); color: var(--bos-warn); background: var(--bos-warn-glow-soft); font-weight: 800; font-size: var(--bos-font-sm, 0.8rem);
+  }
+  .sr-liste-fehler {
+    margin-bottom: var(--bos-space-sm, 12px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 10%, transparent);
+    font-size: var(--bos-font-sm, 0.8rem); font-weight: 700; white-space: pre-wrap; word-break: break-word;
+  }
+  .sr-liste-info {
+    margin-bottom: var(--bos-space-sm, 12px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-warn); color: var(--bos-warn); background: var(--bos-warn-glow-soft); font-size: var(--bos-font-sm, 0.8rem); font-weight: 700;
+  }
+  .srl-posten { padding: var(--bos-space-sm, 12px) 0; border-top: 1px solid var(--bos-border); }
+  .srl-posten:first-child { border-top: none; }
+  .srl-posten.srl-bearbeitet { border-left: 3px solid var(--bos-amber); padding-left: var(--bos-space-sm, 12px); background: var(--bos-amber-glow-soft); border-radius: var(--bos-radius-sm); }
+  .srl-posten-haupt { display: flex; gap: var(--bos-space-sm, 12px); align-items: flex-start; }
+  .srl-posten-text { flex: 1; min-width: 0; }
+  /* v0.27 (N4/N5): Titelzeile + beschriftete Reihen. Einheitlich: in einer schmalen
+     Posten-Spalte (Handy) steht die Beschriftung IMMER über dem Wert, ab 430 px
+     Spaltenbreite (Tablet) IMMER daneben — nie gemischt je nach Zahlenlänge. */
+  .srl-posten-text { container-type: inline-size; }
+  .srl-titel { font-size: var(--bos-font-md, 1rem); font-weight: 700; line-height: 1.4; margin-bottom: var(--bos-space-2xs, 8px); }
+  .srl-titel b { font-weight: 900; }
+  .srl-reihe { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--bos-space-xs, 10px); row-gap: var(--bos-space-3xs, 4px); margin-top: var(--bos-space-2xs, 8px); }
+  .srl-lbl { flex: 0 0 100%; font-size: var(--bos-font-sm, 0.85rem); font-weight: 800; color: var(--bos-text-dim); }
+  @container (min-width: 430px) {
+    .srl-lbl { flex: 0 0 12.5em; }
+  }
+  .srl-wert { flex: 1 1 auto; font-weight: 700; }
+  .srl-diff { font-size: var(--bos-font-sm, 0.85rem); font-weight: 800; color: var(--bos-text-dim); white-space: nowrap; }
+  .srl-unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .srl-ziel-feld {
+    width: 5.2em; min-height: var(--bos-tap-min, 44px); padding: 0 var(--bos-space-xs, 10px); box-sizing: border-box; text-align: right;
+    border-radius: var(--bos-radius-sm); border: 1.5px solid var(--bos-border-strong); background: var(--bos-bg-soft);
+    color: var(--bos-text); font-family: inherit; font-weight: 900; font-size: var(--bos-font-lg, 1.1rem);
+  }
+  .srl-ziel-feld:focus { outline: none; border-color: var(--bos-amber); }
+  .srl-ziel-feld.gesetzt { border-style: dashed; }          /* K2: Form statt Farbe */
+  .srl-ziel-feld.srl-feld-fehler { border-color: var(--bos-red); border-style: solid; }
+  .srl-chips-hinweis { flex-basis: 100%; font-size: var(--bos-font-xs, 0.72rem); color: var(--bos-text-faint); }
+  /* v0.28 (KC N8, Ulf am Tablet quer): nur die Reihe „Produktionstage“ — Beschriftung in
+     ALLEN Breiten über den Chips, Chips über die volle Spaltenbreite zentriert (umbrechend,
+     auch die umgebrochene Zeile zentriert), Hinweis zentriert darunter. Spezifität 0,2,0
+     schlägt die Container-Regel für .srl-lbl. */
+  .srl-reihe-tage > .srl-lbl { flex: 0 0 100%; }
+  .srl-reihe-tage > .srl-chips { flex: 0 0 100%; justify-content: center; }
+  .srl-reihe-tage > .srl-chips-hinweis { text-align: center; padding-left: 0; }
+  .srl-menge { font-family: var(--bos-font-display, 'Fraunces'); font-weight: 900; font-size: var(--bos-font-xl, 1.3rem); color: var(--bos-amber); }
+  .srl-unter { color: var(--bos-red); font-weight: 800; white-space: nowrap; }
+  .srl-warn { color: var(--bos-warn); font-weight: 800; white-space: nowrap; }
+  .srl-fehlt { color: var(--bos-red); font-weight: 800; white-space: nowrap; }
+  .srl-z2 { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-xs, 0.75rem); color: var(--bos-text-dim); }
+  .srl-markierung { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-xs, 0.75rem); font-weight: 800; color: var(--bos-amber); }
+  .srl-hinweis { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-xs, 0.75rem); font-weight: 700; color: var(--bos-text); }
+  /* Chips umbrechen, nie waagerecht scrollen (KC 01:58, Kleinigkeiten) */
+  .srl-chips { display: flex; flex-wrap: wrap; gap: var(--bos-space-3xs, 6px); align-items: center; }
+  .srl-chip {
+    min-height: var(--bos-tap-min, 44px); min-width: var(--bos-tap-min, 44px); padding: 0 var(--bos-space-xs, 10px);
+    border-radius: 999px; border: 1.5px solid var(--bos-border-strong); background: var(--bos-bg-soft);
+    color: var(--bos-text); font-family: inherit; font-weight: 700; font-size: var(--bos-font-xs, 0.75rem); cursor: pointer;
+  }
+  .srl-chip.an { border-color: var(--bos-amber); background: var(--bos-amber-glow); color: var(--bos-text); font-weight: 900; }
+  .srl-chip.an::before { content: "✓ " / ""; }
+  .srl-chip.zu, .srl-chip.vergangen { color: var(--bos-text-faint); }
+  .srl-chip.vergangen { border-style: dotted; }
+  /* feste Breite: „Löschen?“ darf die Zeile daneben nicht umbrechen lassen */
+  .srl-knoepfe { display: flex; flex-direction: column; gap: var(--bos-space-3xs, 6px); flex-shrink: 0; width: 72px; }
+  .srl-knoepfe .sr-liste-btn { width: 100%; padding: 0 var(--bos-space-3xs, 4px); font-size: var(--bos-font-md, 1rem); }
+  .srl-knoepfe .sr-liste-btn-rot { font-size: var(--bos-font-xs, 0.75rem); }
+  /* v0.26 (N2): Zeichen oben, Wort klein darunter; Höhe ≥ --bos-tap-min bleibt */
+  .srl-knoepfe .srl-kn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: var(--bos-space-3xs, 4px) 2px; line-height: 1.1; }
+  .srl-kn-zeichen { font-size: var(--bos-font-md, 1rem); }
+  .srl-kn-wort { font-size: var(--bos-font-xs, 0.72rem); font-weight: 800; letter-spacing: 0; }
+  .srl-ziel-fehler { flex-basis: 100%; color: var(--bos-red); font-size: var(--bos-font-xs, 0.75rem); font-weight: 700; }
+  .sr-liste-fuss { display: flex; flex-wrap: wrap; gap: var(--bos-space-xs, 10px); margin-top: var(--bos-space-md, 18px); padding-top: var(--bos-space-sm, 14px); border-top: 1px solid var(--bos-border); }
+  .sr-liste-fuss > .sr-liste-btn { flex: 1 1 auto; }
+  #sr-liste-behalten.an { border-color: var(--bos-amber); color: var(--bos-amber); background: var(--bos-amber-glow-soft); }
+  .sr-liste-leeren { display: inline-flex; flex-wrap: wrap; gap: var(--bos-space-2xs, 8px); align-items: center; flex: 1 1 auto; }
+  .sr-liste-leeren > .sr-liste-btn { flex: 1 1 auto; }
+  .sr-liste-leeren .srl-frage { font-weight: 800; color: var(--bos-red); font-size: var(--bos-font-sm, 0.85rem); }
 </style>
 </head>
 <body>
@@ -579,6 +742,10 @@
 <script src="../bos_verbrauch_durchschnitt.js"></script>
 <script src="../bos_froster.js"></script>
 <script src="../bos_produktionskette.js"></script>
+<!-- 09.12.2026 (v0.25, Sammelliste): Drucken und WhatsApp. Fehlt eine Datei (alte Fassung
+     im Zwischenspeicher), meldet der jeweilige Knopf das sichtbar; die Liste geht trotzdem. -->
+<script src="../bos_druck.js"></script>
+<script src="../bos_teilen.js"></script>
 
 <div class="sr-header">
   <div class="sr-title">Schnell<span>rechner</span></div>
@@ -611,6 +778,9 @@
 
     <div id="sr-links-inhalt" class="sr-locked">
 
+      <!-- 09.12.2026 (v0.25): Hinweise beim ✏️ Ändern eines Listen-Postens -->
+      <div class="sr-lade-hinweise" id="sr-lade-hinweise" style="display:none;"></div>
+
       <div class="sr-section">
         <div class="sr-label">Froster-Status</div>
         <span class="sr-froster-cache-tag" id="sr-froster-cache-tag" style="display:none;" onclick="srFrosterZuruecksetzen()"></span>
@@ -627,13 +797,16 @@
           <input type="number" id="sr-bestand-input" placeholder="Bestand" oninput="srBerechne()">
         </div>
         <div class="sr-bestand-frisch" id="sr-bestand-frisch" style="display:none;"></div>
+        <div class="sr-bestand-grund" id="sr-bestand-grund" style="display:none;"></div>
         <div class="sr-bestand-warn" id="sr-bestand-warn">⚠️ Zählung älter als 24 Std. oder nicht vorhanden — Bestand bitte manuell eintragen</div>
       </div>
 
       <div class="sr-section">
         <div class="sr-label">Zeitraum</div>
         <div class="sr-datum-row">
-          <select id="sr-start-select" disabled></select>
+          <!-- 09.12.2026 (v0.26, N3): festes Feld statt <select disabled> — der Start ist immer heute
+               (Entscheidung Ulf 04:14–04:20); sah vorher aus wie eine Auswahl -->
+          <div id="sr-start-feld" class="sr-start-feld" role="note"></div>
           <div></div>
           <select id="sr-ziel-select" onchange="srZielGewechselt()"></select>
         </div>
@@ -675,11 +848,40 @@
       <div class="sr-res-val" id="sr-res-val">0</div>
       <div class="sr-res-unit" id="sr-res-unit">BLECHE</div>
       <table class="sr-calc" id="sr-calc-table"></table>
+      <!-- 09.12.2026 (v0.25): Ergebnis auf die Sammelliste — nur bei gültigem Ergebnis sichtbar -->
+      <div class="sr-liste-aktion" id="sr-liste-aktion" style="display:none;">
+        <div class="sr-liste-sperre" id="sr-liste-sperre" style="display:none;">
+          <span class="sr-liste-sperre-text"></span>
+          <button type="button" class="sr-liste-btn" onclick="location.reload()">↻ Neu laden</button>
+        </div>
+        <div class="sr-liste-aktion-reihe">
+          <button type="button" class="sr-liste-btn sr-liste-btn-haupt" id="sr-liste-knopf" onclick="srListeKnopfTipp()">➕ Auf die Liste</button>
+          <button type="button" class="sr-liste-btn" id="sr-liste-abbrechen" onclick="srListeBearbeitungBeenden()" style="display:none;">Abbrechen</button>
+        </div>
+      </div>
     </div>
   </div>
 
 </div>
 </div><!-- /sr-layout -->
+
+<!-- ═══ Sammelliste (09.12.2026, v0.25) — nur lokal auf diesem Gerät, nie Firestore ═══ -->
+<section class="sr-liste-karte" id="sr-liste-karte" style="display:none;" aria-label="Gesamtmengen">
+  <div class="sr-liste-kopf" id="sr-liste-kopf"></div>
+  <div class="sr-liste-fehler" id="sr-liste-fehler" style="display:none;"></div>
+  <div class="sr-liste-info" id="sr-liste-info" style="display:none;"></div>
+  <div class="sr-liste-sperre" id="sr-liste-sperre-karte" style="display:none;">
+    <span class="sr-liste-sperre-text"></span>
+    <button type="button" class="sr-liste-btn" onclick="location.reload()">↻ Neu laden</button>
+  </div>
+  <div id="sr-liste-posten"></div>
+  <div class="sr-liste-fuss">
+    <button type="button" class="sr-liste-btn" onclick="srListeDrucken()">🖨️ Drucken</button>
+    <button type="button" class="sr-liste-btn" onclick="srListeWhatsapp()">💬 WhatsApp</button>
+    <button type="button" class="sr-liste-btn" id="sr-liste-behalten" onclick="srListeBehalten()">📌 Behalten</button>
+    <span class="sr-liste-leeren" id="sr-liste-leeren"></span>
+  </div>
+</section>
 
 <!-- ═══ Hilfe-Sheet ═══ -->
 <div id="sr-hilfe-modal" onclick="if(event.target===this)srSchliesseHilfe()">
@@ -691,6 +893,362 @@
     <div id="sr-hilfe-inhalt"></div>
   </div>
 </div>
+
+<script id="sr-liste-logik">
+// ═══ Sammelliste — reine Logik (kein DOM, kein Firestore, keine Uhr) ═══
+// v0.25, 09.12.2026. Anweisung ANWEISUNG_2026-12-09_SCHNELLRECHNER_SAMMELLISTE.md,
+// Freigabe Kontroll-Chat 01:58 (K1–K3). Dieser Block wird von
+// _PRUEF_sammelliste_werkzeuge/test_sammelliste.js herausgezogen und in Node
+// ausgeführt — deshalb hier NIE document/window/localStorage/Date.now() benutzen:
+// die Zeit kommt immer als Parameter `jetzt` (ms) bzw. `heuteKey` ('JJJJ-MM-TT').
+// GRENZE (Ulf, 09.12.2026): Tage ja (als Notiz), Mengen pro Tag nie. Dafür gibt
+// es den Produktionsplaner. Nichts aus diesem Block geht an die Kette.
+const SR_LISTE_LS = 'bos_schnellrechner_liste_lokal';
+const SR_LISTE_VERSION = 1;
+const SR_LISTE_HALTBAR_MS = 12 * 60 * 60 * 1000;     // 12 Std. nach letzter Änderung (Ulf, 01:39)
+const SR_LISTE_ALT_MS = 24 * 60 * 60 * 1000;         // ⚠︎ ab hier bei behaltener Liste
+const SR_LISTE_WA_GRENZE = 3500;                     // Zeichen; darüber sichtbarer Hinweis, trotzdem senden
+const SRL_WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+// ── Datum: immer lokal, nie toISOString (UTC-Falle zwischen 0 und 2 Uhr) ──
+function srlPad2(n) { return String(n).padStart(2, '0'); }
+function srlDatumKey(d) { return d.getFullYear() + '-' + srlPad2(d.getMonth() + 1) + '-' + srlPad2(d.getDate()); }
+function srlIstKey(k) {
+  if (typeof k !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(k)) return false;
+  const d = srlDatumAusKey(k);
+  return srlDatumKey(d) === k;
+}
+function srlDatumAusKey(k) { const t = k.split('-').map(Number); return new Date(t[0], t[1] - 1, t[2]); }
+// Ganze Tage von a nach b — über Date.UTC, damit Sommer-/Winterzeit nicht stört
+function srlTageZwischen(a, b) {
+  const x = a.split('-').map(Number), y = b.split('-').map(Number);
+  return Math.round((Date.UTC(y[0], y[1] - 1, y[2]) - Date.UTC(x[0], x[1] - 1, x[2])) / 86400000);
+}
+function srlKeyPlus(k, n) { const d = srlDatumAusKey(k); d.setDate(d.getDate() + n); return srlDatumKey(d); }
+function srlTagDatum(k) { const d = srlDatumAusKey(k); return SRL_WT[d.getDay()] + ' ' + srlPad2(d.getDate()) + '.' + srlPad2(d.getMonth() + 1) + '.'; }  // „Fr 11.12.“
+function srlChipText(k) { const d = srlDatumAusKey(k); return SRL_WT[d.getDay()] + ' ' + srlPad2(d.getDate()) + '.'; }                                   // „Mo 14.“
+function srlZeitpunktLang(ms) { const d = new Date(ms); return SRL_WT[d.getDay()] + ' ' + srlPad2(d.getDate()) + '.' + srlPad2(d.getMonth() + 1) + '., ' + srlPad2(d.getHours()) + ':' + srlPad2(d.getMinutes()); } // „Mi 09.12., 01:39“
+function srlZeitpunktKurz(ms) { const d = new Date(ms); return srlPad2(d.getDate()) + '.' + srlPad2(d.getMonth() + 1) + '. ' + srlPad2(d.getHours()) + ':' + srlPad2(d.getMinutes()); }  // „09.12. 01:39“
+function srlZeitpunktVoll(ms) { const d = new Date(ms); return srlPad2(d.getDate()) + '.' + srlPad2(d.getMonth() + 1) + '.' + d.getFullYear() + ', ' + srlPad2(d.getHours()) + ':' + srlPad2(d.getMinutes()); } // „09.12.2026, 01:50“
+
+// Zahl deutsch: ganze Zahl ohne Komma, sonst eine Nachkommastelle mit Komma
+function srlZahl(n) { const r = Math.round(n * 10) / 10; return Number.isInteger(r) ? String(r) : String(r).replace('.', ','); }
+function srlDiff(n) { return n > 0 ? '+' + srlZahl(n) : (n < 0 ? '−' + srlZahl(-n) : '±0'); }
+function srlEsc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+// ── Form ────────────────────────────────────────────────────────────────
+function srlLeereListe(jetzt) { return { version: SR_LISTE_VERSION, ts: jetzt, behalten: false, behaltenSeit: null, eintraege: [] }; }
+
+function srlPruefeForm(o) {
+  const istZahl = x => typeof x === 'number' && isFinite(x);
+  if (!o || typeof o !== 'object') throw new Error('kein Listen-Objekt');
+  if (o.version !== SR_LISTE_VERSION) throw new Error('unbekannte Fassung ' + JSON.stringify(o.version) + ' (erwartet ' + SR_LISTE_VERSION + ')');
+  if (!istZahl(o.ts)) throw new Error('Zeitstempel fehlt');
+  if (typeof o.behalten !== 'boolean') throw new Error('Feld „behalten“ fehlt');
+  if (o.behalten && !istZahl(o.behaltenSeit)) throw new Error('„behalten seit“ fehlt');
+  if (!Array.isArray(o.eintraege)) throw new Error('Einträge sind keine Liste');
+  o.eintraege.forEach((e, i) => {
+    const wo = 'Eintrag ' + (i + 1) + ': ';
+    if (!e || typeof e !== 'object') throw new Error(wo + 'kein Objekt');
+    if (typeof e.id !== 'string' || !e.id) throw new Error(wo + 'ID fehlt');
+    if (typeof e.legacyKey !== 'string' || !e.legacyKey) throw new Error(wo + 'Produkt-Schlüssel fehlt');
+    if (typeof e.produktName !== 'string') throw new Error(wo + 'Produktname fehlt');
+    if (!istZahl(e.hauptwert)) throw new Error(wo + 'Menge fehlt');
+    if (typeof e.einheit !== 'string') throw new Error(wo + 'Einheit fehlt');
+    if (!srlIstKey(e.zieltag)) throw new Error(wo + 'Zieltag ungültig (' + JSON.stringify(e.zieltag) + ')');
+    if (['ok', 'teilweise', 'nicht'].indexOf(e.verlaesslichkeit) < 0) throw new Error(wo + 'Verlässlichkeit ungültig');
+    const g = e.grundlage;
+    if (!g || typeof g !== 'object') throw new Error(wo + 'Rechengrundlage fehlt');
+    if (!istZahl(g.bestand) || !istZahl(g.fehlmenge) || !istZahl(g.berechnetUm)) throw new Error(wo + 'Rechengrundlage unvollständig');
+    if (typeof g.fehlmengeHaken !== 'boolean' || typeof g.frosterFertig !== 'boolean') throw new Error(wo + 'Rechengrundlage unvollständig');
+    if (!Array.isArray(g.zuTage) || !g.zuTage.every(srlIstKey)) throw new Error(wo + '„zu“-Tage ungültig');
+    if (e.eigenesZiel !== null && !(Number.isInteger(e.eigenesZiel) && e.eigenesZiel >= 0)) throw new Error(wo + 'eigenes Ziel ungültig');
+    if (!Array.isArray(e.tage) || !e.tage.every(srlIstKey)) throw new Error(wo + 'Produktionstage ungültig');
+    if (e.hinweis !== null && typeof e.hinweis !== 'string') throw new Error(wo + 'Hinweis ungültig');
+  });
+  return o;
+}
+
+// Liest den rohen localStorage-Text. → { liste, meldung, abgelaufen }
+// meldung = Klartext für den roten Kasten (nur bei kaputter Liste).
+function srlLeseListe(roh, jetzt) {
+  if (roh === null || roh === undefined || roh === '') return { liste: srlLeereListe(jetzt), meldung: null, abgelaufen: false };
+  let o;
+  try {
+    o = JSON.parse(roh);
+    srlPruefeForm(o);
+  } catch (fehler) {
+    return { liste: srlLeereListe(jetzt), meldung: 'Gespeicherte Liste nicht lesbar (' + (fehler && fehler.message ? fehler.message : String(fehler)) + ') — neu angefangen.', abgelaufen: false };
+  }
+  if (!o.behalten && (jetzt - o.ts) >= SR_LISTE_HALTBAR_MS) return { liste: srlLeereListe(jetzt), meldung: null, abgelaufen: true };
+  return { liste: o, meldung: null, abgelaufen: false };
+}
+
+// ── Einträge ────────────────────────────────────────────────────────────
+function srlKopie(o) { return JSON.parse(JSON.stringify(o)); }
+
+// Tage nach dem (neuen) Zieltag fallen weg; Vergangenes bleibt stehen (Notiz).
+function srlTageKuerzen(tage, zieltag) {
+  const bleiben = [], entfernt = [];
+  (tage || []).forEach(k => (k > zieltag ? entfernt : bleiben).push(k));
+  bleiben.sort(); entfernt.sort();
+  return { tage: bleiben, entfernt: entfernt };
+}
+function srlHinweisEntfernt(entfernt) {
+  if (!entfernt.length) return null;
+  return entfernt.map(srlTagDatum).join(', ') + ' entfernt — ' + (entfernt.length === 1 ? 'liegt' : 'liegen') + ' nach dem neuen Zieltag';
+}
+
+function srlEintragAusStand(stand, id) {
+  return {
+    id: id,
+    legacyKey: stand.legacyKey,
+    produktName: stand.produktName,
+    hauptwert: stand.hauptwert,
+    einheit: stand.einheit,
+    zieltag: stand.zieltag,
+    verlaesslichkeit: stand.verlaesslichkeit,
+    grundlage: {
+      bestand: stand.grundlage.bestand,
+      fehlmengeHaken: stand.grundlage.fehlmengeHaken,
+      fehlmenge: stand.grundlage.fehlmenge,
+      frosterFertig: stand.grundlage.frosterFertig,
+      berechnetUm: stand.grundlage.berechnetUm,
+      zuTage: (stand.grundlage.zuTage || []).slice().sort()
+    },
+    eigenesZiel: null,
+    tage: [],
+    hinweis: null
+  };
+}
+
+// Neues Ergebnis auf ein bestehendes Posten-Objekt legen: ID, Platz, eigenes Ziel
+// und Tage bleiben (Tage gekürzt), alles Gerechnete kommt neu.
+function srlUeberschreiben(alt, stand) {
+  const neu = srlEintragAusStand(stand, alt.id);
+  neu.eigenesZiel = alt.eigenesZiel;
+  const k = srlTageKuerzen(alt.tage, neu.zieltag);
+  neu.tage = k.tage;
+  neu.hinweis = srlHinweisEntfernt(k.entfernt);
+  return neu;
+}
+
+// ➕ Auf die Liste: gleiches Produkt → ersetzen (Platz bleibt), sonst anhängen.
+function srlEinfuegen(liste, stand, jetzt, neueId) {
+  const l = srlKopie(liste);
+  const i = l.eintraege.findIndex(e => e.legacyKey === stand.legacyKey);
+  let art, id;
+  if (i >= 0) { l.eintraege[i] = srlUeberschreiben(l.eintraege[i], stand); art = 'ersetzt'; id = l.eintraege[i].id; }
+  else { id = neueId; l.eintraege.push(srlEintragAusStand(stand, id)); art = 'hinzugefuegt'; }
+  l.ts = jetzt;
+  return { liste: l, art: art, id: id };
+}
+
+// ✓ Eintrag aktualisieren: genau diesen Posten ersetzen.
+function srlAktualisieren(liste, id, stand, jetzt) {
+  const l = srlKopie(liste);
+  const i = l.eintraege.findIndex(e => e.id === id);
+  if (i < 0) throw new Error('Der Posten, der bearbeitet wurde, steht nicht mehr auf der Liste (gelöscht oder Liste abgelaufen).');
+  if (l.eintraege[i].legacyKey !== stand.legacyKey) throw new Error('Produkt passt nicht zum bearbeiteten Posten (' + l.eintraege[i].produktName + ').');
+  l.eintraege[i] = srlUeberschreiben(l.eintraege[i], stand);
+  l.ts = jetzt;
+  return { liste: l, art: 'aktualisiert', id: id };
+}
+
+function srlFinde(liste, id) {
+  const e = liste.eintraege.find(x => x.id === id);
+  if (!e) throw new Error('Posten nicht gefunden (Liste inzwischen geändert?)');
+  return e;
+}
+function srlLoeschen(liste, id, jetzt) {
+  const l = srlKopie(liste);
+  srlFinde(l, id);
+  l.eintraege = l.eintraege.filter(e => e.id !== id);
+  l.ts = jetzt;
+  return l;
+}
+function srlLeeren(liste, jetzt) { return srlLeereListe(jetzt); }
+
+// ── Eigenes Ziel ────────────────────────────────────────────────────────
+// → { ok:true, wert:Zahl|null } oder { ok:false, fehler:'…' }. null = kein eigenes Ziel.
+// v0.27 (KC N4): leeres Feld = Ziel entfernen; ein Ziel GLEICH der Rechnung wird
+// gespeichert (Differenz ±0) — bei einem immer sichtbaren Feld würde die getippte
+// Zahl sonst einfach verschwinden. hauptwert wird nicht mehr gebraucht, bleibt als
+// Parameter für die Aufrufer gleich.
+function srlZielPruefen(text, hauptwert) {
+  const t = String(text == null ? '' : text).trim();
+  if (t === '') return { ok: true, wert: null };
+  if (!/^\d+$/.test(t)) return { ok: false, fehler: 'Bitte eine ganze Zahl ab 0 eingeben (bekommen: „' + t + '“).' };
+  const n = parseInt(t, 10);
+  if (!Number.isSafeInteger(n)) return { ok: false, fehler: 'Zahl zu groß.' };
+  return { ok: true, wert: n };
+}
+function srlZielSetzen(liste, id, wert, jetzt) {
+  if (wert !== null && !(Number.isInteger(wert) && wert >= 0)) throw new Error('Eigenes Ziel muss eine ganze Zahl ab 0 sein.');
+  const l = srlKopie(liste);
+  const e = srlFinde(l, id);
+  e.eigenesZiel = wert;
+  e.hinweis = null;
+  l.ts = jetzt;
+  return l;
+}
+function srlZielInfo(e) {
+  if (e.eigenesZiel === null || e.eigenesZiel === undefined) return { hatZiel: false, menge: e.hauptwert };
+  const d = e.eigenesZiel - e.hauptwert;
+  return { hatZiel: true, menge: e.eigenesZiel, gerechnet: e.hauptwert, differenz: d, unterBedarf: d < 0 };
+}
+
+// ── Produktionstage (Notiz) ─────────────────────────────────────────────
+// Wählbar: heute bis einschließlich Zieltag. Vergangene markierte Tage bleiben
+// sichtbar (grau) und lassen sich nur noch entfernen.
+function srlTagUmschalten(liste, id, key, heuteKey, jetzt) {
+  if (!srlIstKey(key)) throw new Error('Ungültiger Tag ' + JSON.stringify(key));
+  const l = srlKopie(liste);
+  const e = srlFinde(l, id);
+  const drin = e.tage.indexOf(key) >= 0;
+  if (drin) e.tage = e.tage.filter(k => k !== key);
+  else {
+    if (key < heuteKey) throw new Error(srlTagDatum(key) + ' liegt in der Vergangenheit — nur noch entfernen möglich.');
+    if (key > e.zieltag) throw new Error(srlTagDatum(key) + ' liegt nach dem Zieltag ' + srlTagDatum(e.zieltag) + '.');
+    e.tage.push(key); e.tage.sort();
+  }
+  e.hinweis = null;
+  l.ts = jetzt;
+  return l;
+}
+function srlChips(e, heuteKey) {
+  const keys = {};
+  for (let k = heuteKey; k <= e.zieltag; k = srlKeyPlus(k, 1)) keys[k] = true;
+  e.tage.forEach(k => { keys[k] = true; });
+  const zu = e.grundlage.zuTage || [];
+  return Object.keys(keys).sort().map(k => ({
+    key: k, text: srlChipText(k),
+    markiert: e.tage.indexOf(k) >= 0,
+    vergangen: k < heuteKey,
+    zu: zu.indexOf(k) >= 0
+  }));
+}
+
+// ── 📌 Behalten ─────────────────────────────────────────────────────────
+function srlBehaltenUmschalten(liste, jetzt) {
+  const l = srlKopie(liste);
+  if (l.behalten) { l.behalten = false; l.behaltenSeit = null; l.ts = jetzt; }   // ab jetzt wieder 12 Std.
+  else { l.behalten = true; l.behaltenSeit = jetzt; }
+  return l;
+}
+function srlKopf(liste, jetzt) {
+  const heute = srlDatumKey(new Date(jetzt));
+  const r = { ab: 'ab ' + srlTagDatum(heute), behalten: null, alt: null };
+  if (liste.behalten) {
+    r.behalten = '📌 behalten seit ' + srlZeitpunktLang(liste.behaltenSeit);
+    if (liste.eintraege.length) {
+      const aelteste = Math.min.apply(null, liste.eintraege.map(e => e.grundlage.berechnetUm));
+      if (jetzt - aelteste > SR_LISTE_ALT_MS) r.alt = '⚠︎ Zahlen von ' + srlTagDatum(srlDatumKey(new Date(aelteste))) + ' — Bestand inzwischen geprüft?';
+    }
+  }
+  return r;
+}
+
+// ── Texte je Posten ─────────────────────────────────────────────────────
+function srlVerlText(v) { return v === 'teilweise' ? '⚠︎ Schätzung' : (v === 'nicht' ? '✕ nicht verlässlich' : ''); }
+function srlFrosterText(f) { return f ? 'Froster: fertig' : 'Froster: noch nicht'; }
+
+// Froster-Angabe nur bei gemischter Liste, beim selteneren Status (Gleichstand: bei allen). [KC 01:58]
+function srlFrosterAuffaellig(liste) {
+  const ja = liste.eintraege.filter(e => e.grundlage.frosterFertig).length;
+  const nein = liste.eintraege.length - ja;
+  const r = {};
+  if (!ja || !nein) return r;
+  liste.eintraege.forEach(e => {
+    const f = e.grundlage.frosterFertig;
+    if (ja === nein || (f && ja < nein) || (!f && nein < ja)) r[e.id] = true;
+  });
+  return r;
+}
+
+// Liste/Druck: „gerechnet Mi 09.12., 01:39 · Bestand 20 · Fehlmenge 3 · Froster: fertig“
+function srlGrundlageText(e) {
+  const g = e.grundlage;
+  const teile = ['gerechnet ' + srlZeitpunktLang(g.berechnetUm), 'Bestand ' + srlZahl(g.bestand)];
+  if (g.fehlmengeHaken && g.fehlmenge > 0) teile.push('Fehlmenge ' + srlZahl(g.fehlmenge));
+  teile.push(srlFrosterText(g.frosterFertig));
+  return teile.join(' · ');
+}
+
+// v0.27 (KC N4/N6/N7): Gegenüberstellung „Rechnerisch benötigt“ / „Eigenes
+// Produktionsziel“ in Worten, überall gleich. Das 👤-Zeichen fällt weg.
+function srlZielZusatz(z) {      // „(+6)“, „(±0)“ oder „✕ unter Bedarf (−3)“
+  if (!z.hatZiel) return '';
+  return z.unterBedarf ? '✕ unter Bedarf (' + srlDiff(z.differenz) + ')' : '(' + srlDiff(z.differenz) + ')';
+}
+
+// ── WhatsApp (N7) ───────────────────────────────────────────────────────
+function srlWhatsappText(liste, jetzt) {
+  const heute = srlDatumKey(new Date(jetzt));
+  const froster = srlFrosterAuffaellig(liste);
+  const z = ['🔢 *SCHNELLRECHNER · GESAMTMENGEN*', 'ab ' + srlTagDatum(heute)];
+  liste.eintraege.forEach(e => {
+    const zi = srlZielInfo(e);
+    const v = srlVerlText(e.verlaesslichkeit);
+    z.push('');
+    z.push('*' + e.produktName + '* · bis ' + srlTagDatum(e.zieltag));
+    z.push('   Rechnerisch benötigt: *' + srlZahl(e.hauptwert) + '* ' + e.einheit + (v ? ' ' + v : ''));
+    if (zi.hatZiel) z.push('   Eigenes Produktionsziel: *' + srlZahl(zi.menge) + '* ' + srlZielZusatz(zi));
+    if (e.tage.length) z.push('   Produktionstage: ' + e.tage.map(srlChipText).join(', '));
+    const g = e.grundlage, teile = ['Bestand ' + srlZahl(g.bestand)];
+    if (g.fehlmengeHaken && g.fehlmenge > 0) teile.push('Fehlmenge ' + srlZahl(g.fehlmenge));
+    if (froster[e.id]) teile.push(srlFrosterText(g.frosterFertig));
+    teile.push('gerechnet ' + srlZeitpunktKurz(g.berechnetUm));
+    z.push('   ' + teile.join(' · '));
+  });
+  z.push('', 'BäckereiOS · ' + srlZeitpunktVoll(jetzt));
+  const text = z.join('\n');
+  return { text: text, zuLang: text.length > SR_LISTE_WA_GRENZE, laenge: text.length };
+}
+
+// ── Druck (N6) ──────────────────────────────────────────────────────────
+// Feste Druck-Neutrale wie in bos_druck.js (Papier ist immer weiß). Fünf Spalten,
+// leerer Kasten zum Reinschreiben, Tage in eigener Spalte, Kopf auf jeder Seite,
+// Produkt- und Unterzeile nie getrennt (ein <tbody> je Produkt).
+const SRL_DRUCK_CSS = [
+  '.srl-d-tab { width: 100%; border-collapse: collapse; font-size: 10.5pt; table-layout: fixed; }',
+  '.srl-d-tab thead { display: table-header-group; }',
+  '.srl-d-tab tbody { break-inside: avoid; page-break-inside: avoid; }',
+  '.srl-d-tab th { text-align: left; vertical-align: bottom; font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.3px; border-bottom: 1.5px solid #000; padding: 1.5mm 2mm; }',
+  '.srl-d-tab td { padding: 2.5mm 2mm 1mm; vertical-align: top; }',
+  '.srl-d-z1 td { border-top: 1px solid #000; font-weight: 700; }',
+  '.srl-d-tab tbody:first-of-type .srl-d-z1 td { border-top: none; }',
+  '.srl-d-z2 td { font-size: 8.5pt; font-weight: 400; color: #333; padding-top: 0; padding-bottom: 2.5mm; }',
+  '.srl-d-ziel { display: inline-block; border: 1.5px dashed #000; border-radius: 3px; padding: 0.5mm 1.5mm; }',
+  '.srl-d-kasten { display: inline-block; width: 20mm; height: 7mm; border: 1.2px solid #000; border-radius: 1mm; }',
+  '.srl-d-klein { display: block; margin-top: 1mm; font-size: 8.5pt; font-weight: 700; }',
+  '.srl-d-warn { font-weight: 700; }',
+  '.srl-d-kopf { margin-bottom: 4mm; font-size: 10pt; }',
+  '.srl-d-fuss { margin-top: 5mm; font-size: 8.5pt; color: #333; border-top: 1px solid #888; padding-top: 2mm; }',
+  '.srl-d-zahl { white-space: nowrap; }'
+].join('\n');
+
+function srlDruckHTML(liste, jetzt) {
+  const kopf = srlKopf(liste, jetzt);
+  let h = '<div class="srl-d-kopf">' + srlEsc(kopf.ab) + (kopf.behalten ? ' · ' + srlEsc(kopf.behalten) : '') + (kopf.alt ? '<br><span class="srl-d-warn">' + srlEsc(kopf.alt) + '</span>' : '') + '</div>';
+  h += '<table class="srl-d-tab"><colgroup><col style="width:25%"><col style="width:19%"><col style="width:20%"><col style="width:23%"><col style="width:13%"></colgroup>'
+    + '<thead><tr><th>Produkt</th><th>Rechnerisch benötigt</th><th>Eigenes Produktionsziel</th><th>Produktionstage</th><th>bis</th></tr></thead>';
+  liste.eintraege.forEach(e => {
+    const z = srlZielInfo(e);
+    const v = srlVerlText(e.verlaesslichkeit);
+    let rech = '<span class="srl-d-zahl">' + srlEsc(srlZahl(e.hauptwert) + ' ' + e.einheit) + '</span>';
+    if (v) rech += '<span class="srl-d-klein">' + srlEsc(v) + '</span>';
+    let ziel = '<span class="srl-d-kasten"></span>';
+    if (z.hatZiel) ziel = '<span class="srl-d-ziel srl-d-zahl">' + srlEsc(srlZahl(z.menge) + ' ' + e.einheit) + '</span><span class="srl-d-klein">' + srlEsc(srlZielZusatz(z)) + '</span>';
+    const tage = e.tage.length ? srlEsc(e.tage.map(srlChipText).join(', ')) : '';
+    h += '<tbody><tr class="srl-d-z1"><td>' + srlEsc(e.produktName) + '</td><td>' + rech + '</td><td>' + ziel + '</td><td style="font-weight:400;">' + tage + '</td><td class="srl-d-zahl">' + srlEsc(srlTagDatum(e.zieltag)) + '</td></tr>';
+    h += '<tr class="srl-d-z2"><td colspan="5">' + srlEsc(srlGrundlageText(e)) + '</td></tr></tbody>';
+  });
+  h += '</table>';
+  h += '<div class="srl-d-fuss">Eigenes Produktionsziel und Produktionstage sind von Hand festgelegt und werden nicht gerechnet.</div>';
+  return { html: h, css: SRL_DRUCK_CSS };
+}
+</script>
 
 <script>
 // ── i18n-Hook (§6 Checkliste — Pflicht, auch wenn aktuell nur Deutsch) ──
@@ -733,6 +1291,13 @@ function srZeigeEinstellungsHerkunft() {
 }
 let zielOffset = 3;
 let letztesErgebnis = null;
+// 09.12.2026 (v0.25, Sammelliste): F3 — jede Rechnung bekommt eine laufende
+// Nummer, nur die neueste darf ins Ergebnis schreiben (vorher konnte eine
+// ältere, langsamere Rechnung eine neuere überholen). srAktuellerStand ist der
+// Schnappschuss des ANGEZEIGTEN Ergebnisses, gebaut aus den durchgereichten
+// Rechenwerten, nie aus den Feldern; null = kein gültiges Ergebnis.
+let srRechenNr = 0;
+let srAktuellerStand = null;
 let srSondertageOffen = false; // Default eingeklappt, siehe CSS-Kommentar zu .sr-sondertage-kopf
 
 // Festes Anzeige-Fenster für Zieldatum-Auswahl UND Produktionstage-Liste:
@@ -814,6 +1379,7 @@ function srSetzeFroster(wert) {
   frosterFertig = wert;
   localStorage.setItem(LS_FROSTER, JSON.stringify({ wert, ts: Date.now() }));
   srPruefeFrosterGate();
+  srListeFehlmengeNachFroster();   // 09.12.2026 (F1): Fehlmenge aus ✏️ Ändern wartet auf die Antwort
   srBerechne();
 }
 function srFrosterZuruecksetzen() {
@@ -878,18 +1444,28 @@ function srEinheitLabel() {
   return aktuellesProdukt ? window.BOS_PRODUKTE.einheit(aktuellesProdukt).lang : '';
 }
 
-async function srSyncBestand() {
+// optionen.bestandVorgabe (seit v0.25, ✏️ Ändern): der gespeicherte Bestand
+// gewinnt — er wird NACH dem Warten auf die Froster-Zählung gesetzt (kein
+// setTimeout). Weicht die aktuelle Zählung ab, steht sie klein darunter.
+async function srSyncBestand(optionen) {
   const input = document.getElementById('sr-bestand-input');
   const frischLabel = document.getElementById('sr-bestand-frisch');
   const warnBox = document.getElementById('sr-bestand-warn');
   if (!aktuellesProdukt) return;
+  const fuer = aktuellesProdukt;
+  const vorgabe = (optionen && typeof optionen.bestandVorgabe === 'number') ? optionen.bestandVorgabe : null;
 
   input.value = ''; input.classList.remove('sr-bestand-veraltet');
   frischLabel.style.display = 'none'; warnBox.style.display = 'none';
+  srBestandGrund(null);
+  let zaehlung = null, ladeFehler = null;
 
   try {
     await window.BOS_AUTH_READY;
-    const res = await window.BOS_FROSTER.holeBestand(window.db, aktuellesProdukt.legacyKey);
+    // v0.27 (KC 08:55, nebenbei): Klartext statt „Cannot read properties of undefined“
+    if (!window.BOS_FROSTER || typeof window.BOS_FROSTER.holeBestand !== 'function') throw new Error('bos_froster.js ist nicht geladen — Seite neu laden');
+    const res = await window.BOS_FROSTER.holeBestand(window.db, fuer.legacyKey);
+    if (aktuellesProdukt !== fuer) return;   // inzwischen anderes Produkt gewählt
     if (res.veraltet) {
       input.classList.add('sr-bestand-veraltet');
       warnBox.style.display = 'block';
@@ -898,23 +1474,45 @@ async function srSyncBestand() {
       // im Kommentar oben) — keine Umrechnung mehr, nur noch Rundung auf
       // 1 Nachkommastelle (Firestore könnte z.B. 37.0 statt 37 liefern).
       input.value = Math.round((res.bestand || 0) * 10) / 10;
+      zaehlung = Math.round((res.bestand || 0) * 10) / 10;
       const d = new Date(res.ts);
       frischLabel.textContent = '✓ Zählung vom ' + String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '. ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
       frischLabel.style.display = 'block';
     }
   } catch (fehler) {
+    if (aktuellesProdukt !== fuer) return;
     console.warn('Schnellrechner: Frosterbestand nicht ladbar, manuelle Eingabe erforderlich.', fehler);
     input.classList.add('sr-bestand-veraltet');
     warnBox.style.display = 'block';
+    // 09.12.2026 (F8): der echte Grund sichtbar, nicht nur in der Konsole
+    ladeFehler = String(fehler?.message || fehler);
+    srBestandGrund('Froster-Zählung nicht ladbar: ' + ladeFehler, 'fehler');
   }
-  srBerechne();
+  if (vorgabe !== null) {
+    input.value = vorgabe;
+    input.classList.remove('sr-bestand-veraltet');
+    warnBox.style.display = 'none';
+    if (ladeFehler) srBestandGrund('aus der Liste geladen — aktuelle Zählung nicht ladbar: ' + ladeFehler, 'fehler');
+    else if (zaehlung === null) srBestandGrund('aus der Liste geladen — keine aktuelle Zählung (älter als 24 Std. oder fehlt)', 'hinweis');
+    else if (zaehlung !== vorgabe) srBestandGrund('aus der Liste geladen — aktuelle Zählung: ' + srlZahl(zaehlung), 'hinweis');
+  }
+  return srBerechne();
+}
+function srBestandGrund(text, art) {
+  const el = document.getElementById('sr-bestand-grund');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'sr-bestand-grund' + (art === 'fehler' ? ' sr-bestand-grund-fehler' : '');
+  el.style.display = text ? 'block' : 'none';
 }
 
 // ── Zeitraum: Start-/Ziel-Dropdowns + Animation ────────────────────────
+const SR_MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 function srBaueDatumSelects() {
-  const startSel = document.getElementById('sr-start-select');
+  const startSel = document.getElementById('sr-start-feld');
   const zielSel = document.getElementById('sr-ziel-select');
-  startSel.innerHTML = '<option>' + srFormatTag(0) + ' (Heute)</option>';
+  startSel.textContent = srFormatTag(0) + ' · heute';
+  startSel.setAttribute('aria-label', 'Start: heute, ' + TAGE_LANG[heuteBosIdx] + ' ' + heute.getDate() + '. ' + SR_MONATE[heute.getMonth()] + ' (fest)');
 
   zielSel.innerHTML = '';
   for (let i = 1; i <= FIXES_FENSTER_ENDE; i++) {
@@ -930,18 +1528,49 @@ function srFormatTag(offset) {
   return TAGE_LANG[(heuteBosIdx + offset) % 7].substring(0,2) + ' ' + String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.';
 }
 function srZielGewechselt() {
-  zielOffset = parseInt(document.getElementById('sr-ziel-select').value, 10);
+  const wert = document.getElementById('sr-ziel-select').value;
+  if (wert === '') return;           // Platzhalter „— Zieltag neu wählen —“
+  srZielLeerEntfernen();
+  srListeLadeHinweisEntfernen('ziel');
+  zielOffset = parseInt(wert, 10);
   srAktualisiereDatumAnimation();
   srBaueTagesliste();
   srBerechne();
 }
 function srAktualisiereDatumAnimation() {
   const connector = document.querySelector('.sr-datum-connector');
-  const prozent = Math.min(100, (zielOffset / FIXES_FENSTER_ENDE) * 100);
+  const prozent = zielOffset == null ? 0 : Math.min(100, (zielOffset / FIXES_FENSTER_ENDE) * 100);
   connector.style.setProperty('--sr-tage-prozent', prozent + '%');
   const label = document.getElementById('sr-datum-tage-label');
-  label.textContent = zielOffset + (zielOffset === 1 ? ' Tag' : ' Tage');
+  label.textContent = zielOffset == null ? '–' : zielOffset + (zielOffset === 1 ? ' Tag' : ' Tage');
   label.classList.remove('sr-pulse'); void label.offsetWidth; label.classList.add('sr-pulse');
+}
+
+// 09.12.2026 (✏️ Ändern): Zieltag außerhalb des Fensters → Feld leer statt
+// stillschweigend einen anderen Tag zu wählen. Platzhalter verschwindet, sobald
+// ein echter Tag gewählt ist.
+function srZielLeerSetzen() {
+  const sel = document.getElementById('sr-ziel-select');
+  if (!sel.querySelector('option[value=""]')) {
+    const opt = document.createElement('option');
+    opt.value = ''; opt.textContent = '— Zieltag neu wählen —';
+    sel.insertBefore(opt, sel.firstChild);
+  }
+  sel.value = '';
+  zielOffset = null;
+  srAktualisiereDatumAnimation();
+  srBaueTagesliste();
+}
+function srZielLeerEntfernen() {
+  const leer = document.getElementById('sr-ziel-select').querySelector('option[value=""]');
+  if (leer) leer.remove();
+}
+function srZielSetzenOffset(off) {
+  srZielLeerEntfernen();
+  document.getElementById('sr-ziel-select').value = String(off);
+  zielOffset = off;
+  srAktualisiereDatumAnimation();
+  srBaueTagesliste();
 }
 
 // ── Produktionstage / lokale Hamster- & Geschlossen-Overrides ─────────
@@ -1020,8 +1649,26 @@ function srAktualisiereSondertageBadge(cache) {
 // stilles Vermischen: je Produkt genau ein Topf (bos_verbrauch_durchschnitt.js).
 
 // ── Produktwechsel ──────────────────────────────────────────────────
+// 09.12.2026: aufgeteilt. srProduktGewechselt = Wechsel von Hand (onchange),
+// beendet eine laufende ✏️-Bearbeitung. srProduktSetzen = das Bisherige, auch
+// programmgesteuert (✏️ Ändern); gibt das Promise von srSyncBestand zurück.
 function srProduktGewechselt() {
-  const key = document.getElementById('sr-prod-select').value;
+  srListeBearbeitungBeenden();
+  // 09.12.2026 (v0.26, N1, Ulf 02:32): „Fehlmengen morgen sollte bei jedem neuen
+  // Produkt-Durchlauf gelöscht sein.“ Nur beim Wechsel VON HAND — nicht in
+  // srProduktSetzen(), sonst löschte ✏️ Ändern die gerade eingetragene Fehlmenge.
+  srFehlmengeLeeren();
+  return srProduktSetzen(document.getElementById('sr-prod-select').value);
+}
+function srFehlmengeLeeren() {
+  document.getElementById('sr-fehlmenge-checkbox').checked = false;
+  const inp = document.getElementById('sr-fehlmenge-input');
+  inp.style.display = 'none';
+  inp.value = '';
+}
+function srProduktSetzen(key, optionen) {
+  srRechenNr++;   // F3: laufende Rechnungen fürs alte Produkt verwerfen
+  srAktuellerStand = null; srListeKnopfAktualisieren();
   aktuellesProdukt = produktConfig.find(p => p.legacyKey === key) || null;
   document.getElementById('sr-bestand-einheit-hint').textContent = aktuellesProdukt ? 'in ' + srEinheitLabel() : '';
   document.getElementById('sr-fehlmenge-einheit-hint').textContent = aktuellesProdukt ? '(in ' + srEinheitLabel() + ')' : '';
@@ -1029,12 +1676,18 @@ function srProduktGewechselt() {
   srZeigeEinstellungsHerkunft();
   document.getElementById('sr-ergebnis-inhalt').style.display = 'none';
   document.getElementById('sr-ergebnis-leer').style.display = 'block';
-  if (aktuellesProdukt) srSyncBestand();
+  if (aktuellesProdukt) return srSyncBestand(optionen);
+  return Promise.resolve();
 }
 
 // ── Kette aufrufen und Ergebnis rendern ────────────────────────────
 async function srBerechne() {
   if (!aktuellesProdukt || frosterFertig === null) return;
+  // 09.12.2026: Zieltag liegt nicht mehr im Fenster (✏️ Ändern) → erst wählen.
+  if (zielOffset == null) { srErgebnisVerwerfen('Zieltag wählen, dann erscheint hier die Berechnung.'); return; }
+  const nr = ++srRechenNr;               // F3: nur die neueste Rechnung schreibt
+  const fuerProdukt = aktuellesProdukt;
+  const fehlmengeHaken = document.getElementById('sr-fehlmenge-checkbox').checked;
   // Eingaben kommen in der Einheit des Produkts vom Nutzer, der Bedarf
   // ebenso vom Rechen-Host — die Kette rechnet seit 13.10.2026 direkt darin
   // (wie die Stationen), keine Umrechnung mehr hier.
@@ -1071,6 +1724,13 @@ async function srBerechne() {
       else if (ov.hamsterStufe > 0) tagesTypen[offset] = 'hamster_' + ov.hamsterStufe;
     }
 
+    // 09.12.2026 (F3): Wurde inzwischen neu gerechnet oder das Produkt
+    // gewechselt, verwirft diese (ältere) Rechnung ihr Ergebnis.
+    if (nr !== srRechenNr || fuerProdukt !== aktuellesProdukt) return;
+    // Womit gleich gerechnet wird — für die Rechengrundlage auf der Liste.
+    const genutztFroster = frosterFertig;
+    const genutztZiel = zielOffset;
+
     // Bewusst vereinfacht (Ulf, 31.08.2026): keine Produktionstag-Auswahl
     // mehr — dieses Tool ist reiner Rechner, keine Tages-Planung ("keine
     // Zwitter mehr"). prodTage bleibt leer, damit BOS_KETTE die reine
@@ -1091,8 +1751,26 @@ async function srBerechne() {
     });
 
     letztesErgebnis = ergebnis;
-    srRenderErgebnis(ergebnis, bestandEingabe, (frosterFertig && fehlmengeEingabe > 0) ? fehlmengeEingabe : 0, wochenbedarf.verlaesslich);
+    const heuteKey = srlDatumKey(heute);
+    const zuTage = Object.keys(tagesTypen)
+      .filter(off => tagesTypen[off] === 'zu' && Number(off) >= 0 && Number(off) <= genutztZiel)
+      .map(off => srlKeyPlus(heuteKey, Number(off)));
+    const fehlmengeGenutzt = (genutztFroster && fehlmengeEingabe > 0) ? fehlmengeEingabe : 0;
+    srRenderErgebnis(ergebnis, bestandEingabe, (frosterFertig && fehlmengeEingabe > 0) ? fehlmengeEingabe : 0, wochenbedarf.verlaesslich, {
+      produkt: fuerProdukt,
+      zieltag: srlKeyPlus(heuteKey, genutztZiel),
+      grundlage: {
+        bestand: bestandEingabe,
+        fehlmengeHaken: !!(genutztFroster && fehlmengeHaken && fehlmengeGenutzt > 0),
+        fehlmenge: fehlmengeGenutzt,
+        frosterFertig: genutztFroster,
+        berechnetUm: Date.now(),
+        zuTage: zuTage
+      }
+    });
   } catch (fehler) {
+    if (nr !== srRechenNr) return;   // überholte Rechnung: ihr Fehler gilt nicht mehr
+    srAktuellerStand = null; srListeKnopfAktualisieren();
     console.error('Schnellrechner: Berechnung fehlgeschlagen.', fehler);
     document.getElementById('sr-ergebnis-leer').style.display = 'block';
     // Fehlertext direkt im UI statt nur in der Konsole — auf dem Handy ist
@@ -1104,7 +1782,15 @@ async function srBerechne() {
   }
 }
 
-function srRenderErgebnis(ergebnis, anfangsbestandBleche, fehlmengeBleche, verlaesslich) {
+function srVerlaesslichkeit(verlaesslich) {
+  const alleUnzuverlaessig = verlaesslich?.length > 0 && verlaesslich.every(v => v === false);
+  const teilweiseUnzuverlaessig = !alleUnzuverlaessig && verlaesslich?.some(v => v === false);
+  return alleUnzuverlaessig ? 'nicht' : (teilweiseUnzuverlaessig ? 'teilweise' : 'ok');
+}
+
+// basis (seit v0.25, optional): { produkt, grundlage } aus srBerechne — daraus
+// entsteht srAktuellerStand für „➕ Auf die Liste“. Ohne basis kein Schnappschuss.
+function srRenderErgebnis(ergebnis, anfangsbestandBleche, fehlmengeBleche, verlaesslich, basis) {
   document.getElementById('sr-ergebnis-leer').style.display = 'none';
   document.getElementById('sr-ergebnis-inhalt').style.display = 'block';
 
@@ -1114,8 +1800,11 @@ function srRenderErgebnis(ergebnis, anfangsbestandBleche, fehlmengeBleche, verla
   // beide Datentöpfe: verlaesslich[] sagt pro Wochentag, ob die Mindest-
   // stichprobe erreicht wurde. Betrifft ebenso "manuell" bei Kaltstart-
   // Produkten wie eingangs "Kornknacker".
-  const alleUnzuverlaessig = verlaesslich?.length > 0 && verlaesslich.every(v => v === false);
-  const teilweiseUnzuverlaessig = !alleUnzuverlaessig && verlaesslich?.some(v => v === false);
+  // 09.12.2026: Bedingung unverändert nach srVerlaesslichkeit() verschoben —
+  // Warnkasten und Listen-Schnappschuss nutzen dieselbe Prüfung.
+  const verl = srVerlaesslichkeit(verlaesslich);
+  const alleUnzuverlaessig = verl === 'nicht';
+  const teilweiseUnzuverlaessig = verl === 'teilweise';
   const warnungBox = document.getElementById('sr-verlaesslich-warnung');
   if (alleUnzuverlaessig) {
     warnungBox.style.display = 'block';
@@ -1168,8 +1857,28 @@ function srRenderErgebnis(ergebnis, anfangsbestandBleche, fehlmengeBleche, verla
   });
   html += `<tr style="border-top:2px solid var(--bos-border);"><td style="font-weight:900;">Rechnerischer Endstand ${hauptwert > 0 ? '(ohne Produktion)' : ''}</td><td style="text-align:right;font-weight:900;">${ergebnis.endlager != null ? rund1(ergebnis.endlager) : '–'} ${einheit}</td></tr>`;
   document.getElementById('sr-calc-table').innerHTML = html;
+
+  // 09.12.2026 (Sammelliste): Schnappschuss genau dessen, was hier steht.
+  srAktuellerStand = basis ? {
+    legacyKey: basis.produkt.legacyKey,
+    produktName: basis.produkt.name || basis.produkt.legacyKey,
+    hauptwert: hauptwert,
+    einheit: srEinheitLabel(),
+    zieltag: basis.zieltag,
+    verlaesslichkeit: verl,
+    grundlage: basis.grundlage
+  } : null;
+  srListeKnopfAktualisieren();
 }
 function pad2(n) { return String(n).padStart(2, '0'); }
+function srErgebnisVerwerfen(text) {
+  srRechenNr++;
+  srAktuellerStand = null; srListeKnopfAktualisieren();
+  document.getElementById('sr-ergebnis-inhalt').style.display = 'none';
+  const leer = document.getElementById('sr-ergebnis-leer');
+  leer.style.display = 'block';
+  leer.textContent = text;
+}
 
 // ── Hilfe-Sheet (§7 Checkliste — kanonischer Text, Doku-Fassung ist Quelle) ──
 function srOeffneHilfe() {
@@ -1186,10 +1895,12 @@ const SR_HILFE_SCHRITTE = [
   ['Schritt 1: Froster-Frage beantworten', 'Bevor irgendetwas anderes eingegeben werden kann, musst du beantworten: Ist der Froster für morgen schon fertig vorbereitet? Diese Antwort wird für 30 Minuten auf diesem Gerät gemerkt — tippe auf den grünen Haken oben, wenn du sie ändern willst. Danach musst du sie neu beantworten.'],
   ['Schritt 2: Produkt wählen', 'Der Bestand wird automatisch aus der letzten Froster-Zählung übernommen, wenn diese jünger als 24 Stunden ist. Siehst du einen roten Rahmen und eine Warnung, ist die Zählung zu alt oder existiert nicht — dann bitte den aktuellen Bestand von Hand eintragen. Alle Mengen (Bestand, Fehlmenge, Ergebnis) sind durchgehend in der Einheit des Produkts angegeben (meist Bleche), nicht in Stück — steht als kleiner Hinweis neben dem jeweiligen Feld.'],
   ['Woher kommt die Bedarfszahl?', 'Für jedes Produkt ist in der Produkt-Karte festgelegt, womit gerechnet wird: Richtwert (eine feste Zahl je Wochentag), Backzettel (die alten, übernommenen Backzettel-Zahlen) oder Mitschrift (die laufende Erfassung). Unter der Produktauswahl steht klein „gerechnet mit: …“. Für welche Wochentage die Zahlen nicht reichen, siehst du an einer gelben oder roten Warnung über dem Ergebnis. Pausierte Produkte (Saison-Pause) stehen nicht in der Auswahl.'],
-  ['Schritt 3: Zieldatum wählen', 'Wähle rechts im Dropdown, bis zu welchem Tag der Bestand reichen soll. Je weiter der Tag entfernt ist, desto weiter füllt sich der Balken zwischen den beiden Datumsfeldern.'],
-  ['Schritt 4: Fehlmenge (nur wenn Froster fertig)', 'Reicht der vorbereitete Froster-Bestand trotzdem nicht für morgen, hakst du das Kästchen an — dann erscheint ein Feld für die fehlende Menge, die zusätzlich eingerechnet wird. Ohne Haken bleibt das Feld verborgen.'],
+  ['Schritt 3: Zieldatum wählen', 'Der Start ist immer heute, weil der Bestand und die Froster-Antwort von heute stammen. Wähle rechts im Dropdown, bis zu welchem Tag der Bestand reichen soll. Je weiter der Tag entfernt ist, desto weiter füllt sich der Balken zwischen den beiden Datumsfeldern.'],
+  ['Schritt 4: Fehlmenge (nur wenn Froster fertig)', 'Reicht der vorbereitete Froster-Bestand trotzdem nicht für morgen, hakst du das Kästchen an — dann erscheint ein Feld für die fehlende Menge, die zusätzlich eingerechnet wird. Ohne Haken bleibt das Feld verborgen. Wählst du ein anderes Produkt, wird die Fehlmenge geleert — sie gilt immer nur für das Produkt, bei dem du sie eingetragen hast.'],
   ['Schritt 5: Sondertage markieren (optional)', 'Der Bereich ist standardmäßig eingeklappt — ein Tipp auf die Überschrift öffnet ihn. Eine kleine Zahl neben „Sondertage" zeigt an, wie viele Tage aktuell markiert sind, auch wenn der Bereich zu ist. Aufgeklappt zeigt die Liste immer die nächsten zwei Wochen, unabhängig vom gewählten Zieldatum (der Zieltag ist mit 🎯 markiert) — die Box ist auf ein paar Zeilen begrenzt, restliche Tage per Scroll erreichbar. Über die Knöpfe "zu" und 🐹 kannst du einzelne Tage als geschlossen markieren oder eine Hamster-Stufe (erhöhter Bedarf, z. B. vor Feiertagen) setzen — gilt nur 30 Minuten auf diesem Gerät und ist unabhängig von der echten Hamster-Verwaltung im System. Ist dein Fenster breit genug (z. B. maximiertes Launcher-Fenster auf einem großen Bildschirm), erscheint diese Liste als eigenes Feld neben statt unter der Eingabe, dort immer ausgeklappt.'],
-  ['Ergebnis lesen', 'Rechts erscheint die benötigte Produktionsmenge groß, darunter die Aufschlüsselung: Gesamtverbrauch minus Anfangsbestand, sowie pro Tag der tatsächliche Verbrauch dieses Tages. "Lücke" bedeutet: der Bedarf dieses Tages ist nicht gedeckt. "Knapp" bedeutet: es reicht heute noch, aber morgen nicht mehr. Der Schnellrechner plant keine einzelnen Produktionstage — er sagt dir nur, wie viel insgesamt nötig ist. Wann genau produziert wird, entscheidest du selbst oder mit einem separaten Planer.']
+  ['Ergebnis lesen', 'Rechts erscheint die benötigte Produktionsmenge groß, darunter die Aufschlüsselung: Gesamtverbrauch minus Anfangsbestand, sowie pro Tag der tatsächliche Verbrauch dieses Tages. "Lücke" bedeutet: der Bedarf dieses Tages ist nicht gedeckt. "Knapp" bedeutet: es reicht heute noch, aber morgen nicht mehr. Der Schnellrechner plant keine einzelnen Produktionstage — er sagt dir nur, wie viel insgesamt nötig ist. Wann genau produziert wird, entscheidest du selbst oder mit einem separaten Planer.'],
+  // 09.12.2026 (v0.25): wörtlich aus ANWEISUNG_2026-12-09_SCHNELLRECHNER_SAMMELLISTE.md §6; Teile 2–4 seit v0.27 aus NACHBESSERUNG_KC …_F3 (08:55); identisch in SCHNELLRECHNER_DOKU.md §7
+  ['Mehrere Produkte sammeln', 'Mit „➕ Auf die Liste“ landet das Ergebnis unten in der Liste. So rechnest du ein Produkt nach dem anderen durch. Unter jedem Posten steht, womit gerechnet wurde (Bestand, Fehlmenge, Uhrzeit). So siehst du auch Tage später noch, warum die Zahl so ist.<br><br>Neben jedem Posten gibt es zwei Knöpfe. ✏️ <b>Ändern</b> lädt den Posten zurück in den Rechner: Du passt etwas an und tippst auf „Eintrag aktualisieren“. Der Froster-Status wird dabei nicht übernommen, es gilt der aktuelle. 🗑 <b>Löschen</b> zweimal antippen.<br><br>Unter <b>Rechnerisch benötigt</b> steht, was der Rechner ausgerechnet hat. Ins Feld <b>Eigenes Produktionsziel</b> kannst du eine eigene Zahl schreiben, z. B. 72 statt 63, als Reserve oder weil es glatter ist. Beide Zahlen stehen immer nebeneinander. Liegt dein Ziel unter der Rechnung, erscheint eine rote Warnung. Feld leeren = kein eigenes Ziel.<br><br>Bei <b>Produktionstage</b> tippst du die Tage an, an denen du produzieren willst. Das ist nur eine Notiz für dich: Es wird nichts verteilt und nichts nachgerechnet. Wie viel an welchem Tag, planst du selbst oder im Produktionsplaner.<br><br>Die Liste kannst du ausdrucken oder per WhatsApp verschicken. Sie liegt nur auf diesem Gerät und ist 12 Stunden nach der letzten Änderung wieder leer, außer du tippst auf 📌 <b>Behalten</b>. Dann bleibt sie, bis du sie leerst.']
 ];
 
 // ── Bauteile-Layout: Sondertage bei ausreichender Breite als eigene
@@ -1225,6 +1936,414 @@ srWideMQ.addEventListener('change', srLayoutAnpassen);
   srLayoutAnpassen();
   await srLadeProdukte();
 })();
+</script>
+
+<script>
+// ═══ Sammelliste — Oberfläche (09.12.2026, v0.25) ═══════════════════════
+// Reine Logik steht oben im Block „sr-liste-logik“ (srl…-Funktionen). Hier nur
+// Speicher, Zeichnen und Knöpfe. Nur lokal (localStorage), nie Firestore, nie
+// an BOS_KETTE. Fehler immer sichtbar im roten Kasten der Karte (err.message).
+let srListe = srlLeereListe(Date.now());
+let srBearbeitung = null;            // { id, froster } während ✏️ Ändern
+let srLadeHinweise = {};             // art → { text, warn }
+let srAusstehendeFehlmenge = null;   // F1: Fehlmenge aus der Liste, wartet auf „fertig“
+let srLoeschBereit = null;           // { id, zeit }
+let srLeerenBereit = null;           // Zeitgeber
+let srZielFehler = {};              // v0.27 (N4): id → { text, entwurf } bei ungültiger Eingabe im Ziel-Feld
+let srRenderAusstehend = false;      // v0.27 (N4): Neuzeichnen zurückgestellt (Fokus im Ziel-Feld oder Finger unten)
+let srZeigerUnten = false;
+let srKnopfMeldung = null;           // { text, zeit }
+let srKarteSperre = false;           // K3-Hinweis in der Karte (nach ✏️ auf veralteter Seite)
+
+function srListeFehler(text, fehler) {
+  if (fehler) console.error('Schnellrechner-Liste: ' + text, fehler);
+  const el = document.getElementById('sr-liste-fehler');
+  el.textContent = text ? '✕ ' + text : '';
+  el.style.display = text ? 'block' : 'none';
+  if (text) document.getElementById('sr-liste-karte').style.display = 'block';
+}
+function srListeInfo(text) {
+  const el = document.getElementById('sr-liste-info');
+  el.textContent = text || '';
+  el.style.display = text ? 'block' : 'none';
+}
+function srFehlerText(fehler) { return String((fehler && fehler.message) || fehler); }
+
+// ── K3: Seite seit gestern offen? (Rechner merkt sich „heute“ beim Öffnen) ──
+function srSeiteVeraltet() { return srlDatumKey(heute) !== srlDatumKey(new Date()); }
+function srSperreText() {
+  return 'Die Seite ist seit ' + srlTagDatum(srlDatumKey(heute)) + ' offen und rechnet noch ab diesem Tag — bitte neu laden. Deine Liste bleibt erhalten.';
+}
+function srSperreZeigen(el, an) {
+  el.style.display = an ? 'flex' : 'none';
+  if (an) el.querySelector('.sr-liste-sperre-text').textContent = srSperreText();
+}
+
+// ── Lesen / Speichern ───────────────────────────────────────────────────
+function srListeLaden() {
+  let roh = null;
+  try { roh = localStorage.getItem(SR_LISTE_LS); }
+  catch (fehler) { srListe = srlLeereListe(Date.now()); srListeFehler('Liste nicht lesbar (Gerätespeicher gesperrt?): ' + srFehlerText(fehler), fehler); srListeRendern(); return; }
+  const r = srlLeseListe(roh, Date.now());
+  srListe = r.liste;
+  if (r.meldung) srListeFehler(r.meldung, new Error(r.meldung));
+  if ((r.abgelaufen || r.meldung) && srBearbeitung) srListeBearbeitungBeenden();
+  srListeRendern();
+}
+// Vor jeder Aktion: ist die Liste inzwischen abgelaufen?
+function srListeFrisch() {
+  const r = srlLeseListe(JSON.stringify(srListe), Date.now());
+  if (r.abgelaufen) { srListe = r.liste; if (srBearbeitung) srListeBearbeitungBeenden(); }
+  return srListe;
+}
+function srListeSpeichern(neu) {
+  srListe = neu;
+  try {
+    localStorage.setItem(SR_LISTE_LS, JSON.stringify(neu));
+    srListeFehler(null);
+  } catch (fehler) {
+    srListeFehler('Liste konnte nicht gespeichert werden (sie bleibt sichtbar, bis die Seite geschlossen wird): ' + srFehlerText(fehler), fehler);
+  }
+  srListeRendern();
+}
+function srListeAktion(beschreibung, fn) {
+  try { srListeSpeichern(fn(srListeFrisch(), Date.now())); return true; }
+  catch (fehler) { srListeFehler(beschreibung + ': ' + srFehlerText(fehler), fehler); srListeRendern(); return false; }
+}
+function srNeueId() {
+  try { if (window.crypto && typeof crypto.randomUUID === 'function') return 'e_' + crypto.randomUUID(); } catch (e) { /* Rückfall unten */ }
+  return 'e_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+}
+
+// ── Knopf unter dem Ergebnis ────────────────────────────────────────────
+function srKnopfMeldungWeg() {
+  if (srKnopfMeldung) { clearTimeout(srKnopfMeldung.zeit); srKnopfMeldung = null; }
+}
+function srListeKnopfAktualisieren() {
+  const box = document.getElementById('sr-liste-aktion');
+  if (!box) return;
+  if (!srAktuellerStand) srKnopfMeldungWeg();   // Ergebnis weg → Rückmeldung auch
+  box.style.display = srAktuellerStand ? 'block' : 'none';
+  const knopf = document.getElementById('sr-liste-knopf');
+  const veraltet = srSeiteVeraltet();
+  srSperreZeigen(document.getElementById('sr-liste-sperre'), !!srAktuellerStand && veraltet);
+  knopf.style.display = veraltet ? 'none' : '';
+  document.getElementById('sr-liste-abbrechen').style.display = srBearbeitung ? '' : 'none';
+  if (srKnopfMeldung) { knopf.textContent = srKnopfMeldung.text; knopf.classList.add('sr-liste-ok'); return; }
+  knopf.classList.remove('sr-liste-ok');
+  knopf.textContent = srBearbeitung ? '✓ Eintrag aktualisieren' : '➕ Auf die Liste';
+}
+function srListeKnopfTipp() {
+  if (!srAktuellerStand) return;
+  if (srSeiteVeraltet()) { srListeKnopfAktualisieren(); return; }   // K3
+  const stand = srAktuellerStand;
+  let art = null;
+  const ok = srListeAktion(srBearbeitung ? 'Eintrag nicht aktualisiert' : 'Nicht auf die Liste gesetzt', (l, jetzt) => {
+    const r = srBearbeitung ? srlAktualisieren(l, srBearbeitung.id, stand, jetzt) : srlEinfuegen(l, stand, jetzt, srNeueId());
+    art = r.art;
+    return r.liste;
+  });
+  if (!ok) return;
+  if (art === 'aktualisiert') srListeBearbeitungBeenden();
+  srKnopfMeldungWeg();
+  srKnopfMeldung = { text: { hinzugefuegt: '✓ hinzugefügt', ersetzt: '✓ ersetzt', aktualisiert: '✓ aktualisiert' }[art] || '✓', zeit: setTimeout(() => { srKnopfMeldung = null; srListeKnopfAktualisieren(); }, 2000) };
+  srListeKnopfAktualisieren();
+}
+
+// ── ✏️ Ändern ───────────────────────────────────────────────────────────
+function srLadeHinweisSetzen(art, text, warn) { srLadeHinweise[art] = { text: text, warn: !!warn }; srLadeHinweiseRendern(); }
+function srListeLadeHinweisEntfernen(art) { if (srLadeHinweise[art]) { delete srLadeHinweise[art]; srLadeHinweiseRendern(); } }
+function srLadeHinweiseRendern() {
+  const el = document.getElementById('sr-lade-hinweise');
+  const arten = Object.keys(srLadeHinweise);
+  if (!srBearbeitung && !arten.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const e = srBearbeitung ? srListe.eintraege.find(x => x.id === srBearbeitung.id) : null;
+  let h = '<div class="srl-lh-titel">✏️ ' + srlEsc(e ? e.produktName : 'Posten') + ' aus der Liste geladen</div>';
+  arten.forEach(a => { h += '<div class="' + (srLadeHinweise[a].warn ? 'srl-lh-warn' : '') + '">' + srlEsc(srLadeHinweise[a].text) + '</div>'; });
+  el.innerHTML = h;
+  el.style.display = 'flex';
+}
+function srFrosterHinweisPruefen() {
+  if (!srBearbeitung || frosterFertig === null || frosterFertig === srBearbeitung.froster) { srListeLadeHinweisEntfernen('froster'); return; }
+  const wort = f => f ? '„fertig“' : '„noch nicht“';
+  srLadeHinweisSetzen('froster', '⚠︎ Froster jetzt ' + wort(frosterFertig) + ', in der Liste ' + wort(srBearbeitung.froster) + ' — gerechnet wird mit dem aktuellen.', true);
+}
+function srFehlmengeEintragen(wert) {
+  const cb = document.getElementById('sr-fehlmenge-checkbox');
+  const inp = document.getElementById('sr-fehlmenge-input');
+  cb.checked = wert > 0;
+  inp.style.display = wert > 0 ? 'block' : 'none';
+  inp.value = wert > 0 ? wert : '';
+}
+function srFehlmengeNichtUebernommen(wert) {
+  srLadeHinweisSetzen('fehlmenge', '⚠︎ Fehlmenge ' + srlZahl(wert) + ' aus der Liste nicht übernommen — Froster steht auf „noch nicht“.', true);
+}
+// F1: aufgerufen aus srSetzeFroster(), nachdem die Froster-Frage beantwortet ist
+function srListeFehlmengeNachFroster() {
+  if (!srBearbeitung) return;
+  srFrosterHinweisPruefen();
+  if (srAusstehendeFehlmenge === null) return;
+  const wert = srAusstehendeFehlmenge;
+  srAusstehendeFehlmenge = null;
+  if (frosterFertig) { srFehlmengeEintragen(wert); srListeLadeHinweisEntfernen('fehlmenge'); }
+  else if (wert > 0) srFehlmengeNichtUebernommen(wert);
+}
+
+async function srListeAendern(id) {
+  srListeFrisch();
+  if (srSeiteVeraltet()) { srKarteSperre = true; srListeRendern(); return; }   // K3: auch ✏️ gesperrt
+  const e = srListe.eintraege.find(x => x.id === id);
+  if (!e) { srListeFehler('Posten nicht mehr auf der Liste (gelöscht oder abgelaufen).'); srListeRendern(); return; }
+  try {
+    const produkt = produktConfig.find(p => p.legacyKey === e.legacyKey);
+    if (!produkt) throw new Error('„' + e.produktName + '“ steht nicht mehr in der Produktauswahl (Saison-Pause oder nicht mehr für den Schnellrechner freigegeben). Der Posten bleibt unverändert.');
+    srKnopfMeldungWeg();   // „✓ ersetzt“ darf „✓ Eintrag aktualisieren“ nicht überdecken
+    srBearbeitung = { id: e.id, froster: e.grundlage.frosterFertig };
+    srLadeHinweise = {};
+    srAusstehendeFehlmenge = null;
+
+    // Zieltag: nur übernehmen, wenn er im Fenster liegt — sonst leer + Hinweis
+    const off = srlTageZwischen(srlDatumKey(heute), e.zieltag);
+    if (off >= 1 && off <= FIXES_FENSTER_ENDE) srZielSetzenOffset(off);
+    else {
+      srZielLeerSetzen();
+      srLadeHinweisSetzen('ziel', '⚠︎ Zieltag ' + srlTagDatum(e.zieltag) + ' liegt nicht mehr im Fenster — bitte neu wählen.', true);
+    }
+
+    // Fehlmenge (F1) — Froster wird NICHT übernommen, es gilt der aktuelle
+    const fm = (e.grundlage.fehlmengeHaken && e.grundlage.fehlmenge > 0) ? e.grundlage.fehlmenge : 0;
+    if (frosterFertig === true) srFehlmengeEintragen(fm);
+    else if (frosterFertig === false) { if (fm > 0) srFehlmengeNichtUebernommen(fm); }
+    else srAusstehendeFehlmenge = fm;
+    srFrosterHinweisPruefen();
+
+    srLadeHinweiseRendern();
+    srListeRendern();
+    srListeKnopfAktualisieren();
+
+    // Produkt + gespeicherter Bestand (gewinnt gegen die Froster-Zählung, siehe srSyncBestand)
+    document.getElementById('sr-prod-select').value = e.legacyKey;
+    await srProduktSetzen(e.legacyKey, { bestandVorgabe: e.grundlage.bestand });
+
+    const ziel = frosterFertig === null ? document.getElementById('sr-froster-overlay')
+      : (document.getElementById('sr-ergebnis-inhalt').style.display !== 'none' ? document.getElementById('sr-ergebnis-inhalt') : document.getElementById('sr-ergebnis-leer'));
+    if (ziel && ziel.scrollIntoView) ziel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (fehler) {
+    srListeFehler('Posten ließ sich nicht in den Rechner laden: ' + srFehlerText(fehler), fehler);
+    srListeBearbeitungBeenden();
+  }
+}
+function srListeBearbeitungBeenden() {
+  if (!srBearbeitung && !Object.keys(srLadeHinweise).length) return;
+  srBearbeitung = null;
+  srAusstehendeFehlmenge = null;
+  srLadeHinweise = {};
+  srLadeHinweiseRendern();
+  srListeRendern();
+  srListeKnopfAktualisieren();
+}
+
+// ── Eigenes Ziel, Tage, Löschen ─────────────────────────────────────────
+// v0.27 (KC N4): Ziel-Feld immer sichtbar, übernommen bei „change“ (Feld
+// verlassen oder Enter). Leer = kein Ziel. Ungültig: Fehler unter dem Feld, nichts
+// gespeichert, die Eingabe bleibt stehen.
+function srListeZielGeaendert(id, text) {
+  const e = srListe.eintraege.find(x => x.id === id);
+  if (!e) return;
+  const p = srlZielPruefen(text, e.hauptwert);
+  if (!p.ok) { srZielFehler[id] = { text: p.fehler, entwurf: String(text) }; srListeRendern(); return; }
+  delete srZielFehler[id];
+  if (e.eigenesZiel === p.wert) { srListeRendern(); return; }   // nichts geändert
+  srListeAktion('Eigenes Produktionsziel nicht gespeichert', (l, jetzt) => srlZielSetzen(l, id, p.wert, jetzt));
+}
+// Fokus-Schutz (N4): Solange ein Ziel-Feld den Fokus hat oder ein Finger auf dem
+// Bildschirm ist, wird nicht neu gezeichnet — sonst ginge die Eingabe verloren bzw.
+// ein Knopf würde zwischen Drücken und Loslassen ausgetauscht. Nachgeholt wird,
+// sobald das Feld verlassen und der Finger gehoben ist.
+function srZielFeldAktiv() {
+  const a = document.activeElement;
+  return !!(a && a.classList && a.classList.contains('srl-ziel-feld'));
+}
+function srListeNachholen() { if (srRenderAusstehend) srListeRendern(); }
+function srListeTag(id, key) {
+  srListeAktion('Tag nicht gespeichert', (l, jetzt) => srlTagUmschalten(l, id, key, srlDatumKey(new Date(jetzt)), jetzt));
+}
+function srListeLoeschenTipp(id) {
+  if (srLoeschBereit && srLoeschBereit.id === id) {
+    clearTimeout(srLoeschBereit.zeit); srLoeschBereit = null;
+    if (srBearbeitung && srBearbeitung.id === id) srListeBearbeitungBeenden();
+    delete srZielFehler[id];
+    srListeAktion('Posten nicht gelöscht', (l, jetzt) => srlLoeschen(l, id, jetzt));
+    return;
+  }
+  if (srLoeschBereit) clearTimeout(srLoeschBereit.zeit);
+  srLoeschBereit = { id: id, zeit: setTimeout(() => { srLoeschBereit = null; srListeRendern(); }, 3000) };
+  srListeRendern();
+}
+
+// ── Fußleiste ───────────────────────────────────────────────────────────
+function srListeBehalten() { srListeAktion('📌 nicht umgeschaltet', (l, jetzt) => srlBehaltenUmschalten(l, jetzt)); }
+function srListeLeerenTipp() {
+  if (srLeerenBereit) clearTimeout(srLeerenBereit);
+  srLeerenBereit = setTimeout(() => { srLeerenBereit = null; srListeRendern(); }, 3000);
+  srListeRendern();
+}
+function srListeLeerenJa() {
+  if (srLeerenBereit) clearTimeout(srLeerenBereit);
+  srLeerenBereit = null;
+  srZielFehler = {}; srLoeschBereit = null;
+  if (srBearbeitung) srListeBearbeitungBeenden();
+  srListeAktion('Liste nicht geleert', (l, jetzt) => srlLeeren(l, jetzt));
+  srListeInfo(null);
+}
+function srListeLeerenNein() {
+  if (srLeerenBereit) clearTimeout(srLeerenBereit);
+  srLeerenBereit = null;
+  srListeRendern();
+}
+
+// WhatsApp: MUSS synchron im Klick öffnen (kein await, kein setTimeout davor)
+function srListeWhatsapp() {
+  try {
+    const l = srListeFrisch();
+    if (!l.eintraege.length) throw new Error('Die Liste ist leer — nichts zu senden.');
+    if (!window.BOS_TEILEN) throw new Error('bos_teilen.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?). Hilft das nicht: Ulf Bescheid sagen.');
+    const w = srlWhatsappText(l, Date.now());
+    srListeInfo(w.zuLang ? '⚠︎ Die Liste ist ' + w.laenge + ' Zeichen lang (mehr als ' + SR_LISTE_WA_GRENZE + '). Sie wird ungekürzt übergeben — prüf in WhatsApp, ob alles angekommen ist.' : null);
+    window.BOS_TEILEN.whatsapp(w.text);
+    srListeFehler(null);
+  } catch (fehler) {
+    srListeFehler('WhatsApp: ' + srFehlerText(fehler), fehler);
+  }
+}
+function srListeDrucken() {
+  try {
+    const l = srListeFrisch();
+    if (!l.eintraege.length) throw new Error('Die Liste ist leer — nichts zu drucken.');
+    if (!window.BOS_DRUCK || typeof window.BOS_DRUCK.drucken !== 'function') throw new Error('bos_druck.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?).');
+    const d = srlDruckHTML(l, Date.now());
+    const p = window.BOS_DRUCK.drucken({
+      inhaltHTML: d.html, appName: 'Schnellrechner', titel: 'Gesamtmengen',
+      dateiname: 'Schnellrechner Gesamtmengen', ausrichtung: 'portrait', extraCSS: d.css
+    });
+    if (p && typeof p.catch === 'function') p.catch(fehler => srListeFehler('Drucken: ' + srFehlerText(fehler), fehler));
+  } catch (fehler) {
+    srListeFehler('Druckzettel ließ sich nicht bauen: ' + srFehlerText(fehler), fehler);
+  }
+}
+
+// ── Zeichnen ────────────────────────────────────────────────────────────
+// v0.27 (KC N4/N5): Gegenüberstellung „Rechnerisch benötigt“ / „Eigenes
+// Produktionsziel“ (immer sichtbares Feld), „Produktionstage:“ beschriftet, Knöpfe
+// nur noch Ändern und Löschen. Kein 👤 mehr.
+function srPostenHTML(e, heuteKey) {
+  const z = srlZielInfo(e);
+  const v = e.verlaesslichkeit === 'teilweise' ? ' <span class="srl-warn">⚠︎ Schätzung</span>'
+    : (e.verlaesslichkeit === 'nicht' ? ' <span class="srl-fehlt">✕ nicht verlässlich</span>' : '');
+  const bearbeitet = srBearbeitung && srBearbeitung.id === e.id;
+  const fid = 'srl-ziel-' + e.id;
+  const fehler = srZielFehler[e.id];
+  const feldWert = fehler ? fehler.entwurf : (z.hatZiel ? String(z.menge) : '');
+  let h = '<div class="srl-posten' + (bearbeitet ? ' srl-bearbeitet' : '') + '" data-id="' + srlEsc(e.id) + '"><div class="srl-posten-haupt"><div class="srl-posten-text">';
+  h += '<div class="srl-titel"><b>' + srlEsc(e.produktName) + '</b> · bis ' + srlEsc(srlTagDatum(e.zieltag)) + '</div>';
+  if (bearbeitet) h += '<div class="srl-markierung">✏️ wird bearbeitet</div>';
+  h += '<div class="srl-reihe"><span class="srl-lbl">Rechnerisch benötigt:</span><span class="srl-wert"><span class="srl-menge">' + srlEsc(srlZahl(e.hauptwert)) + '</span> ' + srlEsc(e.einheit) + v + '</span></div>';
+  let zusatz = '';
+  if (!fehler && z.hatZiel) zusatz = z.unterBedarf ? ' <span class="srl-unter">✕ unter Bedarf (' + srlEsc(srlDiff(z.differenz)) + ')</span>' : ' <span class="srl-diff">' + srlEsc(srlDiff(z.differenz)) + '</span>';
+  h += '<div class="srl-reihe"><label class="srl-lbl" for="' + srlEsc(fid) + '">Eigenes Produktionsziel:<span class="srl-unsichtbar"> für ' + srlEsc(e.produktName) + '</span></label>'
+    + '<span class="srl-wert"><input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" class="srl-ziel-feld' + (z.hatZiel && !fehler ? ' gesetzt' : '') + (fehler ? ' srl-feld-fehler' : '') + '" id="' + srlEsc(fid) + '" data-ziel-id="' + srlEsc(e.id) + '" value="' + srlEsc(feldWert) + '"' + (fehler ? ' aria-invalid="true"' : '') + '> '
+    + srlEsc(e.einheit) + zusatz + '</span>'
+    + (fehler ? '<div class="srl-ziel-fehler" role="alert">✕ ' + srlEsc(fehler.text) + ' Nicht gespeichert.</div>' : '') + '</div>';
+  const chips = srlChips(e, heuteKey);
+  if (chips.length) {
+    h += '<div class="srl-reihe srl-reihe-tage"><span class="srl-lbl">Produktionstage:</span><span class="srl-wert srl-chips">';
+    chips.forEach(c => {
+      const kl = 'srl-chip' + (c.markiert ? ' an' : '') + (c.vergangen ? ' vergangen' : '') + (c.zu ? ' zu' : '');
+      const titel = c.vergangen ? 'vergangen — antippen entfernt' : (c.zu ? 'laut Rechnung geschlossen' : '');
+      h += '<button type="button" class="' + kl + '" data-aktion="tag" data-tag="' + c.key + '"' + (titel ? ' title="' + titel + '"' : '') + ' aria-pressed="' + c.markiert + '">' + srlEsc(c.text) + (c.zu ? ' zu' : '') + '</button>';
+    });
+    h += '</span>';
+    if (!e.tage.length) h += '<div class="srl-chips-hinweis">antippen zum Markieren — nur Notiz</div>';
+    h += '</div>';
+  }
+  if (e.hinweis) h += '<div class="srl-hinweis">ℹ︎ ' + srlEsc(e.hinweis) + '</div>';
+  h += '<div class="srl-z2">' + srlEsc(srlGrundlageText(e)) + '</div>';
+  const loeschen = srLoeschBereit && srLoeschBereit.id === e.id;
+  h += '</div><div class="srl-knoepfe">'
+    + '<button type="button" class="sr-liste-btn srl-kn" data-aktion="aendern" title="Ändern" aria-label="Ändern"><span class="srl-kn-zeichen">✏️</span><span class="srl-kn-wort">Ändern</span></button>'
+    + '<button type="button" class="sr-liste-btn srl-kn' + (loeschen ? ' sr-liste-btn-rot' : '') + '" data-aktion="loeschen" title="Löschen" aria-label="' + (loeschen ? 'Wirklich löschen? Nochmal tippen' : 'Löschen') + '">' + (loeschen ? 'Löschen?' : '<span class="srl-kn-zeichen">🗑</span><span class="srl-kn-wort">Löschen</span>') + '</button>'
+    + '</div></div></div>';
+  return h;
+}
+function srListeRendern() {
+  if (srZielFeldAktiv() || srZeigerUnten) { srRenderAusstehend = true; srListeKnopfAktualisieren(); return; }
+  srRenderAusstehend = false;
+  const karte = document.getElementById('sr-liste-karte');
+  const l = srListe;
+  const fehlerSichtbar = document.getElementById('sr-liste-fehler').style.display !== 'none';
+  srSperreZeigen(document.getElementById('sr-liste-sperre-karte'), srKarteSperre && srSeiteVeraltet());
+  if (!l.eintraege.length) {
+    document.getElementById('sr-liste-posten').innerHTML = '';
+    karte.style.display = fehlerSichtbar ? 'block' : 'none';
+    document.getElementById('sr-liste-kopf').innerHTML = '';
+    document.getElementById('sr-liste-leeren').innerHTML = '';
+    srListeKnopfAktualisieren();
+    return;
+  }
+  karte.style.display = 'block';
+  const jetzt = Date.now();
+  const kopf = srlKopf(l, jetzt);
+  document.getElementById('sr-liste-kopf').innerHTML =
+    '<div class="srl-k-titel">Gesamtmengen <span>· ' + srlEsc(kopf.ab) + '</span></div>'
+    + (kopf.behalten ? '<div class="srl-k-behalten">' + srlEsc(kopf.behalten) + '</div>' : '')
+    + (kopf.alt ? '<div class="srl-k-alt">' + srlEsc(kopf.alt) + '</div>' : '');
+  const heuteKey = srlDatumKey(new Date(jetzt));
+  document.getElementById('sr-liste-posten').innerHTML = l.eintraege.map(e => srPostenHTML(e, heuteKey)).join('');
+  const behalten = document.getElementById('sr-liste-behalten');
+  behalten.classList.toggle('an', !!l.behalten);
+  behalten.setAttribute('aria-pressed', String(!!l.behalten));
+  behalten.textContent = l.behalten ? '📌 Behalten: an' : '📌 Behalten';
+  document.getElementById('sr-liste-leeren').innerHTML = srLeerenBereit
+    ? '<span class="srl-frage">Wirklich leeren?</span><button type="button" class="sr-liste-btn sr-liste-btn-rot" onclick="srListeLeerenJa()">Ja</button><button type="button" class="sr-liste-btn" onclick="srListeLeerenNein()">Nein</button>'
+    : '<button type="button" class="sr-liste-btn" onclick="srListeLeerenTipp()">Liste leeren</button>';
+  srListeKnopfAktualisieren();
+}
+
+// Ein Klick-Griff für alle Posten-Knöpfe (keine IDs in onclick-Texten)
+document.getElementById('sr-liste-posten').addEventListener('click', function (ev) {
+  const knopf = ev.target.closest('[data-aktion]');
+  const posten = ev.target.closest('.srl-posten');
+  if (!knopf || !posten) return;
+  const id = posten.getAttribute('data-id');
+  const aktion = knopf.getAttribute('data-aktion');
+  if (aktion === 'aendern') srListeAendern(id);
+  else if (aktion === 'loeschen') srListeLoeschenTipp(id);
+  else if (aktion === 'tag') srListeTag(id, knopf.getAttribute('data-tag'));
+});
+// Ziel-Feld (N4): übernehmen bei „change“; Enter verlässt das Feld (löst „change“ aus)
+document.getElementById('sr-liste-posten').addEventListener('change', function (ev) {
+  const f = ev.target;
+  if (f && f.classList && f.classList.contains('srl-ziel-feld')) srListeZielGeaendert(f.getAttribute('data-ziel-id'), f.value);
+});
+document.getElementById('sr-liste-posten').addEventListener('keydown', function (ev) {
+  if (ev.key === 'Enter' && ev.target && ev.target.classList && ev.target.classList.contains('srl-ziel-feld')) { ev.preventDefault(); ev.target.blur(); }
+});
+document.getElementById('sr-liste-posten').addEventListener('focusout', function (ev) {
+  if (ev.target && ev.target.classList && ev.target.classList.contains('srl-ziel-feld')) setTimeout(srListeNachholen, 0);
+});
+document.addEventListener('pointerdown', function () { srZeigerUnten = true; }, true);
+function srZeigerHoch() { srZeigerUnten = false; setTimeout(srListeNachholen, 0); }   // erst nach dem Klick
+document.addEventListener('pointerup', srZeigerHoch, true);
+document.addEventListener('pointercancel', srZeigerHoch, true);
+// Liste läuft ab, während die Seite im Hintergrund liegt; Tageswechsel (K3)
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'visible') return;
+  srZeigerUnten = false;  // ein Loslassen außerhalb der Seite ginge sonst verloren
+  srListeFrisch();      // nur Ablauf prüfen — nicht neu aus dem Speicher lesen (sonst ginge eine
+  srListeRendern();     // nicht speicherbare Liste verloren)
+});
+
+srListeLaden();
 </script>
 </body>
 </html>
