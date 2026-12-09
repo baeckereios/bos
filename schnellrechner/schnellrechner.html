@@ -1,6 +1,11 @@
 <!--
   schnellrechner.html — BäckereiOS V2
   ------------------------------------------------------------
+  2026-12-09 · 22:14 · v0.30 · Nachbesserung _F6 (Kontroll-Chat 22:09, Ulf 22:08) — „Nach Tagen“ ohne Mengen
+    N11: Druck-Zeile nur noch „Name — Tag x von n“, rechts „produziert:“ + leeres Schreibfeld 48 × 9 mm
+    (alle bündig untereinander); kein Abhak-Kästchen, keine Gesamtzahl, kein „bis“, keine Zusätze in
+    Teil 2 (steht alles in Teil 1). Fußzeile neu. N12: WhatsApp „• Name — Tag x von n“ statt ☐.
+    srlNachTagen() liefert keine Mengen mehr; gemeinsame Zeile srlNachTagenText(). Hilfe-Satz ersetzt.
   2026-12-09 · 21:37 · v0.29 · Nachbesserung _F5 (Kontroll-Chat 21:20, Ulf 21:18) — „Nach Tagen“ in Druck und WhatsApp
     N9/N10: zweiter Teil „Nach Tagen“ (nur wenn ein Tag markiert ist): Tage chronologisch, je Produkt
     „Tag x von n · gesamt <Gesamtmenge>“ (nie eine Tagesmenge), „(vorbei)“, „(laut Rechnung zu)“,
@@ -1194,15 +1199,16 @@ function srlZielZusatz(z) {      // „(+6)“, „(±0)“ oder „✕ unter Be
 // „Tag x von n“: n = markierte Tage des Produkts, x = Platz dieses Tages darunter,
 // chronologisch. „gesamt …“ ist IMMER die Gesamtmenge des Postens.
 // Druck und WhatsApp bauen beide hieraus (gleiche Gruppierung, gleiche Texte).
+// v0.30 (KC N11/N12, Ulf 22:08): In Teil 2 steht KEINE Menge mehr — „gesamt …“ in jeder
+// Tageszeile las sich wie „so viel an jedem Tag“. Die Menge steht nur in Teil 1; deshalb
+// liefert die Funktion sie gar nicht erst.
 // → { tage: [{ key, titel, vorbei, zu, posten: [P] }], ohneTag: [P], hatTage }
-//   P = { id, produktName, x, n, menge, einheit, eigenesZiel, unterBedarf, verlaesslichkeit, zieltag }
+//   P = { id, produktName, x, n }   (x/n = null im Abschnitt „Ohne Tag“)
 function srlNachTagen(liste, jetzt) {
   const heute = srlDatumKey(new Date(jetzt));
   const tage = {}, ohneTag = [];
   liste.eintraege.forEach(e => {
-    const z = srlZielInfo(e);
-    const basis = { id: e.id, produktName: e.produktName, menge: z.menge, einheit: e.einheit,
-      eigenesZiel: z.hatZiel, unterBedarf: !!z.unterBedarf, verlaesslichkeit: e.verlaesslichkeit, zieltag: e.zieltag };
+    const basis = { id: e.id, produktName: e.produktName };
     const markiert = e.tage.slice().sort();
     if (!markiert.length) { ohneTag.push(Object.assign({ x: null, n: null }, basis)); return; }
     const zu = e.grundlage.zuTage || [];
@@ -1218,12 +1224,12 @@ function srlNachTagen(liste, jetzt) {
 function srlNachTagenTitel(t) {   // „Do 10.12.“ (+ „(vorbei)“, „(laut Rechnung zu)“)
   return t.titel + (t.vorbei ? ' (vorbei)' : '') + (t.zu ? ' (laut Rechnung zu)' : '');
 }
-function srlNachTagenRest(p) {    // alles hinter dem Produktnamen
-  const v = srlVerlText(p.verlaesslichkeit);
-  return (p.n ? 'Tag ' + p.x + ' von ' + p.n + ' · ' : '')
-    + 'gesamt ' + srlZahl(p.menge) + ' ' + p.einheit + (p.eigenesZiel ? ' (eigenes Ziel)' : '')
-    + (p.unterBedarf ? ' ✕ unter Bedarf' : '') + (v ? ' ' + v : '')
-    + ' bis ' + srlTagDatum(p.zieltag);
+function srlNachTagenTag(p) {     // „Tag 1 von 2“ oder '' (Ohne Tag)
+  return p.n ? 'Tag ' + p.x + ' von ' + p.n : '';
+}
+function srlNachTagenText(p) {    // „Hasenberger — Tag 1 von 2“ bzw. „Kornknacker“ — sonst nichts
+  const t = srlNachTagenTag(p);
+  return p.produktName + (t ? ' — ' + t : '');
 }
 
 // ── WhatsApp (N7) ───────────────────────────────────────────────────────
@@ -1251,11 +1257,11 @@ function srlWhatsappText(liste, jetzt) {
     z.push('', '📅 *NACH TAGEN*');
     nt.tage.forEach(t => {
       z.push('', '*' + t.titel + '*' + (t.vorbei ? ' (vorbei)' : '') + (t.zu ? ' (laut Rechnung zu)' : ''));
-      t.posten.forEach(p => z.push('☐ ' + p.produktName + ' — ' + srlNachTagenRest(p)));
+      t.posten.forEach(p => z.push('• ' + srlNachTagenText(p)));
     });
     if (nt.ohneTag.length) {
       z.push('', '*Ohne Tag*');
-      nt.ohneTag.forEach(p => z.push('☐ ' + p.produktName + ' — ' + srlNachTagenRest(p)));
+      nt.ohneTag.forEach(p => z.push('• ' + srlNachTagenText(p)));
     }
   }
   z.push('', 'BäckereiOS · ' + srlZeitpunktVoll(jetzt));
@@ -1283,13 +1289,16 @@ const SRL_DRUCK_CSS = [
   '.srl-d-kopf { margin-bottom: 4mm; font-size: 10pt; }',
   '.srl-d-fuss { margin-top: 5mm; font-size: 8.5pt; color: #333; border-top: 1px solid #888; padding-top: 2mm; }',
   '.srl-d-zahl { white-space: nowrap; }',
-  // v0.29 (N9): Teil 2 „Nach Tagen“ — gezeichnetes Kästchen (kein ☐-Zeichen), Tagesblock nicht zerreißen
+  // v0.29 (N9) / v0.30 (N11): Teil 2 „Nach Tagen“ — je Zeile Name — Tag x von n, rechts ein
+  // Schreibfeld „produziert:“ (48 × 9 mm, alle Felder bündig untereinander). Tagesblock nicht zerreißen.
   '.srl-d-h2 { margin: 5mm 0 0; font-size: 13pt; font-weight: 800; border-bottom: 1.5px solid #000; padding-bottom: 1mm; break-after: avoid; page-break-after: avoid; }',
   '.srl-d-tag { break-inside: avoid; page-break-inside: avoid; margin-top: 3mm; }',
   '.srl-d-tagkopf { font-size: 11pt; font-weight: 800; margin-bottom: 0.5mm; }',
   '.srl-d-tagzusatz { font-size: 9pt; font-weight: 700; }',
-  '.srl-d-zeile { display: flex; align-items: flex-start; gap: 3mm; padding: 1.2mm 0; font-size: 10.5pt; line-height: 1.35; }',
-  '.srl-d-haken { flex: 0 0 5mm; width: 5mm; height: 5mm; border: 1.2px solid #000; border-radius: 0.6mm; box-sizing: border-box; }'
+  '.srl-d-zeile { display: flex; align-items: center; gap: 3mm; padding: 1.5mm 0; font-size: 10.5pt; line-height: 1.35; }',
+  '.srl-d-name { flex: 1 1 auto; min-width: 0; }',
+  '.srl-d-prod { flex: 0 0 auto; font-size: 9.5pt; font-weight: 700; }',
+  '.srl-d-feld { flex: 0 0 48mm; width: 48mm; height: 9mm; border: 1.2px solid #000; border-radius: 1mm; box-sizing: border-box; }'
 ].join('\n');
 
 function srlDruckHTML(liste, jetzt) {
@@ -1309,9 +1318,11 @@ function srlDruckHTML(liste, jetzt) {
     h += '<tr class="srl-d-z2"><td colspan="5">' + srlEsc(srlGrundlageText(e)) + '</td></tr></tbody>';
   });
   h += '</table>';
-  // v0.29 (N9): Teil 2 „Nach Tagen“ — nur wenn mindestens ein Tag markiert ist, kein erzwungener Umbruch
+  // v0.29 (N9) / v0.30 (N11): Teil 2 „Nach Tagen“ — nur wenn mindestens ein Tag markiert ist, kein erzwungener Umbruch
   const nt = srlNachTagen(liste, jetzt);
-  const zeile = p => '<div class="srl-d-zeile"><span class="srl-d-haken"></span><span><b>' + srlEsc(p.produktName) + '</b> — ' + srlEsc(srlNachTagenRest(p)) + '</span></div>';
+  const zeile = p => { const t = srlNachTagenTag(p);
+    return '<div class="srl-d-zeile"><span class="srl-d-name"><b>' + srlEsc(p.produktName) + '</b>' + (t ? ' — ' + srlEsc(t) : '') + '</span>'
+      + '<span class="srl-d-prod">produziert:</span><span class="srl-d-feld"></span></div>'; };
   if (nt.hatTage) {
     h += '<div class="srl-d-h2">Nach Tagen</div>';
     nt.tage.forEach(t => {
@@ -1323,7 +1334,7 @@ function srlDruckHTML(liste, jetzt) {
     if (nt.ohneTag.length) h += '<div class="srl-d-tag"><div class="srl-d-tagkopf">Ohne Tag</div>' + nt.ohneTag.map(zeile).join('') + '</div>';
   }
   h += '<div class="srl-d-fuss">Eigenes Produktionsziel und Produktionstage sind von Hand festgelegt und werden nicht gerechnet.'
-    + (nt.hatTage ? '<br>Nach Tagen: „Tag x von n“ heißt, das Produkt ist an n Tagen geplant. Die Gesamtmenge teilst du selbst auf. Kästchen zum Abhaken auf Papier.' : '') + '</div>';
+    + (nt.hatTage ? '<br>Nach Tagen: „Tag x von n“ heißt, das Produkt ist an n Tagen geplant. Die Gesamtmenge steht oben. Ins Feld schreibst du, wie viel du an dem Tag produziert hast.' : '') + '</div>';
   return { html: h, css: SRL_DRUCK_CSS };
 }
 </script>
@@ -1978,7 +1989,7 @@ const SR_HILFE_SCHRITTE = [
   ['Schritt 5: Sondertage markieren (optional)', 'Der Bereich ist standardmäßig eingeklappt — ein Tipp auf die Überschrift öffnet ihn. Eine kleine Zahl neben „Sondertage" zeigt an, wie viele Tage aktuell markiert sind, auch wenn der Bereich zu ist. Aufgeklappt zeigt die Liste immer die nächsten zwei Wochen, unabhängig vom gewählten Zieldatum (der Zieltag ist mit 🎯 markiert) — die Box ist auf ein paar Zeilen begrenzt, restliche Tage per Scroll erreichbar. Über die Knöpfe "zu" und 🐹 kannst du einzelne Tage als geschlossen markieren oder eine Hamster-Stufe (erhöhter Bedarf, z. B. vor Feiertagen) setzen — gilt nur 30 Minuten auf diesem Gerät und ist unabhängig von der echten Hamster-Verwaltung im System. Ist dein Fenster breit genug (z. B. maximiertes Launcher-Fenster auf einem großen Bildschirm), erscheint diese Liste als eigenes Feld neben statt unter der Eingabe, dort immer ausgeklappt.'],
   ['Ergebnis lesen', 'Rechts erscheint die benötigte Produktionsmenge groß, darunter die Aufschlüsselung: Gesamtverbrauch minus Anfangsbestand, sowie pro Tag der tatsächliche Verbrauch dieses Tages. "Lücke" bedeutet: der Bedarf dieses Tages ist nicht gedeckt. "Knapp" bedeutet: es reicht heute noch, aber morgen nicht mehr. Der Schnellrechner plant keine einzelnen Produktionstage — er sagt dir nur, wie viel insgesamt nötig ist. Wann genau produziert wird, entscheidest du selbst oder mit einem separaten Planer.'],
   // 09.12.2026 (v0.25): wörtlich aus ANWEISUNG_2026-12-09_SCHNELLRECHNER_SAMMELLISTE.md §6; Teile 2–4 seit v0.27 aus NACHBESSERUNG_KC …_F3 (08:55); identisch in SCHNELLRECHNER_DOKU.md §7
-  ['Mehrere Produkte sammeln', 'Mit „➕ Auf die Liste“ landet das Ergebnis unten in der Liste. So rechnest du ein Produkt nach dem anderen durch. Unter jedem Posten steht, womit gerechnet wurde (Bestand, Fehlmenge, Uhrzeit). So siehst du auch Tage später noch, warum die Zahl so ist.<br><br>Neben jedem Posten gibt es zwei Knöpfe. ✏️ <b>Ändern</b> lädt den Posten zurück in den Rechner: Du passt etwas an und tippst auf „Eintrag aktualisieren“. Der Froster-Status wird dabei nicht übernommen, es gilt der aktuelle. 🗑 <b>Löschen</b> zweimal antippen.<br><br>Unter <b>Rechnerisch benötigt</b> steht, was der Rechner ausgerechnet hat. Ins Feld <b>Eigenes Produktionsziel</b> kannst du eine eigene Zahl schreiben, z. B. 72 statt 63, als Reserve oder weil es glatter ist. Beide Zahlen stehen immer nebeneinander. Liegt dein Ziel unter der Rechnung, erscheint eine rote Warnung. Feld leeren = kein eigenes Ziel.<br><br>Bei <b>Produktionstage</b> tippst du die Tage an, an denen du produzieren willst. Das ist nur eine Notiz für dich: Es wird nichts verteilt und nichts nachgerechnet. Wie viel an welchem Tag, planst du selbst oder im Produktionsplaner. Beim Drucken und bei WhatsApp kommt unten zusätzlich „Nach Tagen“: Für jeden markierten Tag stehen die Produkte mit einem Kästchen zum Abhaken. „Tag 1 von 2 · gesamt 48“ heißt, das Produkt ist an zwei Tagen geplant und insgesamt sind es 48. Wie viel an welchem Tag, entscheidest du selbst.<br><br>Die Liste kannst du ausdrucken oder per WhatsApp verschicken. Sie liegt nur auf diesem Gerät und ist 12 Stunden nach der letzten Änderung wieder leer, außer du tippst auf 📌 <b>Behalten</b>. Dann bleibt sie, bis du sie leerst.']
+  ['Mehrere Produkte sammeln', 'Mit „➕ Auf die Liste“ landet das Ergebnis unten in der Liste. So rechnest du ein Produkt nach dem anderen durch. Unter jedem Posten steht, womit gerechnet wurde (Bestand, Fehlmenge, Uhrzeit). So siehst du auch Tage später noch, warum die Zahl so ist.<br><br>Neben jedem Posten gibt es zwei Knöpfe. ✏️ <b>Ändern</b> lädt den Posten zurück in den Rechner: Du passt etwas an und tippst auf „Eintrag aktualisieren“. Der Froster-Status wird dabei nicht übernommen, es gilt der aktuelle. 🗑 <b>Löschen</b> zweimal antippen.<br><br>Unter <b>Rechnerisch benötigt</b> steht, was der Rechner ausgerechnet hat. Ins Feld <b>Eigenes Produktionsziel</b> kannst du eine eigene Zahl schreiben, z. B. 72 statt 63, als Reserve oder weil es glatter ist. Beide Zahlen stehen immer nebeneinander. Liegt dein Ziel unter der Rechnung, erscheint eine rote Warnung. Feld leeren = kein eigenes Ziel.<br><br>Bei <b>Produktionstage</b> tippst du die Tage an, an denen du produzieren willst. Das ist nur eine Notiz für dich: Es wird nichts verteilt und nichts nachgerechnet. Wie viel an welchem Tag, planst du selbst oder im Produktionsplaner. Beim Drucken und bei WhatsApp kommt unten zusätzlich „Nach Tagen“: Für jeden markierten Tag stehen die Produkte dort, mit „Tag 1 von 2“, wenn ein Produkt an zwei Tagen geplant ist. Die Gesamtmenge steht oben. Auf dem Ausdruck hat jede Zeile ein Feld, in das du schreibst, wie viel du an dem Tag produziert hast.<br><br>Die Liste kannst du ausdrucken oder per WhatsApp verschicken. Sie liegt nur auf diesem Gerät und ist 12 Stunden nach der letzten Änderung wieder leer, außer du tippst auf 📌 <b>Behalten</b>. Dann bleibt sie, bis du sie leerst.']
 ];
 
 // ── Bauteile-Layout: Sondertage bei ausreichender Breite als eigene
