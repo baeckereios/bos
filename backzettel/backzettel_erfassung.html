@@ -69,6 +69,17 @@
       Freigabe KC 06:20): Stand-Karte zeigt eine Zeile, woher die Einstellungen
       kommen (BOS_VERBRAUCH.einstellungenHerkunft(): Datenbank mit Stand /
       Gerät / Datei / Startwerte, mit Grund). Sonst nichts geändert.
+    2026-12-10 · „Gibt's nicht“ Stufe 2 (ANWEISUNG_2026-12-10_PRODUKTE_JE_TAG_AUS_STUFE2.md §2.1/§2.2)
+      Bindet ../bos_produkte_aus.js ein (der Durchschnitt liest die Sperren darüber;
+      ohne die Datei meldet er einen Fehler statt still ohne Sperren zu rechnen).
+      Liest die Sperren des Backtags (eine Abfrage je Backtag). Gesperrtes Produkt:
+      kein „Heute nicht auf dem Zettel“ (fehltListe mit istAus). Steht es doch auf
+      dem Zettel: leiser Hinweis an der Zeile und eine blasse Zeile in der
+      Übersicht „laut Tageskontext gab's das an diesem Tag nicht“; gespeichert
+      wird der Wert, wie er ist. Lesefehler: Kasten mit err.message, „fehlt“ und
+      der Hinweis heißen dann „nicht prüfbar“; Erfassen und Speichern gehen weiter.
+      Hilfe: ein Abschnitt mehr. Sonst nichts geändert. Bau-Doku: zeitkontext/
+      _protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md Teil C.
 -->
 <head>
 <meta charset="UTF-8">
@@ -204,6 +215,7 @@
 <script src="../bos_access_guard.js"></script>
 
 <script src="../bos_zeitkontext_referenz.js"></script>
+<script src="../bos_produkte_aus.js"></script>   <!-- 10.12.2026: Sperren „gibt's nicht“ (Durchschnitt + Hinweise) -->
 <script src="../bos_verbrauch_durchschnitt.js"></script>
 <script src="../bos_verbrauch_einstellungen_schreiben.js"></script>
 <script src="../bos_ungespeichert.js"></script>
@@ -379,6 +391,9 @@ const I18N_DE = {
   alle_gelesen: 'Alle Seiten gelesen', keine_auffaelligen: '✓ Nichts Auffälliges.',
   fehlt_titel: 'Heute nicht auf dem Zettel', fehlt_zeile: '{name} — heute nicht auf dem Zettel. Seite vergessen? (sonst {an} von {von} {wt}en)',
   fehlt_kaltstart: 'Fehlt-Prüfung ab dem {n}. erfassten {wt} (bisher {v}).',
+  g_gibts_nicht: '🚫 laut Tageskontext gab\'s das an diesem Tag nicht',
+  gibts_nicht_zeile: '🚫 Laut Tageskontext gab\'s an diesem Tag nicht: {liste}. Steht trotzdem auf dem Zettel — der Wert wird gespeichert, wie er ist.',
+  gibts_nicht_fehler: '„Gibt\'s nicht“ nicht prüfbar: {m} — „Heute nicht auf dem Zettel“ und der Hinweis „gab\'s an diesem Tag nicht“ fallen deshalb weg. Erfassen und Speichern gehen trotzdem.',
   doppelt_titel: '{abt} Seite {s} ist {n}× da — welches Foto gilt?', doppelt_wahl: 'Foto {i} gilt',
   datum_kein: '✕ Foto {i}: Backtag oben links nicht lesbar ({g}).', datum_wt: '✕ Foto {i}: Wochentag passt nicht zum Datum ({wt} {d}).',
   datum_mehrere: '✕ Die Fotos haben verschiedene Backtage: {liste}. Falsche Fotos entfernen.',
@@ -538,6 +553,7 @@ const S = {
   fotos: [],            // { id, datei, url, status, fehler, bild, seite, verworfen, ergebnis }
   laeuft: false,
   alt: { datum: null, dok: null, geladen: false, fehler: null },
+  sperren: { datum: null, bereich: null, fehler: null },   // 10.12.2026: Sperren „gibt's nicht“ des Backtags
   abw: {},              // key → Ergebnis von pruefeBackzettelWert (je Zeile)
   reiter: null,
   bildGross: false,
@@ -862,6 +878,27 @@ async function ladeAltDok(datum) {
     S.alt.fehler = err;
   }
 }
+/* 10.12.2026 („gibt's nicht“ Stufe 2): Sperren des Backtags, eine Abfrage je Backtag.
+   Ein Fehler wird nicht gemerkt — die nächste Bewertung fragt neu. */
+async function ladeSperrenTag(datum) {
+  if (S.sperren.datum === datum && S.sperren.bereich) return;
+  S.sperren = { datum: datum, bereich: null, fehler: null };
+  try {
+    const A = window.BOS_PRODUKTE_AUS;
+    if (!A || !A.kann || !A.kann.bereich) throw new Error('bos_produkte_aus.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?)');
+    const b = await A.ladeBereich(window.db, datum, datum);
+    if (S.sperren.datum === datum) S.sperren.bereich = b;
+  } catch (err) {
+    console.error('[Backzettel] Sperren „gibt\'s nicht“:', err);
+    if (S.sperren.datum === datum) S.sperren.fehler = err;
+  }
+}
+/* true/false, ob das Produkt am Backtag gesperrt ist; null = unbekannt (nicht geladen / Fehler). */
+function gesperrtAm(key, datum) {
+  if (!datum || S.sperren.datum !== datum || !S.sperren.bereich) return null;
+  try { return window.BOS_PRODUKTE_AUS.istAus(S.sperren.bereich, key, datum); }
+  catch (err) { S.sperren.fehler = err; S.sperren.bereich = null; return null; }
+}
 let bewertungLauf = 0;
 async function bewerteUndZeichne() {
   const meinLauf = ++bewertungLauf;
@@ -870,6 +907,7 @@ async function bewerteUndZeichne() {
   if (!fertigeFotos.length) { $('uebersichtKarte').hidden = !S.quittung; zeichneUebersicht(null); return; }
   const lage = L.datumsLage(seiten, S.heute);
   if (lage.backtag) await ladeAltDok(lage.backtag);
+  if (lage.backtag) await ladeSperrenTag(lage.backtag);   // 10.12.2026
   if (lage.backtag && !S.tageFehler) {
     // Abweichung je bekanntem Produkt — alles in EINEM Durchgang (ein Lesevorgang des Topfs)
     const zeilen = alleZeilen().filter(function (z) { return !z.verworfen; });
@@ -944,6 +982,7 @@ function bewerte(z, lage, doppelteArt) {
       else if (a.grund === 'fehler') r.gruende.push(t('g_pruefung_fehler', { m: a.meldung }));
     }
     if (zu.wahl === false && zu.vorschlag) r.gruende.push(t('g_keine_bestellung_hand', { m: zahlText(z.kundeMenge, 0) }));
+    if (lage && gesperrtAm(p.legacyKey, lage.backtag) === true) r.gruende.push(t('g_gibts_nicht'));   // 10.12.2026: leise, Farbe bleibt
     r.eintrag = { art: 'produkt', key: p.legacyKey, anzahl: z.anzahl, name: p.name || z.name, zaehltNicht: zaehltNicht,
       grund: (auffaellig || altAus === 'abweichung') ? 'abweichung' : 'von_hand', entscheidung: z.entscheidung, sorten: z.sorten, artNr: z.artNr, legacyKeys: lks };
   } else if (zu.art === 'bestellung') {
@@ -1007,10 +1046,18 @@ function auswerten(lage) {
   const abteilungen = {};
   aktiveSeiten().forEach(function (s) { if (s.abteilung) abteilungen[s.abteilung] = true; });
   let fehlt = { aktiv: false, vergleichstage: 0, fehlt: [] };
-  if (lage && lage.backtag && !S.tageFehler) {
+  // 10.12.2026: Sperren des Backtags — ohne sie (Fehler) sind „fehlt“ und „gab's nicht“ nicht prüfbar
+  const sperrenFehler = lage && lage.backtag && S.sperren.datum === lage.backtag && S.sperren.fehler ? S.sperren.fehler : null;
+  const sperrenDa = !!(lage && lage.backtag && S.sperren.datum === lage.backtag && S.sperren.bereich);
+  const istAusHeute = sperrenDa ? function (k) { return gesperrtAm(k, lage.backtag) === true; } : null;
+  if (lage && lage.backtag && !S.tageFehler && !sperrenFehler) {
     fehlt = L.fehltListe({ tage: S.tage, backtag: lage.backtag, produkte: S.produkte, heuteAbteilungen: Object.keys(abteilungen), heuteKeys: heuteKeys,
-      istBacktag: function (p, i) { try { return window.BOS_PRODUKTE.backtagIndizes(p)[i] !== false; } catch (e) { return true; } } });
+      istBacktag: function (p, i) { try { return window.BOS_PRODUKTE.backtagIndizes(p)[i] !== false; } catch (e) { return true; } },
+      istAus: istAusHeute || undefined });
   }
+  const produktKeys = [];
+  zeilen.forEach(function (z) { const b = bew.get(z.id); if (!z.verworfen && b.zuordnung === 'produkt' && b.produkt && b.produkt.legacyKey) produktKeys.push(b.produkt.legacyKey); });
+  const gesperrtListe = istAusHeute ? L.gesperrtAufZettel(produktKeys, istAusHeute) : [];
   const zaehl = { rot: 0, gelb: 0, unbekannt: 0, bestellungen: 0, produkte: 0, zaehltNicht: 0, ohne: 0 };
   zeilen.forEach(function (z) {
     const b = bew.get(z.id);
@@ -1032,7 +1079,7 @@ function auswerten(lage) {
   if (lage && lage.backtag && !S.alt.geladen) sperre.push(t('sperre_bestand'));
   if (S.alt.dok && L.importTag(S.alt.dok)) sperre.push(t('sperre_import'));
   if (!eintraege.length) sperre.push(t('sperre_leer'));
-  letzteAuswertung = { lage: lage, zeilen: zeilen, bew: bew, eintraege: eintraege, fehlt: fehlt, zaehl: zaehl, doppelSeiten: doppelSeiten, sperre: sperre, abteilungen: Object.keys(abteilungen).sort(function (a, b) { return a.localeCompare(b, 'de'); }) };
+  letzteAuswertung = { lage: lage, zeilen: zeilen, bew: bew, eintraege: eintraege, fehlt: fehlt, zaehl: zaehl, sperrenFehler: sperrenFehler, gesperrtListe: gesperrtListe, doppelSeiten: doppelSeiten, sperre: sperre, abteilungen: Object.keys(abteilungen).sort(function (a, b) { return a.localeCompare(b, 'de'); }) };
   return letzteAuswertung;
 }
 function zeileKnopf(z, b) {
@@ -1104,8 +1151,17 @@ function zeichneUebersicht(lage) {
     html += '<div class="bz-unterkopf">' + esc(t('fehlt_titel')) + '</div><div class="bz-liste">' + fehltHier.map(function (f) {
       return '<div class="bz-warnbox">⚠︎ ' + esc(t('fehlt_zeile', { name: f.produkt.name || f.produkt.legacyKey, an: f.an, von: f.von, wt: lage.wochentag })) + '</div>';
     }).join('') + '</div>';
-  } else if (!a.fehlt.aktiv && lage.backtag && !S.tageFehler) {
+  } else if (!a.fehlt.aktiv && lage.backtag && !S.tageFehler && !a.sperrenFehler) {
     html += '<p class="bz-faint">' + esc(t('fehlt_kaltstart', { n: L.FEHLT_MINDEST, wt: lage.wochentag, v: a.fehlt.vergleichstage })) + '</p>';
+  }
+  // 10.12.2026 („gibt's nicht“): Lesefehler sichtbar mit Grund, sonst die leise Gegen-Zeile
+  if (a.sperrenFehler) {
+    const A = window.BOS_PRODUKTE_AUS;
+    const m = A && typeof A.fehlerText === 'function' ? A.fehlerText(a.sperrenFehler) : ((a.sperrenFehler && a.sperrenFehler.message) || String(a.sperrenFehler));   // mit Code und Originalmeldung
+    html += '<p class="bz-warnbox" id="gibtsNichtFehler">' + esc(t('gibts_nicht_fehler', { m: m })) + '</p>';
+  } else if (a.gesperrtListe.length) {
+    const namen = a.gesperrtListe.map(function (k) { const pp = S.produkte.find(function (x) { return x && x.legacyKey === k; }); return (pp && pp.name) || k; });
+    html += '<p class="bz-faint" id="gibtsNichtZeile">' + esc(t('gibts_nicht_zeile', { liste: namen.join(', ') })) + '</p>';
   }
   if (ruhig.length) html += '<details class="bz-auf"><summary>' + esc(t('ruhig_zeilen', { n: ruhig.length })) + '</summary><div class="bz-liste">' + ruhig.map(function (zz) { return zeileKnopf(zz, a.bew.get(zz.id)); }).join('') + '</div></details>';
   if (ok.length) html += '<details class="bz-auf"><summary>' + esc(t('in_ordnung', { n: ok.length })) + '</summary><div class="bz-liste">' + ok.map(function (zz) { return zeileKnopf(zz, a.bew.get(zz.id)); }).join('') + '</div></details>';
@@ -1452,6 +1508,7 @@ function neuerDurchgang() {
   S.fotos.forEach(function (f) { URL.revokeObjectURL(f.url); });
   S.fotos = []; S.abw = {}; S.reiter = null; S.gespeichert = false;
   S.alt = { datum: null, dok: null, geladen: false, fehler: null };
+  S.sperren = { datum: null, bereich: null, fehler: null };   // 10.12.2026: neu lesen
   zeichneFotos();
   $('uebersichtKarte').hidden = !S.quittung;
   zeichneUebersicht(null);
@@ -1739,6 +1796,7 @@ const HILFE = [
   ['Was wird gespeichert?', 'Nur die Stückzahl je Produkt, dazu still die Sorten unter GESAMT-Zeilen, unbekannte Zeilen und Kundenbestellungen. Ausreißer bekommen „zählt nicht“ und bleiben trotzdem sichtbar gespeichert. Für Tage aus dem alten BOS1 (bis 24.05.2026) wird nichts ergänzt. Ein Backtag, der mehr als 7 Tage zurück oder mehr als 2 Tage in der Zukunft liegt, wird vor dem Speichern angezeigt.'],
   ['Kosten', 'Jede Seite kostet ein paar Cent bei Anthropic. Die Übersicht zeigt die Kosten des Durchgangs aus den Angaben der Antworten (bei Haiku nur „ca.“). Unter ⚙ Gerät kannst du das Modell (Haiku, Sonnet, Opus) und die Gründlichkeit wählen: kleiner und niedriger ist günstiger, kann aber mehr rote Zeilen bringen.'],
   ['Fehlermeldungen', 'Jeder Fehler steht oben mit Grund: Schlüssel ungültig, Limit erreicht, Anthropic überlastet, kein Netz, keine Berechtigung beim Speichern. Fehlt der Datenbank ein Index, steht in der Stand-Karte ein Link „Index anlegen“: einmal antippen, „Index erstellen“ wählen, ein paar Minuten warten, Seite neu laden.'],
+  ['„Gibt\'s nicht“ (Tageskontext)', 'Hat die Planung im Tageskontext (Reiter „Produkte“) ein Produkt für diesen Backtag gestrichen, fragt BOS dafür kein „Heute nicht auf dem Zettel“ — es fehlt zu Recht. Steht so ein Produkt doch auf dem Zettel, steht an der Zeile leise „laut Tageskontext gab\'s das an diesem Tag nicht“ und in der Übersicht eine blasse Zeile. Gespeichert wird der Wert trotzdem, wie er ist; in den Durchschnitt geht dieser Tag für dieses Produkt nicht ein. Kann BOS die Sperren nicht lesen, steht der Grund in einem Kasten; „fehlt“ und dieser Hinweis fallen dann weg, Erfassen und Speichern gehen weiter.'],
   ['Ferien und Feiertage', 'Beim Backzettel zählen Schulferien ganz normal mit. Feiertage (und ein Betriebsurlaub, falls einer eingetragen ist) fließen nicht in den Durchschnitt ein.']
 ];
 $('hilfeBtn').addEventListener('click', function () {

@@ -182,6 +182,31 @@
  *   t + 1 Tage (bei 28: für den Wochentag von heute 5 Werte statt 4); jetzt
  *   Alter 0 … t − 1 = genau t Tage, wie der Kalender im Editor sie zeigt.
  *   Feste Anzahl (suchfensterWochen) unverändert. Sonst nichts geändert.
+ * 10.12.2026 — „GIBT'S NICHT“ STUFE 2 (Kern-Datei, Ulf 10.12., 07:35 „Und du
+ *   hast die Freigabe“; ANWEISUNG_2026-12-10_PRODUKTE_JE_TAG_AUS_STUFE2.md §2.1;
+ *   Bau-Doku zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md
+ *   Teil C). Ist ein Produkt an einem Tag gesperrt (Tageskontext, Reiter
+ *   „Produkte“, bos_zeitkontext/aus_JJJJ-MM-TT), zählt dieser Tag in
+ *   holeManuelleWerte() UND holeOffizielleWerte() NUR für dieses Produkt
+ *   nicht — wie `ausgeschlossen` im Backzettel. In der Stichprobe rückt der
+ *   nächstältere Wert nach. Richtwert unberührt (liest nichts).
+ *   - Gelesen über BOS_PRODUKTE_AUS.ladeBereich() (keine zweite Lesart),
+ *     Bereich: heute − max(suchfensterWochen × 7, kontiguierlichTage) bis
+ *     heute. Im Durchgang einmal (_abfrage, Schlüssel 'sperren|von|bis');
+ *     außerhalb teilen sich GLEICHZEITIGE gleiche Aufrufe die laufende
+ *     Abfrage (_sperrenLaufend, nichts wird gemerkt) — sonst je Aufruf eine.
+ *   - Reihenfolge im Filter: erst die alten Prüfungen (Zukunft, Feiertag,
+ *     Kalender, Zeitfenster, `ausgeschlossen`), DANACH die Sperre; ein Datum
+ *     außerhalb des geladenen Bereichs (z. B. Mitschrift mit Datum nach heute,
+ *     die keine Zukunfts-Prüfung hat) wird gar nicht erst gefragt.
+ *   - Fehler (eine Mechanik): ein Lesefehler der Sperren (auch: Datei
+ *     bos_produkte_aus.js fehlt) verhält sich wie ein Lesefehler des Topfs —
+ *     im Durchgang gesammelt und von durchgang() geworfen; Backzettel ohne
+ *     Durchgang wirft; Mitschrift ohne Durchgang liefert [] wie bei ihrem
+ *     eigenen Lesefehler (#242 bleibt offen). Nie still ohne Sperren.
+ *   - Ohne Sperren im Bereich: Ergebnis byte-gleich (geprüft).
+ *   Neu: _sperren(), _sperrenFenster(), _sperrenFehler(), _gesperrt(),
+ *   _isoMinusTage(), _sperrenLaufend. Sonst nichts geändert.
  *
  * EINHEITEN (Stand 13.10.2026, Baustelle #64):
  *   Regel: jede Bedarfszahl verlässt diesen Host in der `einheit` des
@@ -377,6 +402,74 @@ window.BOS_VERBRAUCH = {
       dg.abfragen.set(schluessel, p);
     }
     return dg.abfragen.get(schluessel);
+  },
+
+  /* ---------- „Gibt's nicht“ (10.12.2026, Stufe 2) ----------
+     Sperren je Produkt und Tag aus bos_produkte_aus.js. Siehe Kopf. */
+  // Außerhalb eines Durchgangs: die laufende Abfrage { schl, db, promise } —
+  // gleichzeitige gleiche Aufrufe teilen sie; fertig = vergessen (kein Merken).
+  _sperrenLaufend: null,
+  /** 'JJJJ-MM-TT' minus n Kalendertage, lokal (nie toISOString). */
+  _isoMinusTage(iso, n) {
+    const [j, m, t] = iso.split('-').map(Number);
+    const d = new Date(j, m - 1, t - n);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  },
+  /** Ältester Tag, den das Zeitfenster zulässt (das größere der beiden Fenster), bis heute. */
+  _sperrenFenster(einstellungen) {
+    const suchfensterTage = (einstellungen?.suchfensterWochen ?? 12) * 7;
+    const kontiguierlichTage = einstellungen?.kontiguierlichTage ?? 28;
+    const bis = this._heuteIso();
+    return { von: this._isoMinusTage(bis, Math.max(suchfensterTage, kontiguierlichTage)), bis };
+  },
+  /** Lesefehler der Sperren → Fehler mit Klartext (.art/.meldung/.code/.original), wie _lesefehler(). */
+  _sperrenFehler(fehler, A) {
+    if (fehler && fehler.sperren) return fehler;
+    const text = (A && typeof A.fehlerText === 'function')
+      ? A.fehlerText(fehler)
+      : 'Sperren „gibt\'s nicht“: ' + ((fehler && (fehler.meldung || fehler.message)) || String(fehler));
+    const e = new Error(text);
+    e.art = (fehler && fehler.art) || 'fehler';
+    e.meldung = text;
+    e.code = (fehler && fehler.code) || e.art;
+    e.original = fehler;
+    e.sperren = true;
+    return e;
+  },
+  /**
+   * Der Sperr-Bereich für ein Zeitfenster (Promise). Wirft (bzw. lehnt ab) bei
+   * jedem Lesefehler und wenn bos_produkte_aus.js fehlt — nie still „nichts
+   * gesperrt“. Im Durchgang über _abfrage (einmal, Fehler gesammelt).
+   */
+  _sperren(db, einstellungen) {
+    const f = this._sperrenFenster(einstellungen);
+    const schl = 'sperren|' + f.von + '|' + f.bis;
+    const holen = () => {
+      const A = (typeof window !== 'undefined' && window.BOS_PRODUKTE_AUS) || null;
+      if (!A || !A.kann || !A.kann.bereich || typeof A.ladeBereich !== 'function' || typeof A.istAus !== 'function') {
+        const e = this._sperrenFehler(new Error('bos_produkte_aus.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?). Ohne die Sperren rechnet der Schnitt nicht.'), null);
+        e.art = 'host_fehlt'; e.code = 'host_fehlt';
+        return Promise.reject(e);
+      }
+      let anfrage;
+      try { anfrage = Promise.resolve(A.ladeBereich(db, f.von, f.bis)); }
+      catch (fehler) { anfrage = Promise.reject(fehler); }
+      return anfrage.catch(fehler => { throw this._sperrenFehler(fehler, A); });
+    };
+    if (this._durchgang) return this._abfrage(schl, holen);
+    const l = this._sperrenLaufend;
+    if (l && l.schl === schl && l.db === db) return l.promise;
+    const eintrag = { schl, db, promise: null };
+    this._sperrenLaufend = eintrag;
+    const fertig = () => { if (this._sperrenLaufend === eintrag) this._sperrenLaufend = null; };
+    eintrag.promise = holen().then(b => { fertig(); return b; }, fehler => { fertig(); throw fehler; });
+    return eintrag.promise;
+  },
+  /** Ist das Produkt an dem Tag gesperrt? Nur Tage im geladenen Bereich werden gefragt. */
+  _gesperrt(bereich, legacyKey, datum) {
+    const A = window.BOS_PRODUKTE_AUS;
+    if (typeof datum !== 'string' || !A.istDatum(datum) || datum < bereich.von || datum > bereich.bis) return false;
+    return A.istAus(bereich, legacyKey, datum);
   },
 
   /**
@@ -721,6 +814,8 @@ window.BOS_VERBRAUCH = {
    * Wendet zusätzlich den gewählten Modus an (siehe Header, Abschnitt
    * EINSTELLUNGEN-AUFLÖSUNG): Stichprobe (Anzahl + Suchfenster) oder
    * Kontiguierlich (fester Zeitraum in Tagen).
+   * 10.12.2026: Tage, an denen es dieses Produkt nicht gab (Sperre „gibt's
+   * nicht“), zählen für dieses Produkt nicht (siehe Kopf).
    *
    * @param {firebase.firestore.Firestore} db
    * @param {string} legacyKey
@@ -738,12 +833,13 @@ window.BOS_VERBRAUCH = {
     const werte = [];
     try {
       // 15.10.2026: im Durchgang nur einmal je Wochentag gelesen (siehe durchgang()).
-      const snap = await this._abfrage('manuell|' + wochentag, () => db.collection('bos_events')
+      // 10.12.2026: dazu die Sperren „gibt's nicht“ (ein Fehler dort = Lesefehler des Topfs).
+      const [snap, sperren] = await Promise.all([this._abfrage('manuell|' + wochentag, () => db.collection('bos_events')
         .where('type', '==', 'verbrauch_manuell')
         .where('wochentag', '==', wochentag)
         .orderBy('ts', 'desc')
         .limit(this.MAX_DOKUMENTE_SCAN)
-        .get());
+        .get()), this._sperren(db, einstellungen)]);
 
       snap.forEach(doc => {
         // Im Stichprobe-Modus reicht's, sobald genug Werte gesammelt sind —
@@ -761,6 +857,9 @@ window.BOS_VERBRAUCH = {
         const alterTage = this._tageSeit(data.datum);
         if (modus === 'kontiguierlich' && alterTage >= kontiguierlichTage) return;   // 29.10.2026: genau t Tage (heute und t−1 zurück)
         if (modus === 'stichprobe' && alterTage > suchfensterTage) return;
+
+        // 10.12.2026: an dem Tag gab's dieses Produkt nicht (Sperre) — zählt nur für es nicht.
+        if (this._gesperrt(sperren, legacyKey, data.datum)) return;
 
         (data.eintraege || []).forEach(eintrag => {
           if (eintrag.legacyKey === legacyKey && typeof eintrag.menge === 'number') {
@@ -794,6 +893,7 @@ window.BOS_VERBRAUCH = {
    *   - Tage außerhalb des Zeitfensters (B4): Stichprobe = suchfensterWochen,
    *     Kontiguierlich = kontiguierlichTage — wie bei der Mitschrift
    *   - ein Produkt, das am Tag in `ausgeschlossen` steht (F2)
+   *   - ein Produkt, das an dem Tag gesperrt ist („gibt's nicht“, 10.12.2026)
    * Stichprobe: die stichprobeAnzahl NEUESTEN Werte des Produkts.
    * Lesefehler werden NICHT mehr verschluckt (#65 für diesen Topf): die
    * Funktion wirft den eingeordneten Fehler aus _offizielleDokumente().
@@ -818,7 +918,8 @@ window.BOS_VERBRAUCH = {
     const heute = this._heuteIso();
 
     // Wirft bei Lesefehlern (eingeordnet, mit Index-Link) — kein stilles [].
-    const alle = await this._offizielleDokumente(db);
+    // 10.12.2026: Sperren „gibt's nicht“ dazu — ihr Lesefehler wirft genauso.
+    const [alle, sperren] = await Promise.all([this._offizielleDokumente(db), this._sperren(db, einstellungen)]);
     const docs = alle
       .filter(data => !!data && typeof data.datum === 'string')
       .slice()
@@ -843,6 +944,8 @@ window.BOS_VERBRAUCH = {
 
       // F2: „zählt nicht“ für dieses Produkt an diesem Tag
       if (data.ausgeschlossen && Object.prototype.hasOwnProperty.call(data.ausgeschlossen, legacyKey)) return;
+      // 10.12.2026: an dem Tag gab's dieses Produkt nicht (Sperre) — erst NACH allen alten Prüfungen.
+      if (this._gesperrt(sperren, legacyKey, data.datum)) return;
 
       // legacyKey enthält die Einheit bereits (z. B. "hasenberger_stueck") —
       // direkter Zugriff, kein Suffix-Anhang (Fix 31.08.2026).

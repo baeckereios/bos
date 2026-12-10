@@ -22,6 +22,9 @@
      datumsLage(seiten, heute) P5 über alle Seiten, alter/künftiger Backtag
      vorkommen(tage, artNr, feld, backtag)   „kam n× in den letzten 4 Wochen“
      fehltListe(…)            „heute nicht auf dem Zettel — Seite vergessen?“
+                              (optional a.istAus(key): gesperrte fehlen zu Recht)
+     gesperrtAufZettel(keys, istAus)   Produkte, die laut Tageskontext an dem
+                              Tag nicht gab — und doch auf dem Zettel stehen
      anderswo(dok, eintrag)   wo derselbe Artikel im Tag in einem ANDEREN Topf steht (N2)
      konflikte(altDok, eintraege)   „bisher / jetzt“ — auch beim Topfwechsel (N2)
      baueTagesdokument(altDok, eintraege, opt)   das ganze neue Dokument
@@ -61,6 +64,13 @@
    wiederholbar (ein zweiter Lauf findet nichts mehr unter ohneProdukt).
 
    CHANGELOG
+     2026-12-10 · v5 · „Gibt's nicht“ Stufe 2 (Anweisung KC 10.12., 07:36, §2.2)
+       fehltListe(a): neuer optionaler Eingang a.istAus(legacyKey) — ist das
+       Produkt am Backtag gesperrt (Tageskontext, Reiter „Produkte“), kommt kein
+       „fehlt“: es fehlt zu Recht. Ohne a.istAus wie bisher (byte-gleich).
+       Neu, rein additiv: gesperrtAufZettel(keys, istAus) für den leisen
+       Gegen-Hinweis „laut Tageskontext gab's das an diesem Tag nicht“.
+       Prüfung: _PRUEF_backzettel.js Teil S.
      2026-10-28 · 17:41 · v4 · Stufe 2b „ganzen Tag ausschließen“ (Freigabe KC 28.10.)
        Neu, rein additiv: tagesLage() — „morgen“ lokal gerechnet (nie
        toISOString), Feiertag und Betriebsurlaub wie der Rechner
@@ -332,6 +342,8 @@
      Tage auf dem Zettel (gezählt oder „zählt nicht“). Hinweis, wenn es heute
      fehlt, seine Abteilung heute aber erfasst ist. Nicht bei pausierten
      Produkten und an Nicht-Backtagen. Bestellungen/ohne Produkt nie (E7).
+     10.12.2026: und nicht, wenn a.istAus(legacyKey) true sagt (am Backtag
+     gesperrt, „gibt's nicht“). Ohne a.istAus unverändert.
      Ergebnis: { aktiv, vergleichstage, fehlt: [{ produkt, abteilung, an }] } */
   function fehltListe(a) {
     var wt = wochentagLang(a.backtag);
@@ -355,6 +367,7 @@
       if (heuteKeys[p.legacyKey]) return;
       if (p.pausiert === true) return;
       if (a.istBacktag && !a.istBacktag(p, wtIndex)) return;
+      if (a.istAus && a.istAus(p.legacyKey) === true) return;   // 10.12.2026: gab's an dem Tag nicht
       var an = 0, moeglich = 0;
       vergleich.forEach(function (t) {
         var erfasst = t.seiten.some(function (s) { return s && s.abteilung === abt; });
@@ -365,6 +378,19 @@
       if (an >= FEHLT_MINDEST) fehlt.push({ produkt: p, abteilung: abt, an: an, von: moeglich });
     });
     return { aktiv: true, vergleichstage: vergleich.length, fehlt: fehlt };
+  }
+  /* 10.12.2026 („gibt's nicht“ Stufe 2): Schlüssel vom Zettel, die laut
+     istAus(key) an dem Tag gesperrt sind — sortiert, ohne Doppelte. Nur ein
+     Hinweis; gespeichert wird der Wert trotzdem, wie er ist. */
+  function gesperrtAufZettel(keys, istAus) {
+    if (typeof istAus !== 'function') return [];
+    var gesehen = {}, erg = [];
+    (keys || []).forEach(function (k) {
+      if (!k || gesehen[k]) return;
+      gesehen[k] = true;
+      if (istAus(k) === true) erg.push(k);
+    });
+    return erg.sort();
   }
   function letzterBacktag(tage, heute) {
     var neu = (tage || []).filter(function (t) { return t && t.datum && t.datum <= heute && t.quelle === 'backzettel_ki'; })
@@ -620,7 +646,8 @@
     vorkommen: vorkommen, fehltListe: fehltListe, letzterBacktag: letzterBacktag,
     anderswo: anderswo, konflikte: konflikte, importTag: importTag, baueTagesdokument: baueTagesdokument,
     unbekannteArtikel: unbekannteArtikel, umzugTage: umzugTage, umzugTag: umzugTag,
-    tagesLage: tagesLage
+    tagesLage: tagesLage,
+    gesperrtAufZettel: gesperrtAufZettel
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = L;
   else wurzel.BOS_BACKZETTEL_LOGIK = L;
