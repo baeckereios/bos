@@ -1,6 +1,15 @@
 <!--
   schnellrechner.html — BäckereiOS V2
   ------------------------------------------------------------
+  2026-12-10 · v0.31 · Produkte je Tag „gibt's nicht“ (Stufe 1; Freigabe allgemeiner KC 10.12. 00:35, Auflagen A/B/E)
+    Sperren über ../bos_produkte_aus.js (heute … Zieltag, eine Abfrage) gehen als ausTage an die Kette
+    (Versionsschutz BOS_KETTE.kann.ausTage). Tageszeile „🚫 gibt's nicht“ (rot) mit der Zahl der Kette (0).
+    Sperren nicht lesbar → rote Leiste mit Grund und „Neu laden“, gerechnet ohne Sperren (Ergebnis kann zu
+    hoch sein). Sammelliste: Rechengrundlage trägt zusätzlich ausTage (gesperrte Tage dieses Produkts, nur
+    wenn es welche gibt; ältere Listen ohne das Feld bleiben lesbar, SR_LISTE_VERSION bleibt 1); Chip
+    „🚫“ statt Menge, „Nach Tagen“ (Bildschirm, Druck, WhatsApp) „(gibt's an dem Tag nicht)“ beim Produkt.
+    Schnappschuss = Ergebnis-Bildschirm (Hauptwert aus derselben Rechnung). Hilfe +1 Absatz.
+    zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md
   2026-12-09 · 22:14 · v0.30 · Nachbesserung _F6 (Kontroll-Chat 22:09, Ulf 22:08) — „Nach Tagen“ ohne Mengen
     N11: Druck-Zeile nur noch „Name — Tag x von n“, rechts „produziert:“ + leeres Schreibfeld 48 × 9 mm
     (alle bündig untereinander); kein Abhak-Kästchen, keine Gesamtzahl, kein „bis“, keine Zusätze in
@@ -596,6 +605,11 @@
   table.sr-calc td { padding: var(--bos-space-2xs, 9px) var(--bos-space-3xs, 4px); border-bottom: 1px solid var(--bos-border); }
   .sr-row-warn-luecke { color: var(--bos-red); font-weight: 800; }
   .sr-row-warn-knapp { color: var(--bos-warn, var(--bos-amber)); font-weight: 800; }
+  /* v0.31: gibt's nicht */
+  .sr-row-aus td { color: var(--bos-red); font-weight: 800; background: color-mix(in srgb, var(--bos-red) 8%, transparent); }
+  .sr-aus-fehler { border: 1.5px solid var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 10%, transparent); border-radius: var(--bos-radius-sm); padding: 10px 14px; margin-bottom: 16px; font-weight: 800; font-size: 0.82rem; overflow-wrap: anywhere; }
+  .sr-aus-fehler button { margin-top: 6px; font: inherit; font-size: 0.78rem; color: var(--bos-red); background: none; border: 1.5px solid var(--bos-red); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .srl-chip.ausmarke { color: var(--bos-red); }
   .sr-empty-hint { color: var(--bos-text-faint); text-align: center; padding: var(--bos-space-xl, 40px) var(--bos-space-2xs, 10px); font-size: var(--bos-font-md, 0.9rem); }
 
   /* ── Hilfe-Sheet ────────────────────────────────────────── */
@@ -753,6 +767,7 @@
 <script src="../bos_verbrauch_durchschnitt.js"></script>
 <script src="../bos_froster.js"></script>
 <script src="../bos_produktionskette.js"></script>
+<script src="../bos_produkte_aus.js"></script>   <!-- NEU 10.12.2026 (v0.31): Sperren „gibt's nicht“ -->
 <!-- 09.12.2026 (v0.25, Sammelliste): Drucken und WhatsApp. Fehlt eine Datei (alte Fassung
      im Zwischenspeicher), meldet der jeweilige Knopf das sichtbar; die Liste geht trotzdem. -->
 <script src="../bos_druck.js"></script>
@@ -854,6 +869,7 @@
   <div class="sr-page sr-page-right">
     <div id="sr-ergebnis-leer" class="sr-empty-hint">Produkt wählen und Froster-Frage beantworten,<br>dann erscheint hier die Berechnung.</div>
     <div id="sr-ergebnis-inhalt" style="display:none;">
+      <div id="sr-aus-fehler" class="sr-aus-fehler" role="alert" style="display:none;"><span id="sr-aus-fehler-text"></span><br><button type="button" id="sr-aus-neu-laden" onclick="srBerechne()">↻ Neu laden</button></div>
       <div id="sr-verlaesslich-warnung" style="display:none; border-radius:var(--bos-radius-sm); padding:10px 14px; margin-bottom:16px; font-weight:800; font-size:0.82rem; text-align:center; border:1.5px solid;"></div>
       <div class="sr-label" style="text-align:center;">Produktion nötig</div>
       <div class="sr-res-val" id="sr-res-val">0</div>
@@ -973,6 +989,7 @@ function srlPruefeForm(o) {
     if (!istZahl(g.bestand) || !istZahl(g.fehlmenge) || !istZahl(g.berechnetUm)) throw new Error(wo + 'Rechengrundlage unvollständig');
     if (typeof g.fehlmengeHaken !== 'boolean' || typeof g.frosterFertig !== 'boolean') throw new Error(wo + 'Rechengrundlage unvollständig');
     if (!Array.isArray(g.zuTage) || !g.zuTage.every(srlIstKey)) throw new Error(wo + '„zu“-Tage ungültig');
+    if (g.ausTage !== undefined && !(Array.isArray(g.ausTage) && g.ausTage.every(srlIstKey))) throw new Error(wo + '„gibt\'s nicht“-Tage ungültig');   // v0.31, optional
     if (e.eigenesZiel !== null && !(Number.isInteger(e.eigenesZiel) && e.eigenesZiel >= 0)) throw new Error(wo + 'eigenes Ziel ungültig');
     if (!Array.isArray(e.tage) || !e.tage.every(srlIstKey)) throw new Error(wo + 'Produktionstage ungültig');
     if (e.hinweis !== null && typeof e.hinweis !== 'string') throw new Error(wo + 'Hinweis ungültig');
@@ -1011,6 +1028,12 @@ function srlHinweisEntfernt(entfernt) {
 }
 
 function srlEintragAusStand(stand, id) {
+  const e = srlEintragAusStandOhneAus(stand, id);
+  // v0.31: nur wenn es gesperrte Tage gibt (sonst Eintrag wie bis v0.30)
+  if (stand.grundlage.ausTage && stand.grundlage.ausTage.length) e.grundlage.ausTage = stand.grundlage.ausTage.slice().sort();
+  return e;
+}
+function srlEintragAusStandOhneAus(stand, id) {
   return {
     id: id,
     legacyKey: stand.legacyKey,
@@ -1132,12 +1155,17 @@ function srlChips(e, heuteKey) {
   for (let k = heuteKey; k <= e.zieltag; k = srlKeyPlus(k, 1)) keys[k] = true;
   e.tage.forEach(k => { keys[k] = true; });
   const zu = e.grundlage.zuTage || [];
-  return Object.keys(keys).sort().map(k => ({
-    key: k, text: srlChipText(k),
-    markiert: e.tage.indexOf(k) >= 0,
-    vergangen: k < heuteKey,
-    zu: zu.indexOf(k) >= 0
-  }));
+  const aus = e.grundlage.ausTage || [];   // v0.31
+  return Object.keys(keys).sort().map(k => {
+    const c = {
+      key: k, text: srlChipText(k),
+      markiert: e.tage.indexOf(k) >= 0,
+      vergangen: k < heuteKey,
+      zu: zu.indexOf(k) >= 0
+    };
+    if (aus.indexOf(k) >= 0 && !c.zu) c.aus = true;   // nur wenn gesperrt (Form sonst wie bis v0.30)
+    return c;
+  });
 }
 
 // ── 📌 Behalten ─────────────────────────────────────────────────────────
@@ -1212,10 +1240,13 @@ function srlNachTagen(liste, jetzt) {
     const markiert = e.tage.slice().sort();
     if (!markiert.length) { ohneTag.push(Object.assign({ x: null, n: null }, basis)); return; }
     const zu = e.grundlage.zuTage || [];
+    const aus = e.grundlage.ausTage || [];   // v0.31
     markiert.forEach((k, i) => {
       if (!tage[k]) tage[k] = { key: k, titel: srlTagDatum(k), vorbei: k < heute, zu: false, posten: [] };
       if (zu.indexOf(k) >= 0) tage[k].zu = true;
-      tage[k].posten.push(Object.assign({ x: i + 1, n: markiert.length }, basis));   // Reihenfolge der Liste
+      const posten = Object.assign({ x: i + 1, n: markiert.length }, basis);   // Reihenfolge der Liste
+      if (aus.indexOf(k) >= 0) posten.aus = true;   // v0.31: nur gesetzt, wenn gesperrt
+      tage[k].posten.push(posten);
     });
   });
   const sortiert = Object.keys(tage).sort().map(k => tage[k]);
@@ -1229,7 +1260,10 @@ function srlNachTagenTag(p) {     // „Tag 1 von 2“ oder '' (Ohne Tag)
 }
 function srlNachTagenText(p) {    // „Hasenberger — Tag 1 von 2“ bzw. „Kornknacker“ — sonst nichts
   const t = srlNachTagenTag(p);
-  return p.produktName + (t ? ' — ' + t : '');
+  return p.produktName + (t ? ' — ' + t : '') + srlNachTagenAus(p);
+}
+function srlNachTagenAus(p) {     // v0.31: „ (gibt's an dem Tag nicht)“ oder ''
+  return p.aus ? ' (gibt\'s an dem Tag nicht)' : '';
 }
 
 // ── WhatsApp (N7) ───────────────────────────────────────────────────────
@@ -1321,7 +1355,7 @@ function srlDruckHTML(liste, jetzt) {
   // v0.29 (N9) / v0.30 (N11): Teil 2 „Nach Tagen“ — nur wenn mindestens ein Tag markiert ist, kein erzwungener Umbruch
   const nt = srlNachTagen(liste, jetzt);
   const zeile = p => { const t = srlNachTagenTag(p);
-    return '<div class="srl-d-zeile"><span class="srl-d-name"><b>' + srlEsc(p.produktName) + '</b>' + (t ? ' — ' + srlEsc(t) : '') + '</span>'
+    return '<div class="srl-d-zeile"><span class="srl-d-name"><b>' + srlEsc(p.produktName) + '</b>' + (t ? ' — ' + srlEsc(t) : '') + srlEsc(srlNachTagenAus(p)) + '</span>'
       + '<span class="srl-d-prod">produziert:</span><span class="srl-d-feld"></span></div>'; };
   if (nt.hatTage) {
     h += '<div class="srl-d-h2">Nach Tagen</div>';
@@ -1799,6 +1833,19 @@ async function srBerechne() {
       throw new Error('Rechen-Modul veraltet (bos_verbrauch_durchschnitt.js liefert keine Einheit) — Seite neu laden. Hilft das nicht: Ulf Bescheid sagen.');
     }
 
+    // v0.31: Versionsschutz — eine alte Kette würde „gibt's nicht“ still ignorieren.
+    if (!window.BOS_PRODUKTE_AUS || !window.BOS_KETTE.kann || !window.BOS_KETTE.kann.ausTage) {
+      throw new Error((!window.BOS_PRODUKTE_AUS ? 'bos_produkte_aus.js ist nicht geladen' : 'Rechen-Modul veraltet (bos_produktionskette.js kennt „gibt\'s nicht“ noch nicht)') + ' — Seite neu laden. Hilft das nicht: Ulf Bescheid sagen.');
+    }
+    // v0.31: Sperren heute … Zieltag, eine Abfrage. Fehler → sichtbar, gerechnet ohne Sperren.
+    let ausBereich = null, ausFehler = null;
+    try {
+      ausBereich = await window.BOS_PRODUKTE_AUS.ladeBereich(window.db, heute, srlKeyPlus(srlDatumKey(heute), zielOffset));
+    } catch (fehler) {
+      console.warn('Schnellrechner: Sperren nicht ladbar, rechne ohne „gibt\'s nicht“.', fehler);
+      ausFehler = window.BOS_PRODUKTE_AUS.fehlerText(fehler);
+    }
+
     let tagesTypen = {};
     try {
       tagesTypen = await window.BOS_KETTE.ermittleTagesTypen(window.db, heute, zielOffset);
@@ -1836,7 +1883,8 @@ async function srBerechne() {
       zielOff: zielOffset,
       heute: heute,
       tagesTypen: tagesTypen,
-      fehlmengeAbs: (frosterFertig && fehlmenge > 0) ? fehlmenge : 0
+      fehlmengeAbs: (frosterFertig && fehlmenge > 0) ? fehlmenge : 0,
+      ausTage: ausBereich ? window.BOS_PRODUKTE_AUS.ausTageFuer(ausBereich, fuerProdukt.legacyKey, heute, genutztZiel) : {}   // v0.31
     });
 
     letztesErgebnis = ergebnis;
@@ -1845,6 +1893,11 @@ async function srBerechne() {
       .filter(off => tagesTypen[off] === 'zu' && Number(off) >= 0 && Number(off) <= genutztZiel)
       .map(off => srlKeyPlus(heuteKey, Number(off)));
     const fehlmengeGenutzt = (genutztFroster && fehlmengeEingabe > 0) ? fehlmengeEingabe : 0;
+    // v0.31: gesperrte Tage dieses Produkts (für Liste und Nach Tagen) — aus derselben Rechnung
+    const ausTageKeys = (ergebnis.kette || []).filter(t => t.istAus === true && t.offset >= 1).map(t => srlKeyPlus(heuteKey, t.offset));
+    const ausLeiste = document.getElementById('sr-aus-fehler');
+    ausLeiste.style.display = ausFehler ? 'block' : 'none';
+    document.getElementById('sr-aus-fehler-text').textContent = ausFehler ? '⚠ ' + ausFehler + ' — gerechnet ohne „gibt\'s nicht“, das Ergebnis kann zu hoch sein.' : '';
     srRenderErgebnis(ergebnis, bestandEingabe, (frosterFertig && fehlmengeEingabe > 0) ? fehlmengeEingabe : 0, wochenbedarf.verlaesslich, {
       produkt: fuerProdukt,
       zieltag: srlKeyPlus(heuteKey, genutztZiel),
@@ -1854,7 +1907,8 @@ async function srBerechne() {
         fehlmenge: fehlmengeGenutzt,
         frosterFertig: genutztFroster,
         berechnetUm: Date.now(),
-        zuTage: zuTage
+        zuTage: zuTage,
+        ausTage: ausTageKeys   // v0.31
       }
     });
   } catch (fehler) {
@@ -1942,7 +1996,11 @@ function srRenderErgebnis(ergebnis, anfangsbestandBleche, fehlmengeBleche, verla
     const mengeSpalte = tag.gedecktDurchFroster
       ? '<span style="color:var(--bos-green);">❄️ Froster</span>'
       : rund1(tag.verbrauch);
-    html += `<tr class="${warnKlasse}"><td>${tagLabel}${warnIcon}</td><td style="text-align:right;">${mengeSpalte}</td></tr>`;
+    // v0.31: gibt's an dem Tag nicht — sichtbar statt stiller 0 (Zahl aus der Kette)
+    const ausTag = tag.istAus === true && !tag.gedecktDurchFroster;
+    const ausTxt = ausTag ? ' 🚫 gibt\'s nicht' + (tag.zusatz > 0 ? ' · Bestellung ' + rund1(tag.zusatz) : '') : '';
+    // An so einem Tag kein „Lücke/Knapp“: dort wird nichts verbraucht, der Fehlbetrag stammt von den Tagen davor.
+    html += `<tr class="${ausTag ? 'sr-row-aus' : warnKlasse}"><td>${tagLabel}${ausTxt}${ausTag ? '' : warnIcon}</td><td style="text-align:right;">${mengeSpalte}</td></tr>`;
   });
   html += `<tr style="border-top:2px solid var(--bos-border);"><td style="font-weight:900;">Rechnerischer Endstand ${hauptwert > 0 ? '(ohne Produktion)' : ''}</td><td style="text-align:right;font-weight:900;">${ergebnis.endlager != null ? rund1(ergebnis.endlager) : '–'} ${einheit}</td></tr>`;
   document.getElementById('sr-calc-table').innerHTML = html;
@@ -1989,6 +2047,7 @@ const SR_HILFE_SCHRITTE = [
   ['Schritt 5: Sondertage markieren (optional)', 'Der Bereich ist standardmäßig eingeklappt — ein Tipp auf die Überschrift öffnet ihn. Eine kleine Zahl neben „Sondertage" zeigt an, wie viele Tage aktuell markiert sind, auch wenn der Bereich zu ist. Aufgeklappt zeigt die Liste immer die nächsten zwei Wochen, unabhängig vom gewählten Zieldatum (der Zieltag ist mit 🎯 markiert) — die Box ist auf ein paar Zeilen begrenzt, restliche Tage per Scroll erreichbar. Über die Knöpfe "zu" und 🐹 kannst du einzelne Tage als geschlossen markieren oder eine Hamster-Stufe (erhöhter Bedarf, z. B. vor Feiertagen) setzen — gilt nur 30 Minuten auf diesem Gerät und ist unabhängig von der echten Hamster-Verwaltung im System. Ist dein Fenster breit genug (z. B. maximiertes Launcher-Fenster auf einem großen Bildschirm), erscheint diese Liste als eigenes Feld neben statt unter der Eingabe, dort immer ausgeklappt.'],
   ['Ergebnis lesen', 'Rechts erscheint die benötigte Produktionsmenge groß, darunter die Aufschlüsselung: Gesamtverbrauch minus Anfangsbestand, sowie pro Tag der tatsächliche Verbrauch dieses Tages. "Lücke" bedeutet: der Bedarf dieses Tages ist nicht gedeckt. "Knapp" bedeutet: es reicht heute noch, aber morgen nicht mehr. Der Schnellrechner plant keine einzelnen Produktionstage — er sagt dir nur, wie viel insgesamt nötig ist. Wann genau produziert wird, entscheidest du selbst oder mit einem separaten Planer.'],
   // 09.12.2026 (v0.25): wörtlich aus ANWEISUNG_2026-12-09_SCHNELLRECHNER_SAMMELLISTE.md §6; Teile 2–4 seit v0.27 aus NACHBESSERUNG_KC …_F3 (08:55); identisch in SCHNELLRECHNER_DOKU.md §7
+  ['„Gibt\'s nicht“ (🚫)', 'Im Tageskontext (global) kann eingestellt sein, dass es ein Produkt an einem bestimmten Tag nicht gibt — zum Beispiel an Heiligabend. Dann steht in der Aufschlüsselung an dem Tag rot „🚫 gibt\'s nicht“ mit 0, und die Menge oben enthält diesen Tag nicht. Die anderen Tage rechnen wie immer, nichts wird verschoben. Auf der Liste zeigt der Tag im Feld „Produktionstage“ ein 🚫, und unter „Nach Tagen“ steht beim Produkt „(gibt\'s an dem Tag nicht)“ — an so einem Tag darfst du trotzdem für die Folgetage produzieren. Konnten die Sperren nicht gelesen werden, steht über der Rechnung ein roter Kasten mit dem Grund: Dann ist ohne „gibt\'s nicht“ gerechnet und das Ergebnis kann zu hoch sein. „↻ Neu laden“ rechnet noch einmal.'],
   ['Mehrere Produkte sammeln', 'Mit „➕ Auf die Liste“ landet das Ergebnis unten in der Liste. So rechnest du ein Produkt nach dem anderen durch. Unter jedem Posten steht, womit gerechnet wurde (Bestand, Fehlmenge, Uhrzeit). So siehst du auch Tage später noch, warum die Zahl so ist.<br><br>Neben jedem Posten gibt es zwei Knöpfe. ✏️ <b>Ändern</b> lädt den Posten zurück in den Rechner: Du passt etwas an und tippst auf „Eintrag aktualisieren“. Der Froster-Status wird dabei nicht übernommen, es gilt der aktuelle. 🗑 <b>Löschen</b> zweimal antippen.<br><br>Unter <b>Rechnerisch benötigt</b> steht, was der Rechner ausgerechnet hat. Ins Feld <b>Eigenes Produktionsziel</b> kannst du eine eigene Zahl schreiben, z. B. 72 statt 63, als Reserve oder weil es glatter ist. Beide Zahlen stehen immer nebeneinander. Liegt dein Ziel unter der Rechnung, erscheint eine rote Warnung. Feld leeren = kein eigenes Ziel.<br><br>Bei <b>Produktionstage</b> tippst du die Tage an, an denen du produzieren willst. Das ist nur eine Notiz für dich: Es wird nichts verteilt und nichts nachgerechnet. Wie viel an welchem Tag, planst du selbst oder im Produktionsplaner. Beim Drucken und bei WhatsApp kommt unten zusätzlich „Nach Tagen“: Für jeden markierten Tag stehen die Produkte dort, mit „Tag 1 von 2“, wenn ein Produkt an zwei Tagen geplant ist. Die Gesamtmenge steht oben. Auf dem Ausdruck hat jede Zeile ein Feld, in das du schreibst, wie viel du an dem Tag produziert hast.<br><br>Die Liste kannst du ausdrucken oder per WhatsApp verschicken. Sie liegt nur auf diesem Gerät und ist 12 Stunden nach der letzten Änderung wieder leer, außer du tippst auf 📌 <b>Behalten</b>. Dann bleibt sie, bis du sie leerst.']
 ];
 
@@ -2347,9 +2406,9 @@ function srPostenHTML(e, heuteKey) {
   if (chips.length) {
     h += '<div class="srl-reihe srl-reihe-tage"><span class="srl-lbl">Produktionstage:</span><span class="srl-wert srl-chips">';
     chips.forEach(c => {
-      const kl = 'srl-chip' + (c.markiert ? ' an' : '') + (c.vergangen ? ' vergangen' : '') + (c.zu ? ' zu' : '');
-      const titel = c.vergangen ? 'vergangen — antippen entfernt' : (c.zu ? 'laut Rechnung geschlossen' : '');
-      h += '<button type="button" class="' + kl + '" data-aktion="tag" data-tag="' + c.key + '"' + (titel ? ' title="' + titel + '"' : '') + ' aria-pressed="' + c.markiert + '">' + srlEsc(c.text) + (c.zu ? ' zu' : '') + '</button>';
+      const kl = 'srl-chip' + (c.markiert ? ' an' : '') + (c.vergangen ? ' vergangen' : '') + (c.zu ? ' zu' : '') + (c.aus ? ' ausmarke' : '');
+      const titel = c.vergangen ? 'vergangen — antippen entfernt' : (c.zu ? 'laut Rechnung geschlossen' : (c.aus ? 'gibt\'s an diesem Tag nicht — Produzieren für die Folgetage geht' : ''));
+      h += '<button type="button" class="' + kl + '" data-aktion="tag" data-tag="' + c.key + '"' + (titel ? ' title="' + titel + '"' : '') + ' aria-pressed="' + c.markiert + '">' + srlEsc(c.text) + (c.zu ? ' zu' : '') + (c.aus ? ' 🚫' : '') + '</button>';
     });
     h += '</span>';
     if (!e.tage.length) h += '<div class="srl-chips-hinweis">antippen zum Markieren — nur Notiz</div>';

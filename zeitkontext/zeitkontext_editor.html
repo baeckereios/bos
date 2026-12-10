@@ -1,5 +1,14 @@
 <!DOCTYPE html>
 <html lang="de" data-theme="dark">
+<!-- 2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1; Freigabe allgemeiner KC 10.12. 00:35, Auflagen D/E).
+     Nur Ansicht „Tageskontext (global)“: unter dem gemeinsamen Datum und den „Tagen im Umfeld“ zwei Reiter,
+     „Öffnung &amp; Hamster“ (Inhalt unverändert, nur in einen Rahmen gelegt; der Knopf „X Tage speichern“
+     steht jetzt in diesem Reiter) und „Produkte“: Chips nach Kategorie (aufklappbar), Suche, „nur gesperrte“,
+     Entwürfe je Datum wie im ersten Reiter, eigenes Speichern über bos_produkte_aus.js (Dokument aus_JJJJ-MM-TT,
+     nie im Tagesdokument). Liste „Bereits global geplante Tage“: Tagesdokumente nur bis 9999-12-31 (aus_ zählt
+     nicht mehr ins Limit), Sperren getrennt gelesen und dazugemischt. Tage-Reihe: Marke „🚫 n“. Verlassen mit
+     offenen Entwürfen fragt (bos_ungespeichert.js). Fehler sichtbar mit Grund.
+     zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md -->
 <!-- 2026-11-19 · 09:01 · Aufgeteilt (Startbildschirm-Hubs; Anweisung KC allgemein 19.11. 08:16, Go 08:53; Ulf 08:15 „aufteilen“).
      EINE Seite, DREI Ansichten über die Adresse: ohne Zusatz oder ?ansicht=schnell zeigt „Schnell (dieses Gerät)“
      (Kennung zeitkontext_editor, Kachel „Zeitkontext“), ?ansicht=global zeigt „Tageskontext (global)“ (Kennung
@@ -224,6 +233,65 @@
   .pin-prompt-buttons .bestaetigen { background: var(--zk-amber); color: #1b1305; }
   .pin-prompt-buttons .abbrechen { background: var(--zk-surface-2); color: var(--zk-text); border: 1px solid var(--zk-border); }
   .pin-prompt .fehler { color: var(--zk-red); font-size: var(--bos-font-sm, .8rem); margin-top: var(--bos-space-xs, 8px); min-height: 1.2em; }
+
+  /* 10.12.2026: Reiter unter dem gemeinsamen Datum (nur Ansicht global) und Reiter „Produkte“ */
+  [hidden] { display: none !important; }
+  .zk-reiter { display: flex; gap: var(--bos-space-3xs, 4px); margin: 0 0 var(--bos-space-sm, 14px); border-bottom: 1px solid var(--zk-border); }
+  .zk-reiter button {
+    font-family: var(--zk-font-label); font-weight: 700; font-size: var(--bos-font-md, .95rem); background: none; border: none;
+    color: var(--zk-text-dim); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); border-bottom: 3px solid transparent;
+    margin-bottom: -1px; cursor: pointer; white-space: nowrap;
+  }
+  .zk-reiter button.aktiv { color: var(--zk-amber); border-bottom-color: var(--zk-amber); }
+  .zk-reiter .punkt { color: var(--zk-red); font-size: var(--bos-font-2xs, .6rem); vertical-align: super; margin-left: 3px; }
+  .zk-reiter .zahl { font-size: var(--bos-font-xs, .72rem); background: color-mix(in srgb, var(--zk-red) 22%, transparent); color: var(--zk-red); border-radius: 8px; padding: 1px 6px; margin-left: 6px; }
+  .pa-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: var(--bos-space-xs, 10px); flex-wrap: wrap; margin-bottom: var(--bos-space-3xs, 4px); }
+  .pa-titel { font-family: var(--zk-font-label); font-weight: 800; font-size: var(--bos-font-md, 1rem); color: var(--zk-text); }
+  .pa-zaehler { font-family: var(--zk-font-label); font-weight: 700; font-size: var(--bos-font-sm, .8rem); color: var(--zk-text-dim); white-space: nowrap; }
+  .pa-zaehler b { color: var(--zk-red); }
+  .pa-hinweis { font-size: var(--bos-font-sm, .8rem); color: var(--zk-text-dim); margin: 0 0 var(--bos-space-xs, 10px); }
+  .pa-filter { display: flex; gap: var(--bos-space-xs, 8px); align-items: center; margin-bottom: var(--bos-space-2xs, 6px); }
+  .pa-filter input[type="search"] {
+    flex: 1; min-width: 0; background: var(--zk-surface-2); border: 1px solid var(--zk-border); border-radius: 8px;
+    color: var(--zk-text); padding: var(--bos-space-xs, 9px) var(--bos-space-xs, 10px); font-size: var(--bos-font-md, 1rem); font-family: var(--zk-font-body);
+  }
+  .pa-filter input[type="search"]::placeholder { color: var(--zk-text-dim); opacity: 1; }
+  .pa-filter-btn, .pa-kat-kopf, .pa-chip, .pa-klein-btn { font-family: var(--zk-font-label); cursor: pointer; }
+  .pa-filter-btn {
+    flex: 0 0 auto; min-height: 40px; background: var(--zk-surface-2); border: 1px solid var(--zk-border); border-radius: 8px;
+    color: var(--zk-text-dim); font-weight: 700; font-size: var(--bos-font-sm, .85rem); padding: 0 var(--bos-space-xs, 10px); white-space: nowrap;
+  }
+  .pa-filter-btn[aria-pressed="true"] { border-color: var(--zk-red); color: var(--zk-red); background: color-mix(in srgb, var(--zk-red) 12%, transparent); }
+  .pa-kat { border-top: 1px solid var(--zk-border); }
+  .pa-kat-kopf {
+    display: flex; width: 100%; align-items: center; justify-content: space-between; gap: var(--bos-space-xs, 8px);
+    background: none; border: none; color: var(--zk-amber-hell); padding: var(--bos-space-xs, 10px) 0; min-height: 40px;
+    font-weight: 800; font-size: var(--bos-font-sm, .8rem); letter-spacing: .06em; text-transform: uppercase; text-align: left;
+  }
+  .pa-kat-zahl { color: var(--zk-text-dim); letter-spacing: 0; text-transform: none; font-weight: 700; white-space: nowrap; }
+  .pa-kat-zahl b { color: var(--zk-red); }
+  .pa-kat-pfeil { color: var(--zk-text-dim); margin-left: var(--bos-space-2xs, 6px); }
+  .pa-chips { display: flex; flex-wrap: wrap; gap: var(--bos-space-2xs, 6px); padding: 0 0 var(--bos-space-xs, 10px); }
+  .pa-chip {
+    max-width: 100%; min-height: 38px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px;
+    background: var(--zk-surface-2); border: 1px solid var(--zk-border); border-radius: 19px; color: var(--zk-text);
+    font-weight: 600; font-size: var(--bos-font-sm, .88rem); padding: 0 var(--bos-space-sm, 12px); position: relative;
+  }
+  .pa-chip .pa-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .pa-chip.aus { background: color-mix(in srgb, var(--zk-red) 16%, transparent); border: 1.5px solid var(--zk-red); color: var(--zk-text-dim); }
+  .pa-chip.aus .pa-name { text-decoration: line-through; text-decoration-color: var(--zk-red); }
+  .pa-chip.pausiert:not(.aus) { opacity: .55; }
+  .pa-chip small { font-size: var(--bos-font-2xs, .62rem); color: var(--zk-text-dim); flex: 0 0 auto; }
+  .pa-chip.neu::after { content: '●'; position: absolute; top: 1px; right: 5px; color: var(--zk-red); font-size: .5rem; line-height: 1; }
+  .pa-chip:disabled { cursor: default; opacity: .5; }
+  .pa-leer { font-size: var(--bos-font-sm, .82rem); color: var(--zk-text-dim); padding: var(--bos-space-xs, 8px) 0; }
+  .pa-verwaist { border-style: dashed; border-color: var(--zk-red); }
+  .pa-klein-btn {
+    background: none; border: 1px solid var(--zk-border); border-radius: 6px; color: var(--zk-text-dim);
+    padding: var(--bos-space-2xs, 6px) var(--bos-space-xs, 10px); font-size: var(--bos-font-sm, .78rem); white-space: nowrap;
+  }
+  .tag-chip-aus { font-size: var(--bos-font-2xs, .62rem); font-weight: 800; color: var(--zk-red); line-height: 1; white-space: nowrap; }
+  .liste-aus { color: var(--zk-red); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -354,9 +422,17 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     </div>
     <div class="tage-streifen" id="tageStreifenGlobal"></div>
     <div class="fehler-zeile" id="streifenFehlerGlobal" role="alert" hidden></div>
-    <button class="save-btn sekundaer" id="alleSpeichernBtnGlobal" type="button" style="margin-top:8px;" hidden></button>
-    <div class="status-text" id="alleSpeichernStatusGlobal"></div>
   </div>
+
+  <!-- 10.12.2026: zwei Reiter unter dem gemeinsamen Datum -->
+  <div class="zk-reiter" role="tablist">
+    <button type="button" class="aktiv" id="reiterBtnOeffnung" role="tab" aria-selected="true"><span data-i18n="reiterOeffnung"></span><span class="punkt" id="reiterPunktOeffnung" hidden>●</span></button>
+    <button type="button" id="reiterBtnProdukte" role="tab" aria-selected="false"><span data-i18n="reiterProdukte"></span><span class="zahl" id="reiterZahlProdukte" hidden></span><span class="punkt" id="reiterPunktProdukte" hidden>●</span></button>
+  </div>
+
+  <div id="reiterOeffnung" role="tabpanel">
+  <button class="save-btn sekundaer" id="alleSpeichernBtnGlobal" type="button" style="margin:0 0 8px;" hidden></button>
+  <div class="status-text" id="alleSpeichernStatusGlobal" style="margin:0 0 8px;"></div>
 
   <div class="karte">
     <div class="kopf-zeile">
@@ -389,6 +465,32 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     <label data-i18n="kommendeLabel"></label>
     <div id="kommendeListe" class="status-text" data-i18n="ladeKommende"></div>
   </div>
+  </div><!-- /reiterOeffnung -->
+
+  <div id="reiterProdukte" role="tabpanel" hidden>
+    <div class="karte">
+      <div class="pa-kopf">
+        <span class="pa-titel" id="paTitel"></span>
+        <span class="pa-zaehler" id="paZaehler"></span>
+      </div>
+      <p class="pa-hinweis" data-i18n="paHinweis"></p>
+      <div class="fehler-zeile" id="paFehler" role="alert" hidden></div>
+      <button class="pa-klein-btn" id="paNeuLadenBtn" type="button" data-i18n="paNeuLaden" hidden></button>
+      <div class="status-text" id="paQuelle" hidden></div>
+      <div class="pa-filter">
+        <input type="search" id="paSuche" autocomplete="off" aria-label="Produkt suchen">
+        <button type="button" class="pa-filter-btn" id="paNurAusBtn" aria-pressed="false" data-i18n="paNurAus"></button>
+      </div>
+      <div id="paKategorien"></div>
+      <button class="save-btn" id="paSpeichernBtn" type="button"></button>
+      <button class="save-btn sekundaer" id="paAlleSpeichernBtn" type="button" hidden></button>
+      <div class="status-text" id="paStatus"></div>
+    </div>
+    <div class="karte pa-verwaist" id="paVerwaist" hidden>
+      <label data-i18n="paVerwaistLabel"></label>
+      <div id="paVerwaistListe"></div>
+    </div>
+  </div><!-- /reiterProdukte -->
 
   <div class="karte">
     <label data-i18n="geplantLabel"></label>
@@ -436,6 +538,9 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
 
     <h3 data-i18n="hilfeTeileTitel"></h3>
     <p id="hilfeTeileText"></p>
+
+    <h3 data-i18n="hilfeProdukteTitel"></h3>
+    <p data-i18n="hilfeProdukteText"></p>
   </div>
 </div>
 
@@ -446,6 +551,10 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
 <script src="../bos_firebase_config.js"></script>
 <script src="../bos_zeitkontext.js"></script>
 <script src="../bos_hamster.js"></script>
+<script src="../bos_produkte.js"></script>          <!-- NEU 10.12.2026: Produktliste für den Reiter „Produkte“ -->
+<script src="../bos_produkte_anlegen.js"></script>  <!-- NEU 10.12.2026: KATEGORIEN wie im Produkt-Konfigurator -->
+<script src="../bos_produkte_aus.js"></script>      <!-- NEU 10.12.2026: Sperren „gibt's nicht“ lesen/schreiben -->
+<script src="../bos_ungespeichert.js"></script>     <!-- NEU 10.12.2026: Rückfrage beim Verlassen mit Entwürfen -->
 
 <script>
 (function () {
@@ -498,6 +607,16 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     titelHamster: 'Hamster-Konfiguration',
     untertitelHamster: 'Was jede Hamster-Stufe rechnerisch bedeutet — grundsätzlich, für alle Tage.',
     hilfeTeileTitel: 'Wo sind die anderen Teile?',
+    /* 10.12.2026: Reiter „Produkte“ */
+    reiterOeffnung: 'Öffnung & Hamster',
+    reiterProdukte: 'Produkte',
+    paHinweis: 'Antippen = gibt\'s an diesem Tag nicht. Nochmal antippen = wieder da. Gilt für alle Geräte und alle Rechner.',
+    paNurAus: '🚫 nur gesperrte',
+    paSuche: 'Produkt suchen …',
+    paNeuLaden: '↻ Neu laden',
+    paVerwaistLabel: 'Nicht mehr in der Produktliste (für diesen Tag gespeichert)',
+    hilfeProdukteTitel: 'Was macht der Reiter „Produkte“?',
+    hilfeProdukteText: 'Hier wird für das Datum oben festgelegt, welche Produkte es an diesem Tag nicht gibt — zum Beispiel ein Brot, das an Heiligabend nicht verkauft wird. Antippen sperrt das Produkt (rot, durchgestrichen), nochmal antippen hebt die Sperre auf; gespeichert wird erst mit dem Knopf darunter. An einem gesperrten Tag rechnen Stationen, Schnellrechner, Übersicht, Froster-Inventur und Teigecke für dieses Produkt mit Bedarf 0: Es wird nichts dafür vorproduziert, nichts wird auf andere Tage verschoben, alle anderen Produkte und Tage rechnen wie immer. Eine ausdrücklich eingetragene Bestellung für diesen Tag zählt trotzdem und wird an der Station rot markiert. Die Sperre ändert nichts daran, ob der Tag geöffnet oder geschlossen ist — das steht im Reiter „Öffnung & Hamster“. Wie dort bleiben ungespeicherte Eingaben beim Wechsel des Tages oder des Reiters erhalten (Punkt am Reiter und am Tag). Die Suche findet Teile des Namens, „nur gesperrte“ zeigt nur, was an dem Tag aus ist. Pausierte Produkte stehen blass dabei und lassen sich ebenfalls sperren. Steht für einen Tag noch ein Produkt in der Sperrliste, das es nicht mehr gibt, erscheint es unten im gestrichelten Kasten und lässt sich dort entfernen.',
     hilfeTeileSchnell: 'Diese Seite zeigt den Teil „Schnell (dieses Gerät)". „Tageskontext (global)" und die „Hamster-Konfiguration" liegen seit dem 19.11.2026 als eigene Kacheln im Hub „Konfiguration" (nur Admin).',
     hilfeTeileGlobal: 'Diese Seite zeigt den Teil „Tageskontext (global)". „Schnell (dieses Gerät)" ist die Kachel „Zeitkontext" auf dem Startbildschirm; die „Hamster-Konfiguration" liegt neben dieser Kachel im Hub „Konfiguration".',
     hilfeTeileHamster: 'Diese Seite zeigt die „Hamster-Konfiguration". „Schnell (dieses Gerät)" ist die Kachel „Zeitkontext" auf dem Startbildschirm; „Tageskontext (global)" liegt neben dieser Kachel im Hub „Konfiguration".'
@@ -598,6 +717,26 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     tabBtnHamster: document.getElementById('tabBtnHamster'),
     tabLokal: document.getElementById('tabLokal'),
     tabKontext: document.getElementById('tabKontext'),
+    reiterBtnOeffnung: document.getElementById('reiterBtnOeffnung'),
+    reiterBtnProdukte: document.getElementById('reiterBtnProdukte'),
+    reiterOeffnung: document.getElementById('reiterOeffnung'),
+    reiterProdukte: document.getElementById('reiterProdukte'),
+    reiterPunktOeffnung: document.getElementById('reiterPunktOeffnung'),
+    reiterPunktProdukte: document.getElementById('reiterPunktProdukte'),
+    reiterZahlProdukte: document.getElementById('reiterZahlProdukte'),
+    paTitel: document.getElementById('paTitel'),
+    paZaehler: document.getElementById('paZaehler'),
+    paFehler: document.getElementById('paFehler'),
+    paNeuLadenBtn: document.getElementById('paNeuLadenBtn'),
+    paQuelle: document.getElementById('paQuelle'),
+    paSuche: document.getElementById('paSuche'),
+    paNurAusBtn: document.getElementById('paNurAusBtn'),
+    paKategorien: document.getElementById('paKategorien'),
+    paSpeichernBtn: document.getElementById('paSpeichernBtn'),
+    paAlleSpeichernBtn: document.getElementById('paAlleSpeichernBtn'),
+    paStatus: document.getElementById('paStatus'),
+    paVerwaist: document.getElementById('paVerwaist'),
+    paVerwaistListe: document.getElementById('paVerwaistListe'),
     tabHamster: document.getElementById('tabHamster')
   };
 
@@ -735,6 +874,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
    * beiden Tabs genutzt, rein lesend, braucht deshalb keinen PIN.
    * --------------------------------------------------------- */
   async function ladeStatusFuerDatum(datumStr, ziel) {
+    if (ziel === zielGlobal && ANSICHT === 'global') paZeigeDatum(datumStr);   // 10.12.2026: Reiter „Produkte“ folgt dem gemeinsamen Datum
     ziel.aktuellesDatum = datumStr;
     zeigeBesondersHinweis(ziel.hinweis, datumStr);
     aktualisiereStreifenFuerDatum(datumStr, ziel);
@@ -902,6 +1042,8 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
       zeigeFehlerZeile(ziel.streifenFehler, 'Tage-Reihe nicht geladen: ' + fehlerGrund(fehler));   // 19.11.2026
     }
 
+    if (ziel === zielGlobal && ANSICHT === 'global') await paMarkiereStreifen(ziel, tage);   // 10.12.2026
+
     // Aktiv-Markierung getrennt vom Status-Nachladen, damit sie sofort stimmt
     ziel.streifenContainer.querySelectorAll('.tag-chip').forEach(function (chip) {
       chip.classList.toggle('aktiv', chip.dataset.datum === aktivesDatum);
@@ -911,6 +1053,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
   }
 
   function aktualisiereAlleSpeichernButton(ziel) {
+    if (ziel === zielGlobal && ANSICHT === 'global') paReiterMarken();   // 10.12.2026
     const anzahl = Object.keys(ziel.entwuerfe).length;
     ziel.alleSpeichernBtn.hidden = anzahl === 0;
     ziel.alleSpeichernBtn.textContent = anzahl === 1
@@ -1085,41 +1228,120 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
   /* -----------------------------------------------------------
    * Bereits global geplante Tage (Firestore, ab heute, max. 30)
    * --------------------------------------------------------- */
+  /* 10.12.2026 (Pflicht-Filter, Anweisung §3): Tagesdokumente nur mit Datums-ID
+     (Obergrenze '9999-12-31' — 'aus_…' sortiert dahinter und verbraucht kein Limit),
+     Sperren getrennt über bos_produkte_aus.js gelesen und nach Datum dazugemischt.
+     Waren eine oder beide Abfragen voll (30), endet die Liste am kleineren letzten
+     Datum der vollen Abfragen — sonst fehlten dazwischen Tage still. Fällt eine
+     Abfrage aus, zeigt die Liste die andere und sagt, was fehlt. */
+  const GEPLANT_LIMIT = 30;
   async function ladeGeplanteTage() {
     el.geplantListe.textContent = 'Lade …';
-    try {
-      await window.BOS_AUTH_READY;
-      const heute = heutigesDatumISO();
-      const snap = await window.db.collection('bos_zeitkontext')
+    await window.BOS_AUTH_READY;
+    const heute = heutigesDatumISO();
+    const [tageErg, ausErg] = await Promise.all([
+      window.db.collection('bos_zeitkontext')
         .where(firebase.firestore.FieldPath.documentId(), '>=', heute)
+        .where(firebase.firestore.FieldPath.documentId(), '<=', '9999-12-31')
         .orderBy(firebase.firestore.FieldPath.documentId())
-        .limit(30)
-        .get();
-      if (snap.empty) { el.geplantListe.textContent = 'Noch keine künftigen Tage global gesetzt.'; return; }
-      el.geplantListe.innerHTML = '';
-      snap.forEach(function (doc) {
-        const data = doc.data();
-        const emoji = data.hamsterStufe > 0 ? baueHamsterEmoji(data.hamsterStufe) : '';
-        const zeile = document.createElement('div');
-        zeile.className = 'liste-eintrag';
-        zeile.innerHTML = '<span class="liste-datum">' + doc.id + '</span>' +
-          '<span class="liste-info">' + (data.offen === false ? 'Geschlossen' : 'Geöffnet') +
-          (emoji ? ' · ' + emoji : '') + (data.grund ? ' · ' + data.grund : '') + '</span>';
-        const btn = document.createElement('button');
-        btn.className = 'liste-bearbeiten';
-        btn.type = 'button';
-        btn.textContent = 'Bearbeiten';
-        btn.addEventListener('click', function () {
-          wechsleDatum(doc.id, zielGlobal);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-        zeile.appendChild(btn);
-        el.geplantListe.appendChild(zeile);
+        .limit(GEPLANT_LIMIT)
+        .get()
+        .then(function (snap) { return { snap: snap }; }, function (fehler) { return { fehler: fehler }; }),
+      (ANSICHT === 'global'
+        ? Promise.resolve().then(function () { return paHost().ladeBereich(window.db, heute, '9999-12-31', { limit: GEPLANT_LIMIT }); })
+          .then(function (b) { return { bereich: b }; }, function (fehler) { return { fehler: fehler }; })
+        : Promise.resolve({ bereich: null }))
+    ]);
+    const tage = {};   // datum → { daten?, aus? }
+    let tageVoll = false;
+    if (tageErg.snap) {
+      let n = 0;
+      tageErg.snap.forEach(function (doc) {
+        n++;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(doc.id)) return;   // Gegenprobe: nie ein aus_-Dokument als eigener Tag
+        (tage[doc.id] = tage[doc.id] || {}).daten = doc.data();
       });
-    } catch (fehler) {
-      console.warn('Geplante Tage konnten nicht geladen werden (evtl. fehlender Firestore-Index beim allerersten Aufruf — Link erscheint dann in der Konsole):', fehler);
-      el.geplantListe.textContent = 'Konnte nicht geladen werden: ' + fehlerGrund(fehler);   // 19.11.2026: mit Grund
+      tageVoll = n >= GEPLANT_LIMIT;
     }
+    if (ausErg.bereich) {
+      Object.keys(ausErg.bereich.tage).forEach(function (d) {
+        const n = paZaehle(ausErg.bereich.tage[d]);
+        const unbekannt = ausErg.bereich.tage[d].length - n;
+        const e = (tage[d] = tage[d] || {});
+        e.aus = n; e.unbekannt = unbekannt;
+      });
+    }
+    let daten = Object.keys(tage).sort();
+    const grenzen = [];
+    if (tageVoll && tageErg.snap) { let letztes = null; tageErg.snap.forEach(function (doc) { letztes = doc.id; }); grenzen.push(letztes); }
+    if (ausErg.bereich && ausErg.bereich.voll) { const a = Object.keys(ausErg.bereich.tage).sort(); if (a.length) grenzen.push(a[a.length - 1]); }
+    if (grenzen.length) { const g = grenzen.sort()[0]; daten = daten.filter(function (d) { return d <= g; }); }
+    daten = daten.slice(0, GEPLANT_LIMIT);
+
+    el.geplantListe.innerHTML = '';
+    const fehlerTexte = [];
+    if (tageErg.fehler) {
+      console.warn('Geplante Tage konnten nicht geladen werden (evtl. fehlender Firestore-Index beim allerersten Aufruf — Link erscheint dann in der Konsole):', tageErg.fehler);
+      fehlerTexte.push('Tage (geöffnet/Hamster) konnten nicht geladen werden: ' + fehlerGrund(tageErg.fehler));   // 19.11.2026: mit Grund
+    }
+    if (ausErg.fehler) {
+      console.warn('Sperren für die Liste nicht geladen:', ausErg.fehler);
+      fehlerTexte.push(paFehlerText(ausErg.fehler));
+    }
+    fehlerTexte.forEach(function (text) {
+      const z = document.createElement('div');
+      z.className = 'fehler-zeile';
+      z.setAttribute('role', 'alert');
+      z.textContent = '⚠ ' + text;
+      el.geplantListe.appendChild(z);
+    });
+    if (!daten.length) {
+      if (!fehlerTexte.length) el.geplantListe.textContent = 'Noch keine künftigen Tage global gesetzt.';
+      return;
+    }
+    daten.forEach(function (datum) {
+      const eintrag = tage[datum];
+      const data = eintrag.daten;
+      const zeile = document.createElement('div');
+      zeile.className = 'liste-eintrag';
+      const info = document.createElement('span');
+      info.className = 'liste-info';
+      const teile = [];
+      if (data) {
+        const emoji = data.hamsterStufe > 0 ? baueHamsterEmoji(data.hamsterStufe) : '';
+        teile.push(document.createTextNode((data.offen === false ? 'Geschlossen' : 'Geöffnet') + (emoji ? ' · ' + emoji : '')));
+      }
+      if (eintrag.unbekannt) {   // nur verwaiste Schlüssel: trotzdem sichtbar, nicht still weg
+        if (teile.length) teile.push(document.createTextNode(' · '));
+        teile.push(document.createTextNode(eintrag.unbekannt + ' unbekannte' + (eintrag.unbekannt === 1 ? 's Produkt' : ' Produkte') + ' gesperrt'));
+      }
+      if (eintrag.aus) {
+        if (teile.length) teile.push(document.createTextNode(' · '));
+        const a = document.createElement('span');
+        a.className = 'liste-aus';
+        a.textContent = eintrag.aus + (eintrag.aus === 1 ? ' Produkt aus' : ' Produkte aus');
+        teile.push(a);
+        if (!data) teile.push(document.createTextNode(' (sonst wie immer)'));
+      }
+      if (data && data.grund) teile.push(document.createTextNode(' · ' + data.grund));
+      teile.forEach(function (t) { info.appendChild(t); });
+      const datumEl = document.createElement('span');
+      datumEl.className = 'liste-datum';
+      datumEl.textContent = datum;
+      zeile.appendChild(datumEl);
+      zeile.appendChild(info);
+      const btn = document.createElement('button');
+      btn.className = 'liste-bearbeiten';
+      btn.type = 'button';
+      btn.textContent = 'Bearbeiten';
+      btn.addEventListener('click', function () {
+        if ((eintrag.aus || eintrag.unbekannt) && !data) paWechsleReiter('produkte');
+        wechsleDatum(datum, zielGlobal);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      zeile.appendChild(btn);
+      el.geplantListe.appendChild(zeile);
+    });
   }
 
   function baueHamsterEmoji(stufe) {
@@ -1223,7 +1445,392 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
    * Firestore-Teile hängen an BOS_AUTH_READY, alles andere ist ab
    * dem ersten Frame nutzbar.
    * --------------------------------------------------------- */
+  /* ===========================================================
+   * 10.12.2026 — Reiter „Produkte“: gibt's an diesem Tag nicht
+   * Nur Ansicht global. Entwürfe je Datum wie im ersten Reiter.
+   * Gespeichert wird über BOS_PRODUKTE_AUS.setze() in das eigene
+   * Dokument aus_JJJJ-MM-TT — nie ins Tagesdokument (Feiertag-öffnen-
+   * Falle, bos_zeitkontext.js Z. 145). Solange der gespeicherte Stand
+   * eines Tages nicht gelesen ist, lässt sich nichts antippen: sonst
+   * würde Speichern eine unbekannte Liste überschreiben.
+   * =========================================================== */
+  const pa = {
+    reiter: 'oeffnung',
+    datum: null,
+    produkte: null, produkteFehler: null, produkteHinweis: '',
+    gespeichert: {},   // datum → [keys] (gelesen)
+    ladeFehler: {},    // datum → Fehler
+    laedt: {},         // datum → true
+    entwuerfe: {},     // datum → [keys] (weicht vom gespeicherten ab)
+    aufgeklappt: {},   // kategorie → true/false (vom Nutzer)
+    suche: '', nurAus: false, speichertGerade: false
+  };
+  const PA_OHNE_KAT = 'Ohne Kategorie';
+
+  /* Zählen nur, was es in der Produktliste gibt (verwaiste Schlüssel stehen getrennt) —
+     solange die Liste nicht geladen ist, zählt alles. */
+  function paZaehle(liste) {
+    if (!liste) return 0;
+    if (!pa.produkte) return liste.length;
+    const bekannt = {}; pa.produkte.forEach(function (p) { bekannt[p.legacyKey] = true; });
+    return liste.filter(function (k) { return bekannt[k]; }).length;
+  }
+  function paGleich(a, b) { return a.length === b.length && a.every(function (k, i) { return k === b[i]; }); }
+  function paAktuell(datum) {
+    if (pa.entwuerfe[datum]) return pa.entwuerfe[datum];
+    return pa.gespeichert[datum] || null;
+  }
+  function paDatumText(datum) {
+    return wochentagKurz(datum) + ' ' + datum.slice(8, 10) + '.' + datum.slice(5, 7) + '.' + datum.slice(0, 4);
+  }
+  function paProfilName() {
+    const launcherState = JSON.parse(localStorage.getItem('bos_launcher_state_v2') || 'null');
+    const activeId = launcherState && launcherState.activeProfileId;
+    const profil = (window.BOS_PROFILES || []).find(function (p) { return p.id === activeId; });
+    return profil ? profil.name : (activeId || '');
+  }
+
+  function paWechsleReiter(name) {
+    pa.reiter = name;
+    const produkte = name === 'produkte';
+    el.reiterBtnOeffnung.classList.toggle('aktiv', !produkte);
+    el.reiterBtnProdukte.classList.toggle('aktiv', produkte);
+    el.reiterBtnOeffnung.setAttribute('aria-selected', String(!produkte));
+    el.reiterBtnProdukte.setAttribute('aria-selected', String(produkte));
+    el.reiterOeffnung.hidden = produkte;
+    el.reiterProdukte.hidden = !produkte;
+    /* Eingaben gehen beim Wechsel nicht verloren: der erste Reiter wird als Entwurf
+       gemerkt (gleicher Weg wie beim Tageswechsel), der zweite hält seine ohnehin. */
+    if (zielGlobal.geladenerStand && zielGlobal.geladenerStand.datum === zielGlobal.aktuellesDatum) erfasseEntwurfFallsGeaendert(zielGlobal);
+    paReiterMarken();
+    renderStreifen(zielGlobal);
+    if (produkte) paRender();
+  }
+
+  function paReiterMarken() {
+    if (ANSICHT !== 'global') return;
+    const ersterOffen = Object.keys(zielGlobal.entwuerfe).length > 0;
+    el.reiterPunktOeffnung.hidden = !ersterOffen;
+    el.reiterPunktProdukte.hidden = Object.keys(pa.entwuerfe).length === 0;
+    const n = pa.datum ? paZaehle(paAktuell(pa.datum)) : 0;
+    el.reiterZahlProdukte.hidden = !n;
+    el.reiterZahlProdukte.textContent = n ? n + ' aus' : '';
+  }
+
+  /* Lade-Datei da? Fehlt sie (alte Fassung im Gerät), ein Fehler mit Klartext —
+     nie stilles „nichts gesperrt“ und nie ein Absturz beim Anzeigen. */
+  function paHost() {
+    const A = window.BOS_PRODUKTE_AUS;
+    if (!A || !A.kann || !A.kann.bereich) throw new Error('bos_produkte_aus.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?)');
+    return A;
+  }
+  function paFehlerText(fehler) {
+    const A = window.BOS_PRODUKTE_AUS;
+    return A && typeof A.fehlerText === 'function' ? A.fehlerText(fehler) : 'Sperren konnten nicht geladen werden: ' + ((fehler && fehler.message) || String(fehler));
+  }
+  async function paLadeTag(datum, frisch) {
+    if (pa.laedt[datum]) return;
+    if (!frisch && pa.gespeichert[datum]) return;
+    pa.laedt[datum] = true;
+    delete pa.ladeFehler[datum];
+    if (datum === pa.datum) paRender();
+    try {
+      await window.BOS_AUTH_READY;
+      const b = await paHost().ladeBereich(window.db, datum, datum);
+      pa.gespeichert[datum] = (b.tage[datum] || []).slice();
+      if (b.warnungen.length) pa.ladeFehler[datum] = { meldung: b.warnungen.join(' '), nurWarnung: true };
+      const e = pa.entwuerfe[datum];
+      if (e && paGleich(e, pa.gespeichert[datum])) delete pa.entwuerfe[datum];
+    } catch (fehler) {
+      console.warn('Sperren für ' + datum + ' nicht lesbar:', fehler);
+      pa.ladeFehler[datum] = fehler;
+    }
+    delete pa.laedt[datum];
+    if (datum === pa.datum) paRender();
+    paReiterMarken();
+  }
+
+  function paZeigeDatum(datum) {
+    pa.datum = datum;
+    el.paStatus.textContent = '';
+    paLadeTag(datum, false);
+    paRender();
+  }
+
+  async function paLadeProdukte(frisch) {
+    pa.produkteFehler = null;
+    try {
+      await window.BOS_AUTH_READY;
+      const e = await window.BOS_PRODUKTE.lade({ sicht: 'aktive', frisch: !!frisch });
+      pa.produkte = e.liste || [];
+      pa.produkteHinweis = window.BOS_PRODUKTE.hinweisText(e) || '';
+      if (e.warnungen && e.warnungen.length) console.warn('Produktliste:', e.warnungen);
+    } catch (fehler) {
+      console.warn('Produktliste nicht geladen:', fehler);
+      pa.produkteFehler = fehler;
+    }
+    paRender();
+  }
+
+  function paKategorien() {
+    const kats = (window.BOS_PRODUKTE_ANLEGEN && window.BOS_PRODUKTE_ANLEGEN.KATEGORIEN) ? window.BOS_PRODUKTE_ANLEGEN.KATEGORIEN.slice() : [];
+    const gruppen = {};
+    (pa.produkte || []).forEach(function (p) {
+      const k = kats.indexOf(p.kategorie) >= 0 ? p.kategorie : PA_OHNE_KAT;
+      (gruppen[k] = gruppen[k] || []).push(p);
+    });
+    if (gruppen[PA_OHNE_KAT]) kats.push(PA_OHNE_KAT);
+    return kats.filter(function (k) { return gruppen[k]; }).map(function (k) { return { name: k, produkte: gruppen[k] }; });
+  }
+
+  function paToggle(key) {
+    const datum = pa.datum;
+    const basis = pa.gespeichert[datum];
+    if (!basis || pa.laedt[datum] || pa.speichertGerade) return;
+    const jetzt = (paAktuell(datum) || []).slice();
+    const i = jetzt.indexOf(key);
+    if (i >= 0) jetzt.splice(i, 1); else jetzt.push(key);
+    jetzt.sort();
+    if (paGleich(jetzt, basis)) delete pa.entwuerfe[datum]; else pa.entwuerfe[datum] = jetzt;
+    el.paStatus.textContent = '';
+    paRender();
+    paReiterMarken();
+    renderStreifen(zielGlobal);
+  }
+
+  function paRender() {
+    if (ANSICHT !== 'global') return;
+    const datum = pa.datum;
+    el.paSuche.placeholder = t('paSuche');
+    el.paNurAusBtn.setAttribute('aria-pressed', String(pa.nurAus));
+    if (!datum) return;
+    el.paTitel.textContent = 'Produkte am ' + paDatumText(datum);
+
+    const basis = pa.gespeichert[datum];
+    const fehlerTag = pa.ladeFehler[datum];
+    const bereit = !!basis && !pa.laedt[datum];
+    const aktuell = paAktuell(datum) || [];
+    const ausSet = {}; aktuell.forEach(function (k) { ausSet[k] = true; });
+    const basisSet = {}; (basis || []).forEach(function (k) { basisSet[k] = true; });
+
+    // Fehlerzeile: Sperren des Tages / Produktliste
+    const fehlerTexte = [];
+    if (fehlerTag && !fehlerTag.nurWarnung) fehlerTexte.push(paFehlerText(fehlerTag) + ' — Antippen gesperrt, bis der Stand gelesen ist.');
+    if (fehlerTag && fehlerTag.nurWarnung) fehlerTexte.push('Hinweis: ' + fehlerTag.meldung);
+    if (pa.produkteFehler) fehlerTexte.push('Produktliste nicht geladen: ' + window.BOS_PRODUKTE.fehlerText(pa.produkteFehler));
+    zeigeFehlerZeile(el.paFehler, fehlerTexte.join(' · '));
+    el.paNeuLadenBtn.hidden = !((fehlerTag && !fehlerTag.nurWarnung) || pa.produkteFehler);
+    el.paQuelle.hidden = !pa.produkteHinweis;
+    el.paQuelle.textContent = pa.produkteHinweis;
+
+    // Zähler
+    const bekannt = {};
+    (pa.produkte || []).forEach(function (p) { bekannt[p.legacyKey] = true; });
+    const anzahlAus = aktuell.filter(function (k) { return bekannt[k]; }).length;
+    const gesamt = (pa.produkte || []).length;
+    el.paZaehler.innerHTML = '';
+    if (pa.laedt[datum] && !basis) el.paZaehler.textContent = 'Lade …';
+    else if (pa.produkte) {
+      const b = document.createElement('b'); b.textContent = anzahlAus + ' gibt\'s nicht';
+      el.paZaehler.appendChild(b);
+      el.paZaehler.appendChild(document.createTextNode(' · ' + (gesamt - anzahlAus) + ' da'));
+    }
+
+    // Kategorien mit Chips
+    el.paKategorien.innerHTML = '';
+    if (!pa.produkte) {
+      if (!pa.produkteFehler) el.paKategorien.innerHTML = '<div class="pa-leer">Lade Produktliste …</div>';
+    } else if (!pa.produkte.length) {
+      el.paKategorien.innerHTML = '<div class="pa-leer">Die Produktliste ist leer.</div>';
+    } else {
+      const suche = pa.suche.trim().toLowerCase();
+      let sichtbarGesamt = 0;
+      paKategorien().forEach(function (kat) {
+        const ausInKat = kat.produkte.filter(function (p) { return ausSet[p.legacyKey]; }).length;
+        const zeigen = kat.produkte.filter(function (p) {
+          if (pa.nurAus && !ausSet[p.legacyKey]) return false;
+          if (suche && String(p.name || p.legacyKey).toLowerCase().indexOf(suche) < 0) return false;
+          return true;
+        });
+        if ((suche || pa.nurAus) && !zeigen.length) return;
+        sichtbarGesamt += zeigen.length;
+        const offen = (suche || pa.nurAus) ? true
+          : (pa.aufgeklappt[kat.name] !== undefined ? pa.aufgeklappt[kat.name] : ausInKat > 0);
+        const box = document.createElement('div');
+        box.className = 'pa-kat';
+        const kopf = document.createElement('button');
+        kopf.type = 'button';
+        kopf.className = 'pa-kat-kopf';
+        kopf.setAttribute('aria-expanded', String(offen));
+        const name = document.createElement('span');
+        name.textContent = kat.name;
+        const zahl = document.createElement('span');
+        zahl.className = 'pa-kat-zahl';
+        if (ausInKat) { const bb = document.createElement('b'); bb.textContent = ausInKat + ' aus'; zahl.appendChild(bb); zahl.appendChild(document.createTextNode(' / ' + kat.produkte.length)); }
+        else zahl.textContent = String(kat.produkte.length);
+        const pfeil = document.createElement('span');
+        pfeil.className = 'pa-kat-pfeil';
+        pfeil.textContent = offen ? '▾' : '▸';
+        zahl.appendChild(pfeil);
+        kopf.appendChild(name); kopf.appendChild(zahl);
+        kopf.addEventListener('click', function () {
+          if (suche || pa.nurAus) return;
+          pa.aufgeklappt[kat.name] = !offen;
+          paRender();
+        });
+        box.appendChild(kopf);
+        if (offen) {
+          const chips = document.createElement('div');
+          chips.className = 'pa-chips';
+          zeigen.forEach(function (p) {
+            const key = p.legacyKey;
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'pa-chip' + (ausSet[key] ? ' aus' : '') + (p.pausiert ? ' pausiert' : '') +
+              (!!ausSet[key] !== !!basisSet[key] ? ' neu' : '');
+            chip.setAttribute('aria-pressed', String(!!ausSet[key]));
+            chip.dataset.key = key;
+            const voll = String(p.name || key);
+            chip.title = voll + (ausSet[key] ? ' — gibt\'s an diesem Tag nicht' : '') + (p.pausiert ? ' (pausiert)' : '');
+            const n = document.createElement('span');
+            n.className = 'pa-name';
+            n.textContent = (ausSet[key] ? '🚫 ' : '') + voll;
+            chip.appendChild(n);
+            if (p.pausiert) { const sm = document.createElement('small'); sm.textContent = 'pausiert'; chip.appendChild(sm); }
+            chip.disabled = !bereit || pa.speichertGerade;
+            chip.addEventListener('click', function () { paToggle(key); });
+            chips.appendChild(chip);
+          });
+          box.appendChild(chips);
+        }
+        el.paKategorien.appendChild(box);
+      });
+      if (!sichtbarGesamt && (suche || pa.nurAus)) {
+        const leer = document.createElement('div');
+        leer.className = 'pa-leer';
+        leer.textContent = pa.nurAus && !suche ? 'An diesem Tag ist nichts gesperrt.' : 'Kein Produkt passt zur Suche.';
+        el.paKategorien.appendChild(leer);
+      }
+    }
+
+    // Verwaiste Einträge: gespeichert/Entwurf, aber nicht (mehr) in der Produktliste
+    el.paVerwaistListe.innerHTML = '';
+    const verwaist = pa.produkte ? aktuell.filter(function (k) { return !bekannt[k]; }) : [];
+    el.paVerwaist.hidden = !verwaist.length;
+    verwaist.forEach(function (key) {
+      const z = document.createElement('div');
+      z.className = 'liste-eintrag';
+      const n = document.createElement('span');
+      n.className = 'liste-info';
+      n.textContent = '„' + key + '“ — gelöscht oder unbekannt';
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pa-klein-btn'; b.textContent = 'Entfernen';
+      b.disabled = !bereit || pa.speichertGerade;
+      b.addEventListener('click', function () { paToggle(key); });
+      z.appendChild(n); z.appendChild(b);
+      el.paVerwaistListe.appendChild(z);
+    });
+
+    // Speichern-Knöpfe
+    const entwurf = !!pa.entwuerfe[datum];
+    el.paSpeichernBtn.textContent = 'Produkte für ' + paDatumText(datum).slice(0, 9) + ' speichern';
+    el.paSpeichernBtn.disabled = !bereit || !entwurf || pa.speichertGerade;
+    const anzahlTage = Object.keys(pa.entwuerfe).length;
+    el.paAlleSpeichernBtn.hidden = anzahlTage < 2;
+    el.paAlleSpeichernBtn.textContent = '✓ Produkte für ' + anzahlTage + ' ungespeicherte Tage speichern';
+    el.paAlleSpeichernBtn.disabled = pa.speichertGerade;
+  }
+
+  async function paSpeichere(daten) {
+    if (!daten.length || pa.speichertGerade) return;
+    pa.speichertGerade = true;
+    el.paStatus.textContent = 'Speichere …';
+    paRender();
+    let ok = 0; const fehlerTexte = [];
+    const von = paProfilName();
+    for (const datum of daten) {
+      const liste = pa.entwuerfe[datum];
+      if (!liste) continue;
+      try {
+        const erg = await paHost().setze(window.db, datum, liste, von);
+        pa.gespeichert[datum] = erg.aus.slice();
+        delete pa.entwuerfe[datum];
+        ok++;
+      } catch (fehler) {
+        console.error('Sperren für ' + datum + ' nicht gespeichert:', fehler);
+        fehlerTexte.push(datum + ': ' + (fehler.meldung || fehler.message) + (fehler.original ? ' (' + fehler.original + ')' : ''));
+      }
+    }
+    pa.speichertGerade = false;
+    el.paStatus.textContent = fehlerTexte.length
+      ? '⚠ ' + ok + ' von ' + daten.length + ' gespeichert — ' + fehlerTexte.join(' · ')
+      : '✓ Gespeichert' + (daten.length > 1 ? ' (' + ok + ' Tage)' : ' für ' + daten[0]);
+    paRender();
+    paReiterMarken();
+    renderStreifen(zielGlobal);
+    ladeGeplanteTage();
+  }
+
+  /* Tage-Reihe: kleine Marke „🚫 n“ und Entwurf-Punkt für Produkt-Entwürfe.
+     Eine Abfrage für die ganze Reihe; Fehler unter der Reihe, nie still. */
+  async function paMarkiereStreifen(ziel, tage) {
+    if (!tage.length) return;
+    const sortiert = tage.slice().sort();
+    let bereich = null;
+    try {
+      bereich = await paHost().ladeBereich(window.db, sortiert[0], sortiert[sortiert.length - 1]);
+    } catch (fehler) {
+      const alt = ziel.streifenFehler.hidden ? '' : ziel.streifenFehler.textContent + ' · ';
+      zeigeFehlerZeile(ziel.streifenFehler, alt + paFehlerText(fehler));
+    }
+    tage.forEach(function (datumStr) {
+      const chip = ziel.streifenContainer.querySelector('.tag-chip[data-datum="' + datumStr + '"]');
+      if (!chip) return;
+      const alt = chip.querySelector('.tag-chip-aus');
+      if (alt) alt.remove();
+      const entwurf = pa.entwuerfe[datumStr];
+      const n = paZaehle(entwurf || (bereich ? (bereich.tage[datumStr] || []) : []));
+      if (bereich && !pa.entwuerfe[datumStr] && !pa.laedt[datumStr]) pa.gespeichert[datumStr] = pa.gespeichert[datumStr] || (bereich.tage[datumStr] || []).slice();
+      if (n) {
+        const m = document.createElement('span');
+        m.className = 'tag-chip-aus';
+        m.textContent = '🚫 ' + n;
+        m.title = n + (n === 1 ? ' Produkt' : ' Produkte') + ' gibt\'s an diesem Tag nicht';
+        const punkt = chip.querySelector('.tag-chip-punkt');
+        if (punkt && punkt.nextSibling) chip.insertBefore(m, punkt.nextSibling); else chip.appendChild(m);
+      }
+      if (entwurf && !chip.classList.contains('entwurf')) {
+        chip.classList.add('entwurf');
+        const marke = document.createElement('span');
+        marke.className = 'tag-chip-entwurf-marke';
+        marke.textContent = '●';
+        chip.appendChild(marke);
+      }
+    });
+  }
+
+  if (ANSICHT === 'global') {
+    el.reiterBtnOeffnung.addEventListener('click', function () { paWechsleReiter('oeffnung'); });
+    el.reiterBtnProdukte.addEventListener('click', function () { paWechsleReiter('produkte'); });
+    el.paSuche.addEventListener('input', function () { pa.suche = el.paSuche.value; paRender(); });
+    el.paNurAusBtn.addEventListener('click', function () { pa.nurAus = !pa.nurAus; paRender(); });
+    el.paSpeichernBtn.addEventListener('click', function () { if (pa.datum) paSpeichere([pa.datum]); });
+    el.paAlleSpeichernBtn.addEventListener('click', function () { paSpeichere(Object.keys(pa.entwuerfe).sort()); });
+    el.paNeuLadenBtn.addEventListener('click', function () {
+      if (pa.produkteFehler) paLadeProdukte(true);
+      if (pa.datum && pa.ladeFehler[pa.datum]) paLadeTag(pa.datum, true);
+    });
+    /* Verlassen mit offenen Entwürfen (beide Reiter) fragt nach — bos_ungespeichert.js */
+    if (window.BOS_UNGESPEICHERT) {
+      window.BOS_UNGESPEICHERT.melde(function () {
+        if (zielGlobal.geladenerStand && zielGlobal.geladenerStand.datum === zielGlobal.aktuellesDatum) erfasseEntwurfFallsGeaendert(zielGlobal);
+        return Object.keys(zielGlobal.entwuerfe).length > 0 || Object.keys(pa.entwuerfe).length > 0;
+      }, { laeuft: function () { return pa.speichertGerade; } });
+    }
+  }
+
   async function init() {
+    if (ANSICHT === 'global') paLadeProdukte(false).then(function () { ladeGeplanteTage(); });   // 10.12.2026: Liste zählt dann nur bekannte Produkte
     const heute = heutigesDatumISO();
     el.datumInput.value = heute;
     el.datumInputLokal.value = heute;
@@ -1247,7 +1854,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
 
     ladeStatusFuerDatum(heute, zielGlobal);
     ladeStatusFuerDatum(heute, zielLokal);
-    ladeGeplanteTage();
+    if (ANSICHT !== 'global') ladeGeplanteTage();   // 10.12.2026: global → nach der Produktliste
   }
 
   init();

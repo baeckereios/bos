@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
+<!-- 2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1; Freigabe allgemeiner KC 10.12. 00:35, Auflagen B/E): Sperren aus ../bos_produkte_aus.js (ein Bereich heute…+17, eine Abfrage) gehen als ausTage an die Kette (BOS_KETTE.kann.ausTage als Versionsschutz). Karte: rote Zeile „🚫 Gibt's nicht: ⟨Tage⟩ — Bedarf dort 0“ (mit „außer Bestellungen“, wenn es eine gibt), Kette „🚫 gibt's nicht“ (mit „· Bestellung n“ und der Zahl), Produktionstag-Knopf mit kleinem 🚫 (bleibt bedienbar, Ulf 20:48), Bestellung am gesperrten Tag rot markiert (zählt weiter), Fehlmenge-Feld entfällt, wenn es das Produkt morgen nicht gibt (wirksame Fehlmenge 0). Sperren nicht lesbar → Hinweis oben mit Grund und „Neu laden“, gerechnet ohne Sperren, Einreichen gesperrt. Hilfetext neu. zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md -->
 <!-- 2026-11-09 · 07:09 · Aufträge (Produktionsplaner Schritt 4, Go Kontroll-Chat 09.11., 06:32): Bestellung aus einem Auftrag mit mehreren Positionen zeigt „aus Auftrag ⟨Notiz⟩ (n Positionen) → Bestellungen“. Die Zahl kommt aus zwei eigenen Live-Abfragen (type produktionsplan_bestellung bzw. produktionsplan_bestellung_sonstiges, datum in derselben Spanne, ohne Station) — die Abfrage der Station für die Rechnung bleibt unverändert, ihre Daten fließen nicht in die Rechnung; ein Fehler dort wird am Block angezeigt und sperrt nichts. „+ Bestellung“ schreibt auftragId (doc().id) und pos 0 mit; Feld „Menge (Bl.)“. Löschen an der Station löscht nur diese Position. Hilfetext. SESSION_2026-11-09_PRODUKTIONSPLANER_AUFTRAEGE_BAU.md -->
 <!-- 2026-11-08 · 17:58 · Planung gegen die Inventur (Produktionsplaner Schritt 3, Go Kontroll-Chat 08.11., 17:31): Bedarf über ./plan_pruefung.js BOS_PLAN_PRUEFUNG.ladeBedarf (wörtliche Kopie von einstellungenFuer + pruefeWochenbedarf, eine Stelle für Station und Prüfung; Vergleich alt/neu in vergleich_bedarf.js). Zählungen EINMAL je Seite über BOS_FROSTER.holeZaehlDokumente + zaehlungAusDokumenten (statt holeBestand je Produkt; Zufallsvergleich vergleich_zaehlung.js), an holeBestandMitProduktion weitergegeben. Neu an der Karte (4.4): „Gezählt ⟨Di 20:00⟩, da war die Vorbereitung für ⟨Gruppe⟩ noch nicht fertig. Ist die Ware für ⟨Tag⟩ schon raus, ist der Bestand zu hoch — bitte neu zählen oder Bestand von Hand eintragen.“ — nur Hinweis, keine Korrektur; nicht bei Bestand von Hand. Hilfetext „Bestand“ ein Satz. SESSION_2026-11-08_PRODUKTIONSPLANER_PRUEFUNG_INVENTUR_BAU.md -->
 <!-- 2026-11-08 · 17:05 · Nacharbeit Schritt 2 (Kontroll-Chat 08.11., 16:57): „Neu laden“ (Doppel-Prüfung) und „Laden“ (spät angekommene Einreichung) ersetzen nur noch den Planungsstand; Froster-Antwort, Fehlmenge und Bestand (auch von Hand) bleiben. Knopftext „… deine Planungsänderungen gehen verloren (Bestand und Fehlmenge bleiben)“. Vergleichsstand für den Ungespeichert-Schutz aus planungsAbdruck() wie frisch geöffnet (abdruckWieGeoeffnet): stehen gebliebene Fehlmenge oder Hand-Bestand gelten als nicht eingereicht. Hilfetext „Zwei planen gleichzeitig“ angepasst. SESSION_2026-11-08_PRODUKTIONSPLANER_LETZTER_STAND_BAU.md -->
@@ -90,6 +91,16 @@
   .day-btn.on .db-date { opacity:0.8; color:var(--bos-amber); }
   .day-btn.disabled { opacity:0.22; cursor:not-allowed; }
   .day-btn.ist-zu { opacity:0.35; }
+  /* 10.12.2026: gibt's nicht */
+  .day-btn { position:relative; }
+  .day-btn .db-aus { position:absolute; top:2px; right:3px; font-size:0.6rem; line-height:1; }
+  .aus-band { margin:0 12px 10px; padding:8px 10px; border-radius:10px; border:1.5px solid var(--bos-red); background:color-mix(in srgb, var(--bos-red) 12%, transparent); font-family:var(--bos-font-label); font-weight:800; font-size:.76rem; color:var(--bos-text); line-height:1.35; }
+  .aus-band b { color:var(--bos-red); }
+  .aus-band .leise { display:block; font-weight:600; color:var(--bos-text-dim); font-size:.68rem; margin-top:2px; }
+  .fehlmenge-aus { margin:0 12px 10px; padding:7px 10px; border:1px dashed var(--bos-border-strong); border-radius:12px; font-family:var(--bos-font-label); font-weight:700; font-size:.74rem; color:var(--bos-text-dim); }
+  .chain-row.row-aus { background:color-mix(in srgb, var(--bos-red) 8%, transparent); }
+  .cr-aus { font-family:var(--bos-font-label); font-weight:900; font-size:.66rem; color:var(--bos-red); white-space:nowrap; }
+  .bst-marke.gibtsnicht { color:var(--bos-red); border:1px solid var(--bos-red); }
   .day-btn:not(.disabled):active { transform:scale(0.88); }
 
   .ziel-row { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
@@ -273,6 +284,7 @@
 <script src="../bos_verbrauch_durchschnitt.js"></script>
 <script src="../bos_hamster.js"></script>
 <script src="../bos_produktionskette.js"></script>
+<script src="../bos_produkte_aus.js"></script>   <!-- NEU 10.12.2026: Sperren „gibt's nicht“ (nach bos_firebase_config.js) -->
 <script src="../bos_froster.js"></script>
 <script src="plan_tage.js"></script>
 <script src="bestell_regeln.js"></script>   <!-- NEU 08.11.2026: Regeln der Bestellliste (eine Rechenstelle für Station, Übersicht, Bestellungen, Froster-Ziele) -->
@@ -499,6 +511,31 @@ var DATEN = {};
 // Offset 16 (So der Folgewoche) reichen — 17 lässt denselben 1-Tag-Puffer
 // wie vorher. Ersetzt die alte wochenconfigMap.
 var TAGESTYPEN = {};
+// 10.12.2026: Sperren „gibt's nicht“ (bos_produkte_aus.js). bereich null = nicht geladen →
+// gerechnet ohne Sperren, Hinweis oben, Einreichen gesperrt (Anweisung §3, Ulf 20:48 „Ja“).
+var AUS_TAGE = 17;   // wie ermittleTagesTypen(db, heute, 17)
+var AUS_STAND = { bereich: null, fehler: null, laeuft: false };
+function ladeSperren(db) {
+  AUS_STAND.laeuft = true;
+  var bis = new Date(heute); bis.setDate(heute.getDate() + AUS_TAGE);
+  return window.BOS_PRODUKTE_AUS.ladeBereich(db, heute, bis).then(function (b) {
+    AUS_STAND = { bereich: b, fehler: null, laeuft: false };
+    if (b.warnungen.length) console.warn('[Stationsseite] Sperren:', b.warnungen);
+  }, function (e) {
+    console.warn('[Stationsseite] Sperren nicht geladen:', e);
+    AUS_STAND = { bereich: null, fehler: window.BOS_PRODUKTE_AUS.fehlerText(e), laeuft: false };
+  });
+}
+function sperrenNochmal() {
+  if (AUS_STAND.laeuft) return;
+  AUS_STAND.laeuft = true; renderSeitenHinweise();
+  ladeSperren(window.db).then(function () { recalcAll(); renderSeitenHinweise(); });
+}
+// { offset: true } für die Kette; ohne geladene Sperren {} (Hinweis oben sagt das).
+function ausTageVon(bosId) {
+  return AUS_STAND.bereich ? window.BOS_PRODUKTE_AUS.ausTageFuer(AUS_STAND.bereich, bosId, heute, AUS_TAGE) : {};
+}
+function istAusAm(bosId, off) { return off >= 1 && off <= AUS_TAGE && ausTageVon(bosId)[off] === true; }
 // 15.10.2026 (#63): Kein Datentopf je Seite mehr. Jedes Produkt hat seine
 // Quelle (BOS_PRODUKTE.bedarfsQuelle: 'richtwert' | 'offiziell' | 'manuell',
 // ohne Feld 'manuell' = die bisherige Voreinstellung dieser Seite). Je Produkt
@@ -602,6 +639,13 @@ window.addEventListener('load', async function() {
   if (!window.BOS_KETTE.kann || !window.BOS_KETTE.kann.zusatzBedarf) {
     setStatus('error', '⚠ Rechen-Modul veraltet');
     zeigeProduktFehler('Rechen-Modul veraltet (bos_produktionskette.js kennt keine Bestellungen) — Seite neu laden (neue Fassung noch nicht online?). Hilft das nicht: Ulf Bescheid sagen.');
+    return;
+  }
+  // 10.12.2026: ebenso für „gibt's nicht“ — eine Kette ohne kann.ausTage würde die Sperren still ignorieren.
+  // Steht NACH der Prüfung auf Bestellungen: eine ganz alte Kette meldet weiter deren Text.
+  if (!window.BOS_PRODUKTE_AUS || !window.BOS_KETTE.kann.ausTage) {
+    setStatus('error', '⚠ Rechen-Modul veraltet');
+    zeigeProduktFehler((!window.BOS_PRODUKTE_AUS ? 'bos_produkte_aus.js ist nicht geladen' : 'bos_produktionskette.js kennt „gibt\'s nicht“ noch nicht') + ' — Seite neu laden (neue Fassung noch nicht online?). Hilft das nicht: Ulf Bescheid sagen.');
     return;
   }
   if (!BR) {
@@ -733,6 +777,7 @@ window.addEventListener('load', async function() {
     ladeVorgaenge.push(
       window.BOS_KETTE.ermittleTagesTypen(db, heute, 17).then(function(tt){ TAGESTYPEN = tt; })
     );
+    ladeVorgaenge.push(ladeSperren(db));   // 10.12.2026: fängt seinen Fehler selbst, Hinweis oben
     // 08.11.2026: Bestellungen (live) und die eigenen Einreichungen für die Kennzeichen.
     // Beide fangen ihre Fehler selbst und zeigen sie an — kein Abbruch der Seite.
     ladeVorgaenge.push(starteBestellungen(db));
@@ -838,6 +883,10 @@ function renderSeitenHinweise() {
     // ~~„… nicht gelesen — die Kennzeichen … fehlen“~~ — Schritt 2: auch Laden und Einreichen hängen daran
     teile.push('<div class="seiten-hinweis fehler" id="hinweis-einreichungen">⚠ Letzte Einreichungen nicht gelesen — Einreichen gesperrt, der letzte Stand ist nicht geladen, die Kennzeichen „eingeplant / noch nicht eingeplant“ fehlen: ' + fehlertextMitLink(escText(EINREICHUNGEN_FEHLER))
       + '<div class="sh-knoepfe"><button class="sh-btn" id="einreichungen-nochmal" ' + (EINREICHUNGEN_LAEUFT ? 'disabled ' : '') + 'onclick="einreichungenNochmal()">' + (EINREICHUNGEN_LAEUFT ? 'Wird gelesen …' : 'Nochmal versuchen') + '</button></div></div>');
+  }
+  if (AUS_STAND.fehler) {   // 10.12.2026
+    teile.push('<div class="seiten-hinweis fehler" id="hinweis-sperren">⚠ ' + escText(AUS_STAND.fehler) + ' — gerechnet ohne „gibt\'s nicht“, das Ergebnis kann zu hoch sein. Einreichen gesperrt, bis die Sperren gelesen sind.'
+      + '<div class="sh-knoepfe"><button class="sh-btn" id="sperren-nochmal" ' + (AUS_STAND.laeuft ? 'disabled ' : '') + 'onclick="sperrenNochmal()">' + (AUS_STAND.laeuft ? 'Wird gelesen …' : 'Neu laden') + '</button></div></div>');
   }
   if (SEITEN_FEHLER) {
     teile.push('<div class="seiten-hinweis fehler" id="hinweis-fehler">⚠ Unerwarteter Fehler: ' + escText(SEITEN_FEHLER) + ' — Seite neu laden. Hilft das nicht: Ulf Bescheid sagen.</div>');
@@ -1131,6 +1180,7 @@ function bestellAnteil(bosId) {
 // Fehlmenge zählt nur bei „Ja“ (Ulf 03.11., 04:19).
 function wirksameFehlmenge(bosId) {
   var s = state[bosId];
+  if (istAusAm(bosId, 1)) return 0;   // 10.12.2026: morgen gibt's das Produkt nicht — nichts kann fehlen (Wert bleibt stehen)
   return (frosterFertig === true && s && s.fehlmengeAbs > 0) ? s.fehlmengeAbs : 0;
 }
 
@@ -1182,7 +1232,8 @@ function getResult(bosId) {
     gesperrtWerte: s.gesperrtWerte,
     gleichmaessig: !!s.gleichmaessig,
     heute: heute,
-    tagesTypen: TAGESTYPEN
+    tagesTypen: TAGESTYPEN,
+    ausTage: ausTageVon(bosId)   // 10.12.2026: gibt's an dem Tag nicht
   });
 }
 
@@ -1277,6 +1328,17 @@ function buildCard(bosId) {
     html += '<div class="verlaesslich-hint" style="color:var(--bos-warn, var(--bos-amber));">⚠\uFE0E Für einzelne Wochentage fehlen verlässliche Bedarfszahlen — teilweise geschätzt.</div>';
   }
 
+  // 10.12.2026: gibt's nicht — Tage im Planungsfenster (ohne geschlossene Tage, dort ist ohnehin nichts)
+  var ausOffs = [];
+  for (var ao = 1; ao <= AUS_TAGE; ao++) if (istAusAm(bosId, ao) && (TAGESTYPEN[ao] || 'normal') !== 'zu') ausOffs.push(ao);
+  if (ausOffs.length) {
+    var bstA = bestellAnteil(bosId);
+    var mitBst = ausOffs.filter(function (o) { return bstA && bstA.zusatz && bstA.zusatz[o] > 0; });
+    html += '<div class="aus-band" data-aus="' + bosId + '">🚫 <b>Gibt\'s nicht: ' + ausOffs.map(function (o) { var d = offsetToDate(o); return WT_KURZ_JS[d.getDay()] + ' ' + fmtD(d); }).join(', ') + '</b>'
+          + ' — Bedarf dort 0' + (mitBst.length ? ', <b>außer Bestellungen</b> (' + mitBst.map(function (o) { var d = offsetToDate(o); return rd2(bstA.zusatz[o]) + ' ' + eh + ' am ' + WT_KURZ_JS[d.getDay()] + ' ' + fmtD(d); }).join(', ') + ')' : ', nichts dafür vorproduziert') + '.'
+          + '<span class="leise">Eingestellt im Tageskontext (global). Die anderen Tage rechnen wie immer.</span></div>';
+  }
+
   // 08.11.2026 (Schritt 2): beim Laden weggefallene Werte und „eingereicht: …“ (nur Anzeige)
   var ladeH = LADE_STAND && LADE_STAND.hinweise[bosId];
   if (ladeH && ladeH.length) html += '<div class="lade-hinweise" data-lade-hinweise="' + bosId + '">' + ladeH.map(function (t) { return '⚠ ' + escText(t); }).join('<br>') + '</div>';
@@ -1298,7 +1360,10 @@ function buildCard(bosId) {
   // ── FEHLMENGE (08.11.2026: nur bei „Froster fertig = Ja“, für morgen, eigene Optik) ──
   // ~~„➕ Fehlmenge … zusätzlich nötig“ im Grau des Bestands, immer sichtbar~~ (wurde übersehen,
   // diente zwei Zwecken). Bestellungen haben jetzt ihren eigenen Block.
-  if (frosterFertig === true) {
+  if (frosterFertig === true && istAusAm(bosId, 1)) {   // 10.12.2026
+    var moA = morgenDatum();
+    html += '<div class="fehlmenge-aus" data-fehlmenge-aus="' + bosId + '">🚫 ' + WT_LANG_JS[moA.getDay()] + ' gibt\'s ' + escText(prod.name) + ' nicht — keine Fehlmenge nötig.</div>';
+  } else if (frosterFertig === true) {
     var mo = morgenDatum();
     html += '<div class="fehlmenge-row">'
           + '<span class="fehlmenge-label">⚠ Fehlt für ' + WT_LANG_JS[mo.getDay()] + '?</span>'
@@ -1323,6 +1388,7 @@ function buildCard(bosId) {
     var icon = istZuTag ? '🔒' : (isOn ? '🥐' : '&nbsp;');
     var click = isDisabled ? '' : 'onclick="tapDay(\'' + bosId + '\',' + off + ')"';
     html += '<div class="' + cls + '" ' + click + '>'
+          + (istAusAm(bosId, off) && !istZuTag ? '<span class="db-aus" title="gibt\'s an diesem Tag nicht — Produzieren für die Folgetage geht">🚫</span>' : '')   // 10.12.2026
           + '<span class="db-icon">' + icon + '</span>'
           + '<span class="db-day">' + WT_KURZ[bi] + '</span>'
           + '<span class="db-date">' + fmtD(d) + '</span>'
@@ -1403,6 +1469,7 @@ function buildCard(bosId) {
       var rowCls = 'chain-row';
       if (t.istHeute)             rowCls += ' row-heute';
       else if (t.istZu)           rowCls += ' row-zu';
+      else if (t.istAus && !t.gedecktDurchFroster) rowCls += ' row-aus';   // 10.12.2026
       else if (t.prodTag)         rowCls += ' row-prod';
       if (t.warnung === 'luecke') rowCls += ' row-luecke';
       if (t.gedecktDurchFroster)  rowCls += ' row-froster';
@@ -1413,6 +1480,12 @@ function buildCard(bosId) {
       else if (t.istHamster)     verb = rd(t.verbrauch) + ' 🐹';
       else                       verb = t.verbrauch ? rd(t.verbrauch) : '—';
       if (t.zusatz > 0)          verb = verb + '<span class="cr-bst" title="davon Bestellung"> 📋' + rd(t.zusatz) + '</span>';   // 08.11.2026: Bestellung des Tages (steckt im Verbrauch)
+      // 10.12.2026: gibt's nicht — Zahl in der Spalte (0 bzw. die Bestellung), daneben der Text
+      var ausTxt = '';
+      if (t.istAus && !t.istHeute && !t.istZu && !t.gedecktDurchFroster) {
+        verb = String(rd(t.verbrauch));
+        ausTxt = '<span class="cr-aus">🚫 gibt\'s nicht' + (t.zusatz > 0 ? ' · Bestellung ' + rd(t.zusatz) : '') + '</span>';
+      }
 
       // Bestand-Anzeige:
       // Bei Produktionstagen zeigen wir den Bestand VOR Produktion (nach Morgen-Verbrauch)
@@ -1439,6 +1512,7 @@ function buildCard(bosId) {
             + '<span class="cr-tag">' + t.tagKurz + '</span>'
             + '<span class="cr-date">' + fmtD(t.datum) + '</span>'
             + '<span class="cr-verb">' + verb + '</span>'
+            + ausTxt
             + prodTxt
             + bestandZeigen
             + '</div>';
@@ -1589,6 +1663,7 @@ function einreichSperre() {
   if (!BESTELL_STAND.geladen) return '⚠ Bestellungen nicht geladen — Einreichen gesperrt' + (BESTELL_STAND.fehler ? ': ' + BESTELL_STAND.fehler : '.');
   // 08.11.2026 (Schritt 2, E6): ohne die letzten Einreichungen kein Einreichen
   if (!EINREICHUNGEN_GELADEN) return '⚠ Letzte Einreichungen nicht gelesen — Einreichen gesperrt' + (EINREICHUNGEN_FEHLER ? ': ' + EINREICHUNGEN_FEHLER : '.');
+  if (!AUS_STAND.bereich) return '⚠ ' + (AUS_STAND.fehler || 'Sperren („gibt\'s nicht“) nicht geladen') + ' — Einreichen gesperrt.';   // 10.12.2026
   var fehlen = PRODUKTE.filter(function (p) { return state[p.bosId] && state[p.bosId].startBestand === null; }).map(function (p) { return p.name; });
   if (fehlen.length) {
     var txt = fehlen.slice(0, 3).join(', ') + (fehlen.length > 3 ? ' und ' + (fehlen.length - 3) + ' weitere' : '');
@@ -1786,6 +1861,7 @@ function baueBestellZeilen(bosId, eh) {
     else if (off > s.zielOff) marken.push(['aus', 'liegt außerhalb der Planung, nicht eingerechnet']);
     else if (frosterFertig === true && off === 1) marken.push(['aus', 'morgen — gehört zur Vorbereitung oder ins Fehlmenge-Feld']);
     if (off !== null && off >= 1 && (TAGESTYPEN[off] || 'normal') === 'zu') marken.push(['zu', 'Bestellung an einem geschlossenen Tag']);
+    else if (off !== null && istAusAm(bosId, off)) marken.push(['gibtsnicht', 'Bestellung an einem Tag, an dem es das Produkt nicht gibt — zählt trotzdem']);   // 10.12.2026
     var kz = BR.kennzeichen(b, EINREICHUNGEN_KZ);
     if (kz === 'neu') marken.push(['neu', BR.KENNZEICHEN_TEXT.neu]);
     else if (kz === 'eingeplant') marken.push(['eingeplant', '✓ ' + BR.KENNZEICHEN_TEXT.eingeplant]);
@@ -1902,6 +1978,7 @@ const PP_HILFE_SCHRITTE = [
   ['Der letzte Stand', 'Hat die Station diese Woche schon eingereicht, holt die Seite beim Öffnen den letzten eingereichten Stand zurück: Produktionstage, Ziel, deine eingetippten Werte, die Schlösser und "Gleichmäßige Belastung". Oben steht dann "Geladen: eingereicht von …" mit Tag und Uhrzeit. Tage, die inzwischen vorbei sind oder heute nicht mehr gehen, werden nicht übernommen — das steht dann an der Karte. Unter dem Produktnamen siehst du zum Vergleich, was eingereicht war ("eingereicht: Mi 46 · Fr 25"). Bestand, Fehlmenge und die Froster-Frage kommen nicht aus der alten Einreichung, die gelten jeden Tag neu. Willst du ganz von vorne planen, tippe oben "Leer neu anfangen" und bestätige — Bestand, Fehlmenge, Bestellungen und deine Froster-Antwort bleiben dabei stehen. Kann die Seite die letzten Einreichungen nicht lesen (kein Netz), steht oben der Grund mit "Nochmal versuchen", und Einreichen ist so lange gesperrt.'],
   ['Bestand', '"Bestand" ist, was gerade tatsächlich im Froster liegt: die letzte Froster-Zählung plus das, was seit der Zählung in der Froster-Produktion eingetragen wurde. Die Karte zeigt das dann so: "12 gezählt (Di 03:00) + 20 produziert seit der Zählung = 32". Was nicht in der Froster-Produktion eingetragen ist, kann die Seite nicht wissen — darum Produktion immer eintragen. Einträge in einer anderen Einheit als das Produkt werden nicht mitgezählt, das steht dann an der Karte. Die Zählung muss jünger als 24 Stunden sein. Ist sie älter, fehlt sie oder konnte sie (oder die Produktion) nicht gelesen werden, bleibt das Feld leer, die Karte zeigt "Bestand fehlt", und für dieses Produkt wird nichts gerechnet. Dann zählst du im Froster nach (am besten in der Froster-Inventur) oder trägst den Bestand von Hand ein. Von Hand heißt: so viel liegt jetzt im Froster — die Zahl ersetzt Zählung und Produktion, die Karte sagt "von Hand eingetragen". Steht an der Karte "Gezählt …, da war die Vorbereitung … noch nicht fertig", enthält die Zählung vielleicht noch Ware, die inzwischen für die Vorbereitung herausgenommen wurde: Dann neu zählen oder den Bestand von Hand eintragen. Solange bei einem Produkt der Bestand fehlt, kann die Station nicht einreichen — der Knopf unten sagt, welche Produkte fehlen. Es gehen nur Zahlen ab 0, ein Minus wird abgewiesen.'],
   ['Fehlmenge (nur bei "Froster fertig: Ja")', 'Hast du "Ja" gesagt, steht bei jedem Produkt eine farbig umrandete Zeile "⚠ Fehlt für (morgen)?". Dort trägst du ein, was für morgen fehlt — zum Beispiel weil beim Vorbereiten nicht genug da war, oder weil eine Bestellung für morgen nicht mit vorbereitet wurde. Die Menge wird in der Planung gleich am Anfang mitgerechnet, die Karte zeigt dann "+3 Bl. Fehlmenge eingerechnet". Bei "Nein" ist die Zeile weg und zählt nicht; was du eingetragen hattest, ist aber nicht verloren und kommt bei "Ja" wieder.'],
+  ['„Gibt\'s nicht“ (🚫)', 'Im Tageskontext (global) kann für einen Tag eingestellt werden, dass es ein Produkt an diesem Tag nicht gibt — zum Beispiel an Heiligabend. Dann steht auf der Karte eine rote Zeile "🚫 Gibt\'s nicht: Do 24.12.", in "Kette prüfen" steht an dem Tag "🚫 gibt\'s nicht", und der Produktionstag hat ein kleines 🚫. Der Bedarf an diesem Tag ist 0: Es wird nichts dafür vorproduziert, nichts wird auf andere Tage verschoben, die anderen Tage und Produkte rechnen wie immer. An dem Tag selbst darfst du trotzdem für die Folgetage produzieren. Eine eingetragene Bestellung für so einen Tag zählt weiter und ist rot markiert — dann steht auch auf der Karte "außer Bestellungen". Gibt es das Produkt morgen nicht, entfällt die Zeile "Fehlt für morgen?". Konnten die Sperren nicht gelesen werden, steht oben ein roter Hinweis mit dem Grund und "Neu laden": Bis dahin rechnet die Seite ohne Sperren, und Einreichen ist gesperrt.'],
   ['Bestellungen', 'Jede Karte hat einen Block "📋 Bestellungen". Mit "+ Bestellung" trägst du eine Bestellung ein: Tag (morgen bis zum letzten möglichen Zieltag), Menge und auf Wunsch eine kurze Notiz, z. B. den Kunden. Sie wird sofort gespeichert und ist für alle Kollegen da, auch beim nächsten Öffnen. Die Bestellung wird an ihrem Tag mitgerechnet, die Planung sorgt also dafür, dass sie bis dahin da ist. Liegt sie nach deinem Zieltag (oder heute), steht "liegt außerhalb der Planung, nicht eingerechnet" dabei — sie kommt dann in eine spätere Planung. Bei "Froster fertig: Ja" zählt eine Bestellung für morgen nicht noch einmal: Sie ist vorbereitet, oder sie gehört ins Fehlmenge-Feld. Auch an geschlossenen Tagen zählt eine Bestellung, dann steht ein Hinweis dabei. "Neu seit Einreichung — noch nicht eingeplant" heißt: Die Station hat schon eingereicht, und diese Bestellung steckt noch nicht drin — dann nochmal einreichen. Löschen geht über "Löschen" und eine Rückfrage. "Alle Bestellungen →" öffnet die Liste aller Stationen. Gehört eine Bestellung zu einem Auftrag mit mehreren Positionen (eingetragen auf der Seite Bestellungen, z. B. 30 Bl. hier und eine Torte als „Sonstiges“), steht darunter "aus Auftrag Kunde Meyer (3 Positionen)". Hier wird nur diese eine Position gerechnet und gelöscht; den ganzen Auftrag siehst und änderst du auf der Seite Bestellungen.'],
   ['Schritt 1: Produktionstage wählen', 'Oben unter "Produktionstage" wählst du, an welchen Tagen der kommenden Planungswoche produziert wird. Bereits vergangene Tage sind grau und nicht wählbar, geschlossene Tage ebenso.'],
   ['Schritt 2: Ziel setzen', 'Darunter unter "Bis wann reicht der Bestand?" wählst du dein Zieldatum in der Woche danach — der Tag, für den die ganze Rechnung aufgeht. Je weiter er entfernt ist, desto mehr muss vorher produziert werden.'],

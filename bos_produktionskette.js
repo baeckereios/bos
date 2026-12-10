@@ -62,6 +62,22 @@
  *     4. BOS_KETTE.kann = { zusatzBedarf: true }: Aufrufer erkennen daran
  *        eine alte, zwischengespeicherte Fassung, die zusatzBedarf still
  *        ignorieren würde.
+ *   2026-12-10 · Feature „Produkte je Tag gibt's nicht“ (Stufe 1,
+ *     Freigabe Kontroll-Chat 10.12. 00:35, Kern-Ja Ulf 00:34;
+ *     zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md):
+ *     1. Neuer optionaler Eingang ausTage { offset: true } je Produkt
+ *        (Quelle: bos_produkte_aus.js ausTageFuer()). An so einem Tag ist
+ *        der GRUNDverbrauch 0 — wie 'zu', aber nur für dieses Produkt.
+ *        Prüfreihenfolge in grundverbrauchAn(): offset<=0 → Froster fertig
+ *        (Offset 1) → aus → zu → Hamster → normal. Kein Nachholen: der
+ *        Bedarf fehlt einfach, nichts wandert auf Nachbartage.
+ *     2. Bestellungen (zusatzAn) bleiben unverändert und zählen auch an
+ *        einem gesperrten Tag (Freigabe Auflage B, Ulf).
+ *     3. Kettenzeile trägt `istAus` NUR, wenn ausTage übergeben wird.
+ *        Ohne den Eingang ist die Ausgabe byte-gleich (Vergleichslauf
+ *        zeitkontext/_PRUEF_produkte_aus_werkzeuge/test_kette.js).
+ *     4. BOS_KETTE.kann.ausTage = true (Schutz vor alter Fassung aus dem
+ *        Zwischenspeicher, die ausTage still ignorieren würde).
  * ============================================================
  */
 
@@ -171,6 +187,8 @@ function verteileGleichmaessig({ prodOffsets, zielOff, batch, startBestand, fehl
  * @param {object}  [inp.zusatzBedarf]   { offset: Zahl } — Bestellungen je Tag (NEU 08.11.2026).
  *                                        Zählt zum Verbrauch des Tages, auch an Tagen 'zu';
  *                                        Offset ≤ 0 nie, Offset 1 nicht bei frosterFertig.
+ * @param {object}  [inp.ausTage]        { offset: true } — „gibt's an dem Tag nicht“ (NEU 10.12.2026).
+ *                                        Grundverbrauch an dem Tag 0, Bestellungen zählen weiter.
  * @returns {{kette:object[], vorschlaege:object, gesamtVerbrauch:number, gesamtProduktion:number, endlager:number, warnungen:object[], istOk:boolean}}
  */
 function berechne(inp) {
@@ -189,6 +207,8 @@ function berechne(inp) {
   const tagesTypen = inp.tagesTypen || {};
   const zusatzBedarf = inp.zusatzBedarf || {};   // NEU 08.11.2026: Bestellungen je Tag
   const mitZusatz = inp.zusatzBedarf != null;     // nur dann trägt die Kettenzeile das Feld `zusatz` (sonst byte-gleich wie vorher)
+  const ausTage = inp.ausTage || {};              // NEU 10.12.2026: „gibt's an dem Tag nicht“ je Produkt
+  const mitAus = inp.ausTage != null;             // nur dann trägt die Kettenzeile das Feld `istAus`
 
   // Verbrauch eines Tages = Grundverbrauch + Bestellungen (08.11.2026).
   // Weil alle Stellen (sequenziell, gleichmäßig, Kette, Vorschau) über
@@ -211,6 +231,7 @@ function berechne(inp) {
   function grundverbrauchAn(offset) {
     if (offset <= 0) return 0;
     if (frosterFertig && offset === 1) return 0;
+    if (ausTage[offset] === true) return 0;        // NEU 10.12.2026: gibt's an dem Tag nicht (nur dieses Produkt)
 
     const typ = tagesTypen[offset] || 'normal';
     if (typ === 'zu') return 0;
@@ -346,6 +367,7 @@ function berechne(inp) {
       warnung
     };
     if (mitZusatz) zeile.zusatz = zusatzAn(i);   // NEU 08.11.2026: Bestellmenge des Tages (steckt in verbrauch)
+    if (mitAus) zeile.istAus = ausTage[i] === true;   // NEU 10.12.2026
     kette.push(zeile);
   }
 
@@ -417,7 +439,8 @@ window.BOS_KETTE = {
   // NEU 08.11.2026: Fähigkeiten dieser Fassung. Fehlt `kann.zusatzBedarf`,
   // ist eine alte Kette aus dem Zwischenspeicher geladen — die würde
   // Bestellungen still ignorieren. Die Stationen brechen dann sichtbar ab.
-  kann: { zusatzBedarf: true }
+  // NEU 10.12.2026: ausTage — ohne es würde „gibt's nicht“ still ignoriert.
+  kann: { zusatzBedarf: true, ausTage: true }
 };
 
 })();

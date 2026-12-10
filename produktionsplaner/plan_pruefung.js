@@ -3,6 +3,14 @@
    (Produktionsplaner Schritt 3)
 
    ÄNDERUNGSPROTOKOLL
+     2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1, Freigabe allgemeiner
+     KC 10.12. 00:35): pruefe() liest die Sperren einmal (bos_produkte_aus.js,
+     heute … heute+Horizont) und gibt sie als ausBereich an pruefeProdukt().
+     Dort gehen sie als ausTage in BEIDE Ketten-Rechnungen — mit dem jeweils
+     eigenen „heute“ (abgangHeute rechnet mit gestern als heute: Versatz 1 =
+     heute). Sperren nicht lesbar → Produkt „nicht prüfbar“ mit Grund (nie still
+     ohne Sperren). Ohne ausBereich (alte Aufrufer, Node-Proben) rechnet alles
+     wie vorher. zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md
      2026-11-09 · 06:36 · Anzeige mehrerer Lücken (Produktionsplaner Schritt 4,
      4.6, Entscheidung Kontroll-Chat 08.11., 18:18; Go 09.11., 06:32, E8):
      zeilen() gibt je Produkt EINE laute Zeile „ab ⟨Tag⟩ fehlen N“ (N = Lücke am
@@ -94,12 +102,17 @@
   // Was die Kette für HEUTE als schon aus dem Froster annimmt (Grundbedarf +
   // Bestellungen; Tag zu, Hamstertag): über BOS_KETTE selbst gerechnet, mit
   // gestern als „heute“, damit heute Versatz 1 ist.
-  function abgangHeute(needs, heute, tagesTypen, bestellungenHeute) {
+  // 10.12.2026: ausHeute = gibt's heute nicht → als ausTage { 1: true } (Versatz 1 = heute,
+  // weil „heute“ hier gestern ist). undefined = wie vorher (kein Eingang).
+  function abgangHeute(needs, heute, tagesTypen, bestellungenHeute, ausHeute) {
     var gestern = new Date(heute); gestern.setDate(gestern.getDate() - 1);
-    var r = KETTE().berechne({ needs: needs, heute: gestern, zielOff: 1, startBestand: 0, prodTage: {}, frosterFertig: false,
-      tagesTypen: { 0: 'normal', 1: (tagesTypen && tagesTypen[0]) || 'normal' }, zusatzBedarf: { 1: bestellungenHeute || 0 } });
+    var eingabe = { needs: needs, heute: gestern, zielOff: 1, startBestand: 0, prodTage: {}, frosterFertig: false,
+      tagesTypen: { 0: 'normal', 1: (tagesTypen && tagesTypen[0]) || 'normal' }, zusatzBedarf: { 1: bestellungenHeute || 0 } };
+    if (ausHeute !== undefined) eingabe.ausTage = ausHeute ? { 1: true } : {};
+    var r = KETTE().berechne(eingabe);
     return r.kette[1].verbrauch;
   }
+  function AUS() { var r = global.BOS_PRODUKTE_AUS; if (!r || typeof r.ausTageFuer !== 'function') throw new Error('bos_produkte_aus.js ist nicht geladen'); return r; }
 
   function nichtPruefbar(text) { return { status: 'nicht_pruefbar', grund: text, luecken: [], knapp: [] }; }
 
@@ -113,6 +126,9 @@
        einreichungen  neueste je Station und Woche (Wochen Mo(heute), Mo(heute)+7), mit _docId
        bestellungen   alle Bestellungen (mit id)
        needs, tagesTypen (Versatz → Typ, ab heute)
+       ausBereich   (optional, 10.12.2026) Ergebnis von BOS_PRODUKTE_AUS.ladeBereich ab heute;
+                    fehlt es, rechnet alles wie vorher
+       ausFehler    (optional) Text: Sperren nicht lesbar → nicht prüfbar
      Ergebnis: { status: 'passt'|'knapp'|'luecke'|'nicht_pruefbar', grund?, luecken: [...], knapp: [...], details } */
   function pruefeProdukt(e) {
     var p = e.produkt || {}, lk = p.legacyKey, heute = mitternacht(e.heute);
@@ -132,6 +148,8 @@
     if (e.produktionFehler) return nichtPruefbar('Froster-Produktion nicht lesbar: ' + e.produktionFehler);
     if (e.bestellungenFehler) return nichtPruefbar('Bestellungen nicht lesbar: ' + e.bestellungenFehler);
     if (e.bedarfFehler) return nichtPruefbar('Bedarf nicht ladbar: ' + e.bedarfFehler);
+    if (e.ausFehler) return nichtPruefbar(e.ausFehler);   // 10.12.2026: nie still ohne Sperren
+    if (e.ausBereich && !(KETTE().kann && KETTE().kann.ausTage)) return nichtPruefbar('Rechen-Modul veraltet (bos_produktionskette.js kennt „gibt\'s nicht“ noch nicht) — Seite neu laden');
     if (!e.needs) return nichtPruefbar('Bedarf nicht geladen');
 
     // Planung: feste Mengen ab heute, Horizont = spätestes Ziel (E3)
@@ -174,7 +192,7 @@
     if (abstand === 0) { frosterFertig = vf; }
     else if (abstand === 1) {
       frosterFertig = false;
-      if (vf === false) { korrektur = abgangHeute(e.needs, heute, e.tagesTypen, bestHeute); xTag = heute; }
+      if (vf === false) { korrektur = abgangHeute(e.needs, heute, e.tagesTypen, bestHeute, e.ausBereich ? AUS().istAus(e.ausBereich, lk, heute) : undefined); xTag = heute; }
     } else return nichtPruefbar('Zählung vom ' + tagText(zaehlTag) + ' passt nicht zu heute');
 
     // Fehlmenge nur aus der Einreichung derselben Nacht, nur bei „Ja“ (E6)
@@ -194,11 +212,16 @@
 
     var start = bestand - korrektur;
     var prodTage = {}; Object.keys(feste).forEach(function (k) { prodTage[k] = true; });
-    var r = KETTE().berechne({
+    var kEingabe = {
       needs: e.needs, startBestand: start, fehlmengeAbs: fehlmenge, zusatzBedarf: bst.zusatz,
       frosterFertig: frosterFertig, zielOff: horizont, prodTage: prodTage,
       gesperrtWerte: feste, manuelleWerte: {}, gleichmaessig: false, heute: heute, tagesTypen: e.tagesTypen || {}
-    });
+    };
+    if (e.ausBereich) {   // 10.12.2026: nur so weit, wie der Bereich reicht (wie tagesTypen höchstens 30 Tage)
+      var reicht = BR().tageAbstand(heute, BR().ausIso(e.ausBereich.bis));
+      kEingabe.ausTage = AUS().ausTageFuer(e.ausBereich, lk, heute, Math.min(horizont, reicht));
+    }
+    var r = KETTE().berechne(kEingabe);
 
     // Auswertung ohne Toleranz (E7): ab 1 Lücke, darunter knapp
     var luecken = [], knapp = [], strecke = null;
@@ -281,12 +304,17 @@
     einreichungen.forEach(function (x) { var v = PL().verschiebung(x, heute); if (v === null) return;
       Object.keys(x.produkte || {}).forEach(function (k) { var zo = x.produkte[k].zielOff; if (typeof zo === 'number' && zo - v > maxH) maxH = zo - v; }); });
     var tagesTypen = await KETTE().ermittleTagesTypen(db, heute, Math.min(maxH, 30));
+    // 10.12.2026: Sperren „gibt's nicht“ für denselben Zeitraum, eine Abfrage
+    var ausBereich = null, ausFehler = null;
+    try { ausBereich = await AUS().ladeBereich(db, heute, BR().plusTage(heute, Math.min(maxH, 30))); }
+    catch (err) { ausFehler = (global.BOS_PRODUKTE_AUS && global.BOS_PRODUKTE_AUS.fehlerText) ? global.BOS_PRODUKTE_AUS.fehlerText(err) : 'Sperren („gibt\'s nicht“) nicht lesbar: ' + grund(err); }
 
     var ergebnisse = [];
     for (var i = 0; i < planbar.length; i++) {
       var c = planbar[i], z = zaehlungen[c.legacyKey];
       var basis = { produkt: c, heute: heute, zaehlung: z, eintraege: eintraege, produktionFehler: produktionFehler, bestellungenFehler: bestellungenFehler,
-        einheitGleich: gleich, einreichungen: einreichungen, bestellungen: bestellungen, tagesTypen: tagesTypen };
+        einheitGleich: gleich, einreichungen: einreichungen, bestellungen: bestellungen, tagesTypen: tagesTypen,
+        ausBereich: ausBereich, ausFehler: ausFehler };
       // Bedarf nur, wo er gebraucht wird (E9): Einreichung + frische Zählung
       var vorab = pruefeProdukt(Object.assign({}, basis, { needs: null, bedarfFehler: null }));
       if (vorab.status === 'nicht_pruefbar' && vorab.grund !== 'Bedarf nicht geladen') { ergebnisse.push({ produkt: c, ergebnis: vorab, zaehlung: z }); continue; }

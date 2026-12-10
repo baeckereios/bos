@@ -4,6 +4,19 @@
   MODUL: teigecke/teigecke_nacht.html — BrotTeigRechner (bis 16.10.2026 „Teigecke Nacht“; Stufe 2: Teigführung)
   Doku:  teigecke/TEIGECKE_NACHT_DOKU.md (dort auch der kanonische Nutzer-Hilfetext)
   CHANGELOG
+    2026-12-10 · „Gibt's nicht“ Stufe 1 (Freigabe KC 10.12. 00:35, Auflage C; Teigecke-Ja Ulf 09.12. 21:00)
+      Liest über ../bos_produkte_aus.js die Sperren gestern bis morgen (Tageskontext,
+      Reiter „Produkte“). Neu: produkteAm(datum) = Produktliste ohne die an dem Tag
+      gesperrten Brote. Ausnahmen: Brote von Vorrats-Teigen (gehören zu keinem Tag)
+      und Langzeit-Brote, für die in der Vornacht schon eine Zahl gespeichert ist
+      (bleiben mit „gibt's heute nicht — in der Vornacht schon angesetzt“).
+      Benutzt an den 10 Stellen mit Datum (Vorauswahl, Teigliste heute/morgen,
+      Langzeit, Prognose von gestern, Sauer, Vorstufen, Vornacht, Brote ohne Teig);
+      die übrigen 24 Stellen der Produktliste haben keinen Tag und bleiben (Tabelle
+      im Bau-Protokoll). Hinweiszeile „Heute/Morgen gibt's nicht: …“; scheitert das
+      Laden: rote Zeile mit der echten Meldung und „Neu laden“, gerechnet wird dann
+      mit allen Broten. teigecke_logik.js unverändert. Ohne Sperren alles wie vorher.
+      zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md
     2026-11-19 · 04:41 · Nur REGEL_DATEI: nennt jetzt die neueste Regeldatei firestore_regeln_2026-11-19_lager_feinschliff.rules (Lager Feinschliff, #169/#186; Freigabe KC 19.11. 04:32; RK §32 Nachtrag: Mindestmengen nur Rolle admin). REGEL_FASSUNG und sonst alles unverändert. Kern-Freigabe Ulf 19.11. 04:32 nur für diese Zeile.
     2026-11-18 · 12:19 · Nur REGEL_DATEI: nennt jetzt die neueste Regeldatei firestore_regeln_2026-11-18_namen2.rules (Ein Name überall, Lieferung 2: Maschinenseite und Reparatur; Freigabe KC 18.11. 09:17; RK §34). Sonst unverändert. _protokolle/SESSION_2026-11-18_NAMEN_RUFNAME_BAU_2.md
     2026-11-18 · 05:45 · Nur REGEL_DATEI: nennt jetzt die neueste Regeldatei firestore_regeln_2026-11-18_namen.rules (Ein Name überall; Go KC 18.11. 04:42; RK §34). REGEL_FASSUNG und sonst alles unverändert. _protokolle/SESSION_2026-11-18_NAMEN_RUFNAME_BAU.md
@@ -279,6 +292,8 @@
   }
   .hinweis.rot { border-left-color: var(--bos-red); }
   .hinweis.blau { border-left-color: var(--bos-blue); }
+  /* 10.12.2026: „gibt's nicht“ (Tageskontext) */
+  .gibtsnicht { color: var(--bos-red); font-weight: 600; }
   .hinweis.baustelle { border-left-color: var(--bos-text-faint); color: var(--bos-text-dim); }
 
   section.block { margin-top: var(--bos-space-lg, 22px); }
@@ -641,6 +656,7 @@
 <script src="../bos_firebase_config.js"></script>
 <script src="../bos_produkte.js"></script>
 <script src="../bos_zeitkontext.js"></script>
+<script src="../bos_produkte_aus.js"></script>   <!-- 10.12.2026: Sperren „gibt's nicht“ -->
 <script src="../bos_accounts.js"></script>
 <script>var BOS_APP_ID = 'teigecke_nacht';</script>
 <script src="../bos_app_registry.js"></script>
@@ -789,6 +805,12 @@ const I18N_DE = {
   nicht_gefunden_info: 'In Planung: „nicht gefunden“ soll später eine Aufgabe im Taskboard anlegen (pro Nacht und Zutat eine, mit Zähler). Bisher darf nur die Produktionsleitung Aufgaben anlegen — das wird noch geklärt.',
   hinweis_geschlossen: 'Laut Zeitkontext ist {tag} geschlossen{grund}. Die Vorauswahl der Teige zeigt trotzdem die üblichen Sorten — bitte prüfen.',
   hinweis_ohne_teig_kurz: '🚧 {n} Brote am {tag} noch ohne Teig',
+  hinweis_gibts_nicht_heute: '🚫 Heute ({tag}) gibt\'s nicht: {liste}. Diese Brote zählen heute Nacht nirgends mit — Teigliste, Einsammeln, Sauer und Vorstufen sind ohne sie gerechnet (Tageskontext).',
+  hinweis_gibts_nicht_morgen: '🚫 Morgen ({tag}) gibt\'s nicht: {liste}. Prognose, Langzeitteige und Vorbereitungen für morgen sind ohne sie gerechnet (Tageskontext).',
+  hinweis_sperren_fehler: '⚠ {grund} — Bis zum Neu-Laden rechnet die Seite mit allen Broten. Bitte selbst prüfen, ob es heute oder morgen ein Brot nicht gibt.',
+  sperren_neu_laden: 'Neu laden', sperren_was: 'Sperren „gibt\'s nicht“',
+  angesetzt_heute: 'gibt\'s heute nicht — in der Vornacht schon angesetzt',
+  angesetzt_morgen: 'gibt\'s morgen nicht — heute Nacht schon angesetzt',
   hinweis_produkte_fehlen: '⚠ Die Produktliste ließ sich nicht laden (Grund steht in der Fehlerleiste) — ohne Produktliste gibt es keine Vorauswahl der Teige. Teige von Hand antippen.',
   noch_ohne: 'noch ohne Zuhause', unbekannt: 'unbekannt',
   orte_leer: 'Noch keine Orte angelegt. Die Kennungen vergibt Ulf, sobald die Wagen beschriftet sind.',
@@ -930,6 +952,7 @@ const esc = L.esc;
 
 /* ---------- Zustand ---------- */
 const S = {
+  sperren: null,   /* 10.12.2026: { bereich, fehler } — Sperren „gibt's nicht“ gestern bis morgen */
   kennung: null, haken: { wagen: false, teige: false, rezepte: false },
   pflegeModus: false, tab: 'teige',
   orte: [], zutaten: [], teige: [], teigwerte: {}, einstellungen: {}, naechte: {}, anpassung: null,
@@ -1019,7 +1042,15 @@ function auswahl(datum) {
   if (Array.isArray(lokal.auswahl)) return { ids: lokal.auswahl, manuell: true };
   /* Für heute Nacht: ohne „nur aufarbeiten“, mit den Langzeitteigen, die heute für morgen angesetzt werden. */
   const morgenWd = L.datumStr(datum) === heuteStr() ? S.backtagMorgen.getDay() : undefined;
-  return { ids: S.produkteOk ? L.vorauswahl(S.teige, S.produkte, datum.getDay(), vorratHaken(L.datumStr(datum)), morgenWd) : [], manuell: false };
+  if (!S.produkteOk) return { ids: [], manuell: false };
+  /* 10.12.2026 („gibt's nicht“): Teige des Tages ohne die an DEM Tag gesperrten Brote,
+     Langzeitteige mit den Broten von morgen. Ohne Sperren dasselbe wie
+     L.vorauswahl(…, morgenWd) — gleiche Reihenfolge, gleiche Teige. */
+  const ids = L.vorauswahl(S.teige, produkteAm(datum), datum.getDay(), vorratHaken(L.datumStr(datum)));
+  if (morgenWd !== undefined) {
+    L.langzeitTeigeFuer(S.teige, produkteAm(S.backtagMorgen), morgenWd).forEach(function (x) { if (ids.indexOf(x.id) === -1) ids.push(x.id); });
+  }
+  return { ids: ids, manuell: false };
 }
 
 /* ---------- Datum/Backtag ---------- */
@@ -1104,6 +1135,79 @@ async function ladeZeitkontext() {
   catch (err) { zeigeFehler(t('err_zeitkontext'), err); }
 }
 
+/* ---------- „Gibt's nicht“ (Tageskontext, 10.12.2026) ----------
+   Sperren je Datum aus bos_zeitkontext/aus_JJJJ-MM-TT, gelesen über
+   ../bos_produkte_aus.js für gestern bis morgen (mehr braucht die Nacht nicht).
+   Scheitert das Lesen: echte Meldung in der Fehlerleiste UND rote Hinweiszeile
+   mit „Neu laden“; gerechnet wird dann mit allen Broten — nie still „nichts gesperrt“. */
+async function ladeSperren() {
+  S.sperren = { bereich: null, fehler: null };
+  try {
+    const A = window.BOS_PRODUKTE_AUS;
+    if (!A || !A.kann || !A.kann.bereich) throw new Error('bos_produkte_aus.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?)');
+    S.sperren.bereich = await A.ladeBereich(window.db, gesternStr(), morgenStr());
+  } catch (err) {
+    S.sperren.fehler = err;
+    /* Die Erklärung der Teigecke (Haken Wagen/Teige/Rezepte) passt hier nicht — Sperren lesen darf
+       jedes Konto. Darum der Text der Lade-Datei (mit Code und Original-Meldung). */
+    const A = window.BOS_PRODUKTE_AUS;
+    console.error('[Teigecke] Sperren:', err);
+    zeigeFehler(t('err_laden', { was: t('sperren_was') }), { message: (A && typeof A.fehlerText === 'function') ? A.fehlerText(err) : ((err && err.message) || String(err)) });
+  }
+}
+/* Ist das Brot an dem Tag gesperrt? Ohne geladene Sperren: false (die rote Zeile sagt es). */
+function sperreAm(lk, datum) {
+  const b = S.sperren && S.sperren.bereich;
+  if (!b) return false;
+  try { return window.BOS_PRODUKTE_AUS.istAus(b, lk, L.datumStr(datum)); }
+  catch (err) {   /* Tag außerhalb des geladenen Bereichs (z. B. Backtag gewechselt): sichtbar machen */
+    S.sperren.fehler = err; S.sperren.bereich = null;
+    console.error('[Teigecke] Sperren:', err);
+    return false;
+  }
+}
+/* Langzeit-Brot, für das in der Nacht davor schon eine Zahl gespeichert ist
+   (Teig liegt im Kübel). Brot an Tag D ← naechte[D − 1].langzeit. */
+function angesetztVorher(p, datum) {
+  const teig = tm()[p.ausTeig];
+  if (!teig || !L.istLangzeit(teig, S.produkte)) return false;
+  const v = new Date(datum.getFullYear(), datum.getMonth(), datum.getDate() - 1);
+  const lz = (S.naechte[L.datumStr(v)] || {}).langzeit || {};
+  return L.istZahl(lz[p.legacyKey]);
+}
+/* Produktliste für einen Tag: ohne die dort gesperrten Brote. Bleiben trotz Sperre:
+   Brote von Vorrats-Teigen (gehören zu keinem Tag — Vorrat für den Froster) und
+   schon angesetzte Langzeit-Brote. Dadurch bleibt istVorratsTeig/istLangzeit für
+   jeden Teig gleich wie mit der vollen Liste. Ohne Sperren: S.produkte selbst. */
+function produkteAm(datum) {
+  if (!S.sperren || !S.sperren.bereich) return S.produkte;
+  return S.produkte.filter(function (p) {
+    if (!p || !sperreAm(p.legacyKey, datum)) return true;
+    if (p.ausTeig && L.istVorratsTeig(p.ausTeig, S.produkte)) return true;
+    return angesetztVorher(p, datum);
+  });
+}
+function angesetztText(rolle) { return t(rolle === 'heute' ? 'angesetzt_heute' : 'angesetzt_morgen'); }
+/* Hinweiszeilen oben: nur Brote aus Teigen der Teigecke, die an dem Wochentag sonst gebacken würden. */
+function sperrenHinweiseHTML() {
+  if (!S.sperren) return '';
+  if (S.sperren.fehler) {
+    const A = window.BOS_PRODUKTE_AUS;
+    const grund = A && typeof A.fehlerText === 'function' ? A.fehlerText(S.sperren.fehler) : ('Sperren konnten nicht geladen werden: ' + ((S.sperren.fehler && S.sperren.fehler.message) || String(S.sperren.fehler)));
+    return '<div class="hinweis rot" id="hinweisSperren">' + esc(t('hinweis_sperren_fehler', { grund: grund })) +
+      ' <button type="button" class="link-btn" data-aktion="sperren-neu-laden">' + esc(t('sperren_neu_laden')) + '</button></div>';
+  }
+  if (!S.sperren.bereich || !S.produkteOk) return '';
+  const teige = tm();
+  const zeile = function (datum, schluessel, rolle) {
+    const liste = S.produkte.filter(function (p) {
+      return p && p.ausTeig && teige[p.ausTeig] && !L.istVorratsTeig(p.ausTeig, S.produkte) && L.wirdGebacken(p, datum.getDay()) && sperreAm(p.legacyKey, datum);
+    }).map(function (p) { return p.name + (angesetztVorher(p, datum) ? ' (' + angesetztText(rolle) + ')' : ''); });
+    return liste.length ? '<div class="hinweis rot" data-sperren="' + rolle + '">' + esc(t(schluessel, { tag: tagText(datum), liste: liste.join(', ') })) + '</div>' : '';
+  };
+  return zeile(S.backtag, 'hinweis_gibts_nicht_heute', 'heute') + zeile(S.backtagMorgen, 'hinweis_gibts_nicht_morgen', 'morgen');
+}
+
 /* ---------- Live-Daten (onSnapshot) ----------
    Alles wird abonniert: Zwei Geräte sehen sofort, was das andere schreibt,
    und ohne Netz bleibt der letzte Stand auf dem Bildschirm (Schicht 1). */
@@ -1177,7 +1281,7 @@ async function start() {
   catch (err) { zeigeFehler(t('err_laden', { was: 'Anmeldung' }), err); return; }
   S.kennung = (nutzer && nutzer.email) ? nutzer.email.split('@')[0] : null;
   if (!S.kennung) toast(t('kein_konto'));
-  await Promise.all([ladeProdukte(), ladeKonto(), ladeZeitkontext()]);
+  await Promise.all([ladeProdukte(), ladeKonto(), ladeZeitkontext(), ladeSperren()]);
   abonniereStamm();
   abonniereNaechte();
   S.geladen = true;
@@ -1195,6 +1299,7 @@ async function pruefeBacktagWechsel() {
     setzeBacktag();
     abonniereNaechte();       // neuer Backtag = neues, leeres Nacht-Dokument
     await ladeZeitkontext();
+    await ladeSperren();      // 10.12.2026: neuer Bereich gestern bis morgen
     schliesseKarte();
     render();
     toast(t('backtag_gewechselt'));
@@ -1324,15 +1429,19 @@ function teigRechnung(teig, rolle) {
   const anp = (rolle === 'heute' || lzRolle) ? (L.anpassungHeute(S.anpassung, tag)[teig.id] || {}) : {};
   const anpE = anp.einwaage || {};
   /* Vorrat: alle Brote des Teigs (nicht an den Backtag gebunden). */
-  const produkte = L.produkteDesTeigs(teig.id, S.produkte, vorrat ? undefined : brotDatum.getDay());
+  /* 10.12.2026: Brote des Backtags ohne die dort gesperrten (produkteAm); Vorrat: kein Tag, volle Liste. */
+  const produkte = vorrat ? L.produkteDesTeigs(teig.id, S.produkte) : L.produkteDesTeigs(teig.id, produkteAm(brotDatum), brotDatum.getDay());
   const lz = lzRolle ? L.langzeitZahlen(produkte, nacht.langzeit, (S.naechte[morgenStr()] || {}).prognose) : null;
   const zahlen = (rolle === 'prognose' ? nacht.prognose : vorrat ? nacht.vorrat : nacht.brote) || {};
   const posten = produkte.map(function (p) {
     const lk = p.legacyKey;
     const abw = L.istZahl(anpE[lk]);
     const anzahl = lz ? lz[lk].anzahl : (L.istZahl(zahlen[lk]) ? zahlen[lk] : undefined);
-    return { lk: lk, name: p.name, anzahl: anzahl, einwaageG: abw ? anpE[lk] : stamm[lk], stammG: stamm[lk], abw: abw,
+    const x = { lk: lk, name: p.name, anzahl: anzahl, einwaageG: abw ? anpE[lk] : stamm[lk], stammG: stamm[lk], abw: abw,
       prognose: lz ? lz[lk].prognose : undefined, gespeichert: lz ? lz[lk].gespeichert : undefined };
+    /* 10.12.2026: gesperrt, aber schon angesetzt (nur so ist es trotz Sperre in der Liste) */
+    if (!vorrat && sperreAm(lk, brotDatum)) x.angesetztAus = true;
+    return x;
   });
   const kesselrestStamm = L.istZahl(tw.kesselrestKg) ? tw.kesselrestKg : 0;
   const kesselrestNacht = ((rolle === 'heute' || lzRolle) && nacht.kesselrest && L.istZahl(nacht.kesselrest[teig.id])) ? nacht.kesselrest[teig.id] : null;
@@ -1362,7 +1471,7 @@ function teigRechnung(teig, rolle) {
 function hatMehlRegel(tw) { return !!tw && L.istZahl(tw.mehlKgJeKg); }
 /* Am Backtag: für wie viele Brote wurde ein Langzeitteig in der Vornacht angesetzt? */
 function vornachtLz(teig) {
-  const produkte = L.produkteDesTeigs(teig.id, S.produkte, S.backtag.getDay());
+  const produkte = L.produkteDesTeigs(teig.id, produkteAm(S.backtag), S.backtag.getDay());   /* 10.12.2026: ohne Gesperrte (außer angesetzt) */
   return L.vornachtLangzeit(produkte, (S.naechte[gesternStr()] || {}).langzeit, (S.naechte[heuteStr()] || {}).prognose);
 }
 function aufarbeitenText(teig) {
@@ -1375,7 +1484,7 @@ function aufarbeitenText(teig) {
 function prognoseRechnungHeute(teig) {
   const prog = (S.naechte[heuteStr()] || {}).prognose || {};
   const tw = S.teigwerte[teig.id] || {}, stamm = tw.einwaage || {};
-  const posten = L.produkteDesTeigs(teig.id, S.produkte, S.backtag.getDay()).map(function (p) {
+  const posten = L.produkteDesTeigs(teig.id, produkteAm(S.backtag), S.backtag.getDay()).map(function (p) {   /* 10.12.2026: wie gestern gerechnet — ohne Gesperrte */
     return { lk: p.legacyKey, name: p.name, anzahl: L.istZahl(prog[p.legacyKey]) ? prog[p.legacyKey] : undefined, einwaageG: stamm[p.legacyKey] };
   });
   return L.rechneTeig({ posten: posten, kesselrestKg: L.istZahl(tw.kesselrestKg) ? tw.kesselrestKg : 0, ohneSchuettwasser: true });
@@ -1404,7 +1513,7 @@ function sauerGestern(a, einst) {
   if (gestern && L.istZahl(gestern.kg)) return { kg: gestern.kg, quelle: 'eingetragen' };
   const prog = (S.naechte[heuteStr()] || {}).prognose;
   if (!prog || !Object.keys(prog).length || !L.istZahl(a)) return null;
-  const rechnungen = L.planTeige(S.teige, S.produkte, S.backtag.getDay(), null, {}).map(function (x) { return { teig: x, calc: prognoseRechnungHeute(x) }; });
+  const rechnungen = L.planTeige(S.teige, produkteAm(S.backtag), S.backtag.getDay(), null, {}).map(function (x) { return { teig: x, calc: prognoseRechnungHeute(x) }; });   /* 10.12.2026 */
   if (!rechnungen.every(function (r) { return istFertig(r.calc); })) return null;
   const v = L.sauerAnsatz(sauerBedarfAus(rechnungen, 'D'), a, einst);
   return v ? { kg: v.ansatzKg, quelle: 'vorschlag' } : null;
@@ -1489,6 +1598,8 @@ function hinweiseHTML() {
   if (S.zeitkontext && S.zeitkontext.offen === false) {
     h.push('<div class="hinweis blau">' + esc(t('hinweis_geschlossen', { tag: tagText(S.backtag), grund: S.zeitkontext.grund ? ' (' + S.zeitkontext.grund + ')' : '' })) + '</div>');
   }
+  const sperrenZeilen = sperrenHinweiseHTML();   /* 10.12.2026: „gibt's nicht“ */
+  if (sperrenZeilen) h.push(sperrenZeilen);
   if (!S.produkteOk) h.push('<div class="hinweis rot">' + esc(t('hinweis_produkte_fehlen')) + '</div>');
   if (S.produkteOk) {
     /* 16.10.2026: Teige der Stationen sind bekannt. Solange sie noch nicht gelesen
@@ -1497,7 +1608,7 @@ function hinweiseHTML() {
     const unb = weitereBereit ? L.unbekannterTeig(S.produkte, S.teige, S.weitereTeige) : [];
     if (unb.length) h.push('<div class="hinweis rot">' + esc(t('hinweis_unbekannter_teig', { liste: unb.map(function (p) { return p.name + ' → ' + p.ausTeig; }).join(', ') })) +
       (hatHaken() ? ' <a class="link-btn" href="teigecke_rezepte.html">' + esc(t('rezepte_pflegen')) + '</a>' : '') + '</div>');
-    const ohne = L.ohneTeig(S.produkte, S.teige, S.backtag.getDay());
+    const ohne = L.ohneTeig(produkteAm(S.backtag), S.teige, S.backtag.getDay());   /* 10.12.2026: gesperrte Brote werden heute nicht gebacken */
     if (ohne.length) h.push('<details class="hinweis baustelle" data-merken="ohneTeig"' + (S.aufgeklappt.ohneTeig ? ' open' : '') + '><summary>' + esc(t('hinweis_ohne_teig_kurz', { n: ohne.length, tag: WOCHENTAGE[S.backtag.getDay()] })) + '</summary><div>' +
       esc(ohne.map(function (p) { return p.name; }).join(', ')) + '</div></details>');
   }
@@ -1521,9 +1632,9 @@ function vorratHaken(tag) {
 }
 function istVorrat(teig) { return L.istVorratsTeig(teig.id, S.produkte); }
 function teigeFuer(rolle) {
-  if (rolle === 'langzeit') return S.produkteOk ? L.langzeitTeigeFuer(S.teige, S.produkte, S.backtagMorgen.getDay()) : [];
+  if (rolle === 'langzeit') return S.produkteOk ? L.langzeitTeigeFuer(S.teige, produkteAm(S.backtagMorgen), S.backtagMorgen.getDay()) : [];   /* 10.12.2026: Brote von morgen */
   const datum = rolle === 'prognose' ? S.backtagMorgen : S.backtag;
-  return L.teigeDesTages(S.teige, S.produkte, datum.getDay(), folgeFuer(datum.getDay()), rolle === 'prognose' ? {} : vorratHaken(heuteStr()));
+  return L.teigeDesTages(S.teige, produkteAm(datum), datum.getDay(), folgeFuer(datum.getDay()), rolle === 'prognose' ? {} : vorratHaken(heuteStr()));   /* 10.12.2026 */
 }
 /* Teige der Nacht mit Arbeit (heute ohne „nur aufarbeiten“, dazu die Langzeit-Gruppe) — für Sauer und Mehl. */
 function teigeMitArbeit() {
@@ -1573,7 +1684,8 @@ function listeHTML(rolle) {
       const v = vornachtLz(teig);
       return '<div class="liste-zeile-rahmen aufarbeiten"><button type="button" class="liste-zeile" data-aktion="karte-oeffnen" data-rolle="heute" data-id="' + esc(teig.id) + '">' +
         '<span class="lz-status neutral" title="' + esc(t('aufarbeiten_marke')) + '">↻</span>' +
-        '<span class="lz-name"><b>' + esc(teig.name) + ' <span class="lz-marke">' + esc(t('aufarbeiten_marke')) + '</span></b><small>' + esc(aufarbeitenText(teig)) + '</small></span>' +
+        '<span class="lz-name"><b>' + esc(teig.name) + ' <span class="lz-marke">' + esc(t('aufarbeiten_marke')) + '</span></b><small>' + esc(aufarbeitenText(teig)) +
+          r.posten.filter(function (p) { return p.angesetztAus; }).map(function (p) { return ' <span class="gibtsnicht">🚫 ' + esc(p.name) + ': ' + esc(angesetztText('heute')) + '</span>'; }).join('') + '</small></span>' +
         '<span class="lz-zahl">' + (v ? esc(String(v.anzahl)) : '') + '</span><span class="lz-menge"></span></button></div>';
     }
     if (rolle === 'langzeit' && c.status === 'leer') menge = '<span class="badge rot">' + esc(t('prognose_fehlt')) + '</span>';
@@ -1592,7 +1704,8 @@ function listeHTML(rolle) {
     const brote = r.posten.map(function (p) {
       return '<span class="lz-brot">' + esc(p.name) + ' · ' + (L.istZahl(p.einwaageG)
         ? esc(t('einwaage_klein', { g: Math.round(p.einwaageG) })) + (p.abw ? ' ' + esc(t('einwaage_heute')) : '')
-        : '<span class="rot">' + esc(t('einwaage_fehlt_kurz')) + '</span>') + '</span>';
+        : '<span class="rot">' + esc(t('einwaage_fehlt_kurz')) + '</span>') +
+        (p.angesetztAus ? ' <span class="gibtsnicht">🚫 ' + esc(angesetztText(rolle)) + '</span>' : '') + '</span>';
     }).join('');
     return '<div class="liste-zeile-rahmen"><button type="button" class="liste-zeile" data-aktion="karte-oeffnen" data-rolle="' + rolle + '" data-id="' + esc(teig.id) + '">' +
       statusSymbol(c) +
@@ -1649,7 +1762,7 @@ async function setzeJahreszeit(wert) {
 /* Grundlage für Sauer und Vorstufen für morgen: die Teige von morgen OHNE
    Langzeitteige (die werden heute Nacht gemacht, Bauplan §2.2/§2.3). */
 function prognoseStand() {
-  const teige = L.planTeige(S.teige, S.produkte, S.backtagMorgen.getDay(), folgeFuer(S.backtagMorgen.getDay()), {});
+  const teige = L.planTeige(S.teige, produkteAm(S.backtagMorgen), S.backtagMorgen.getDay(), folgeFuer(S.backtagMorgen.getDay()), {});   /* 10.12.2026 */
   const rechnungen = teige.map(function (x) { return teigRechnung(x, 'prognose'); });
   const offen = rechnungen.filter(function (r) { return !istFertig(r.calc); });
   return { rechnungen: rechnungen, offen: offen };
@@ -1771,7 +1884,7 @@ function vorstufenHTML() {
 /* „Aus der Vornacht für heute“ (Punkt 68): nur lesen, nur wenn es etwas gibt. */
 function vornachtKastenHTML() {
   const zeilen = [];
-  L.planTeige(S.teige, S.produkte, S.backtag.getDay(), folgeFuer(S.backtag.getDay()), {}).filter(function (x) { return x.vorstufe; }).forEach(function (x) {
+  L.planTeige(S.teige, produkteAm(S.backtag), S.backtag.getDay(), folgeFuer(S.backtag.getDay()), {}).filter(function (x) { return x.vorstufe; }).forEach(function (x) {   /* 10.12.2026 */
     zeilen.push('<li><span>' + esc(x.vorstufe + ' ' + x.name) + '</span><span>' + esc(vornachtVorstufeText(x)) + '</span></li>');
   });
   teigeFuer('heute').filter(function (x) { return L.istLangzeit(x, S.produkte); }).forEach(function (x) {
@@ -1902,7 +2015,8 @@ function zahlenHTML(r) {
   html += '<div class="zahl-block">' + r.posten.map(function (p) {
     return '<label class="zahl-zeile"><span class="zz-name">' + esc(p.name) + (L.istZahl(p.einwaageG)
         ? '<span class="zz-einwaage">' + esc(t('einwaage_klein', { g: Math.round(p.einwaageG) })) + (p.abw ? ' ' + esc(t('einwaage_heute')) : '') + '</span>'
-        : '<span class="zz-einwaage rot">' + esc(t('einwaage_fehlt_kurz')) + '</span>') + '</span>' +
+        : '<span class="zz-einwaage rot">' + esc(t('einwaage_fehlt_kurz')) + '</span>') +
+        (p.angesetztAus ? '<span class="zz-einwaage gibtsnicht">🚫 ' + esc(angesetztText(r.rolle)) + '</span>' : '') + '</span>' +
       (r.rolle === 'langzeit' ? '<span class="zz-prognose" data-prognose-lk="' + esc(p.lk) + '"' + (L.istZahl(p.prognose) && p.anzahl !== p.prognose ? '' : ' hidden') + '>' + esc(L.istZahl(p.prognose) ? t('langzeit_prognose', { n: p.prognose }) : '') + '</span>' : '') +
       '<input class="zahl-eingabe" data-lk="' + esc(p.lk) + '" data-teig="' + esc(r.teig.id) + '" data-rolle="' + esc(r.rolle) + '" data-geschrieben="' + esc(L.istZahl(p.anzahl) ? String(p.anzahl) : '') + '" inputmode="numeric" enterkeyhint="next" autocomplete="off" value="' + esc(L.istZahl(p.anzahl) ? String(p.anzahl) : '') + '"></label>';
   }).join('') + '</div>' +
@@ -2549,6 +2663,7 @@ document.addEventListener('click', function (e) {
       render(); break;
     }
     case 'auswahl-zurueck': setzeLokalTag(datum, { auswahl: null }); render(); break;
+    case 'sperren-neu-laden': el.disabled = true; ladeSperren().then(render, function (err) { zeigeFehler(t('err_laden', { was: t('sperren_was') }), err); render(); }); break;   /* 10.12.2026 */
     case 'abhaken': {
       const feld = 'haken_' + rolle;
       const h = Object.assign({}, lokalTag(datum)[feld] || {});
@@ -2682,6 +2797,7 @@ const helpData = {
     { heading: 'Ohne Netz', text: 'Fällt das Netz weg, bleibt alles auf dem Bildschirm, und oben steht „Ohne Verbindung — Stand von …“. Brotzahlen und Anpassungen kannst du weiter eintragen, sie werden übertragen, sobald das Netz wieder da ist. Dauerhafte Änderungen gehen ohne Netz nicht. Wichtig: Die Seite ohne Netz nicht neu laden — dann kann sie sich nicht öffnen.' },
     { heading: 'Teige anlegen und Rezepte', text: 'Neue Teige, Rezepte, „Startdaten einlesen“ und das Archiv der Teige liegen seit dem 08.10. auf der Seite „Teige & Rezepte“ (im Launcher unter „Teigecke“). Mit dem Haken Teige oder Rezepte steht unter der Liste der Teige ein Link dorthin, ebenso im roten Kasten, wenn ein Brot auf einen Teig zeigt, den es nicht gibt. Hier in der Nacht wird nur gerechnet; die Nacht merkt nicht, ob ein Teig aus den Startdaten oder aus der Strecke kommt.' },
     { heading: 'Neue Brote und Zuordnung zum Teig', text: 'Aus welchem Teig ein Brot gemacht wird, steht am Produkt (Feld „Aus Teig“). Gesetzt wird es auf der Seite „Teige & Rezepte“ beim Eintippen des Rezepts oder im Produkt-Editor. Neue Brote legst du im Produkt-Editor an. Die Nacht liest die Produkte aus der Datenbank; eine Änderung ist nach dem nächsten Laden der Seite da.' },
+    { heading: '„Gibt\'s nicht“ (🚫)', text: 'Im Tageskontext (Reiter „Produkte“) kann die Planung einzelne Brote für einen Tag streichen: An dem Tag gibt es das Brot nicht. Oben steht dann rot „Heute gibt\'s nicht: …“ oder „Morgen gibt\'s nicht: …“. Diese Brote fallen an dem Tag aus der Teigliste, der Einsammel-Vorauswahl, Sauer und Vorstufen heraus. Vorrats-Teige bleiben, wie sie sind — Vorrat gehört zu keinem Tag. Ein Langzeitteig, der in der Vornacht schon angesetzt wurde, bleibt sichtbar mit „gibt\'s heute nicht — in der Vornacht schon angesetzt“: Der Teig ist ja schon da. Lässt sich nicht lesen, was gestrichen ist, steht oben eine rote Zeile mit dem Grund und „Neu laden“; bis dahin rechnet die Seite mit allen Broten.' },
     { heading: 'Wenn etwas schiefgeht', text: 'Fehler erscheinen oben in einem roten Kasten, mit der echten Meldung des Systems. „Keine Berechtigung“ hat drei mögliche Gründe: Dir fehlt der passende Haken (bzw. für die Nachtwerte die Rolle), du bist mit dem Generalschlüssel 👑 angemeldet (der schreibt in der Teigecke nie), oder die Regeln in der Firebase-Konsole sind älter als die Seite. Für den dritten Fall prüft die Seite beim Laden still den Regelstand; passt er nicht, steht oben ein roter Hinweis mit der Regeldatei, die eingesetzt werden muss. „Keine Verbindung“ heißt: WLAN weg. Bitte den Text vom roten Kasten abfotografieren und Ulf schicken.' }
   ]
 };
