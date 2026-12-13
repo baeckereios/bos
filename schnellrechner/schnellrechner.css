@@ -1,0 +1,379 @@
+/* ═══════════════════════════════════════════════════════════════════
+   schnellrechner.css — BäckereiOS V2 · Schnellrechner
+   Zweck: Aussehen des Schnellrechners (früher der <style>-Block der Seite).
+   Ausgezogen aus schnellrechner.html v0.32, Zeilen 385–752 (zeichengleich).
+   Version: 0.33 — alle fünf Dateien des Schnellrechners tragen immer dieselbe
+   Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
+   Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
+   ═══════════════════════════════════════════════════════════════════ */
+:root { --sr-css-version: "0.33"; }   /* Anmeldung beim Wächter */
+/* ═══ ENDE KOPF — ab hier zeichengleich zu v0.32 ═══ */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bos-bg);
+    color: var(--bos-text);
+    font-family: var(--bos-font-body, 'Barlow', sans-serif);
+    min-height: 100vh;
+  }
+
+  /* ── Kopfleiste ─────────────────────────────────────────── */
+  .sr-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: var(--bos-space-xs, 9px) var(--bos-space-sm, 14px); background: var(--bos-surface);
+    border-bottom: 1px solid var(--bos-border);
+  }
+  .sr-title {
+    font-family: var(--bos-font-display, 'Fraunces'); font-weight: 900;
+    font-size: var(--bos-font-xl, 1.3rem); letter-spacing: 0.3px;
+  }
+  .sr-title span { color: var(--bos-amber); font-style: italic; }
+  .sr-help-btn {
+    /* Fixe Symbol-Taste, bewusst nicht Teil der Text-/Abstands-Dichte-Skala — siehe SCHNELLRECHNER_DOKU.md */
+    width: var(--bos-space-xl, 32px); height: var(--bos-space-xl, 32px);
+    border-radius: 50%; border: none;
+    background: var(--bos-amber); color: #fff; font-weight: 900;
+    cursor: pointer; box-shadow: var(--bos-shadow-sm);
+  }
+
+  /* ── Querformat: zwei "Buchseiten" ──────────────────────── */
+  /* Bewusst KEIN min-height mehr (war 70vh) — das Tool ist ein kleiner
+     Rechner, keine Vollbild-Anwendung. Höhe ergibt sich aus dem Inhalt,
+     align-items:start verhindert, dass das Grid die Seiten trotzdem auf
+     volle verfügbare Fensterhöhe streckt (Ulf, 31.08.: "ist kein kleines
+     Tool... ist biiig" — Feedback aus dem echten Launcher-Fenster). */
+  /* ── Äußerer Layout-Rahmen: zentriert das Buch, ab Breite für eine
+     dritte Spalte (Sondertage) Platz — siehe BOS_NEUER_SATELLIT_
+     CHECKLISTE.md §3a / SESSION_2026-09-02_LAYOUT_BREITE_KONZEPT.md.
+     Bei schmalem/normalem Fenster ist #sr-sondertage-slot leer und
+     display:none (siehe unten) — .sr-layout zentriert dann .sr-book
+     allein, exakt wie vorher margin:auto es tat. */
+  .sr-layout {
+    display: flex; justify-content: center; align-items: start;
+    gap: var(--bos-space-lg, 24px); flex-wrap: wrap;
+  }
+  /* ── Eingabe/Ergebnis als zwei eigenständige Karten ──────────────
+     Ulf, 02.09.2026 (Screenshot mit sichtbarem Sondertage-Panel):
+     einheitlicher wirken lassen, alle Flächen wie kleine eigene Fenster
+     statt der alten Buchseiten-Optik (verbundene Seiten, gemeinsamer
+     Rand, Buchrücken-Linie) — die war für zwei Panels gedacht, jetzt
+     sind es strukturell drei (siehe #sr-sondertage-slot). Frühere
+     Buchrücken-Linie und die asymmetrischen Radien/Ränder von
+     .sr-page-left/-right sind deshalb entfallen, echter Abstand (gap)
+     zwischen den Karten stattdessen. Klassennamen sr-page-left/-right
+     bewusst im HTML belassen (semantische Markierung Eingabe/Ergebnis),
+     auch wenn sie jetzt keine eigene CSS-Regel mehr brauchen. */
+  .sr-book {
+    /* max-width/gap/breakpoint sind Layout-Konstanten, keine Text-/
+       Abstandsdichte — bewusst nicht tokenisiert, siehe BOS_DICHTE_DOKU.md */
+    display: grid; grid-template-columns: 1fr 1fr; align-items: start;
+    gap: var(--bos-space-md, 18px); max-width: 900px; margin: var(--bos-space-lg, 20px) 0; padding: 0 var(--bos-space-sm, 16px);
+  }
+  .sr-page {
+    background: var(--bos-surface); border: 1px solid var(--bos-border);
+    border-radius: var(--bos-radius-lg);
+    padding: var(--bos-space-lg, 22px); position: relative;
+  }
+  @media (max-width: 860px) {
+    .sr-book { grid-template-columns: 1fr; }
+  }
+
+  /* ── Sondertage als eigene dritte Spalte bei ausreichender Breite ──
+     Ulf, 02.09.2026 (Screenshot, maximiertes Launcher-Fenster): Breite
+     ungenutzt, Sondertage-Liste als Seiten-Panel vorgeschlagen. Bewusst
+     eigener, deutlich höherer Breakpoint als die 860px-Buchseiten-Grenze
+     oben — erst wenn WIRKLICH Platz für eine dritte Spalte da ist, nicht
+     schon beim Umschalten auf die zweispaltige Ansicht. Unterhalb dieser
+     Breite bleibt der Slot leer/unsichtbar und #sr-sondertage-section
+     sitzt unverändert an ihrer ursprünglichen Stelle in #sr-links-inhalt
+     (siehe srLayoutAnpassen() im Script-Teil) — am mobilen/normalen
+     Erlebnis ändert sich dadurch nichts. */
+  #sr-sondertage-slot { display: none; }
+  @media (min-width: 1300px) {
+    #sr-sondertage-slot {
+      display: block; width: 320px; flex-shrink: 0;
+      background: var(--bos-surface); border: 1px solid var(--bos-border);
+      border-radius: var(--bos-radius-lg); padding: var(--bos-space-lg, 22px);
+      margin: var(--bos-space-lg, 20px) 0;
+    }
+    /* Der Höhen-Deckel auf #sr-tage-liste war gegen die einspaltige
+       Stapel-Ansicht austariert (siehe Kopfkommentar v0.14) — im eigenen
+       Seiten-Panel steht vertikal mehr Platz zur Verfügung, ohne dass die
+       Seite dadurch "lang" wird, also hier großzügiger. */
+    #sr-sondertage-slot #sr-tage-liste { max-height: 480px; }
+  }
+
+  .sr-label {
+    font-family: var(--bos-font-label, 'Barlow Condensed'); font-weight: 800;
+    font-size: var(--bos-font-xs, 0.72rem); letter-spacing: 1px; text-transform: uppercase;
+    color: var(--bos-amber); margin-bottom: var(--bos-space-xs, 10px);
+  }
+  .sr-section { margin-bottom: var(--bos-space-lg, 22px); }
+
+  /* ── Froster-Poka-Yoke ──────────────────────────────────── */
+  .sr-froster-overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.85);
+    border-radius: inherit; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: var(--bos-space-sm, 16px); z-index: 20;
+    padding: var(--bos-space-xl, 30px);
+  }
+  .sr-froster-frage { font-family: var(--bos-font-display); font-weight: 900; font-size: var(--bos-font-lg, 1.15rem); text-align: center; color: #fff; }
+  .sr-froster-group { display: flex; gap: var(--bos-space-sm, 12px); width: 100%; max-width: 340px; }
+  .sr-f-btn {
+    flex: 1; padding: var(--bos-space-md, 18px) var(--bos-space-xs, 10px); border-radius: var(--bos-radius-md);
+    min-height: var(--bos-tap-min, 44px);
+    border: 2px solid var(--bos-border-strong); background: var(--bos-surface);
+    color: var(--bos-text); font-weight: 800; cursor: pointer; font-size: var(--bos-font-md, 0.9rem);
+  }
+  .sr-f-btn.yes:hover, .sr-f-btn.yes.active { border-color: var(--bos-green); background: color-mix(in srgb, var(--bos-green) 15%, transparent); color: var(--bos-green); }
+  .sr-f-btn.no:hover, .sr-f-btn.no.active { border-color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 15%, transparent); color: var(--bos-red); }
+
+  .sr-froster-cache-tag {
+    display: inline-flex; align-items: center; gap: var(--bos-space-2xs, 6px); font-size: var(--bos-font-xs, 0.72rem);
+    font-weight: 800; color: var(--bos-green); background: color-mix(in srgb, var(--bos-green) 12%, transparent);
+    border: 1px solid var(--bos-green); border-radius: 999px; padding: var(--bos-space-3xs, 4px) var(--bos-space-xs, 10px); cursor: pointer;
+  }
+
+  /* ── Eingabefelder, gesperrt bis Froster beantwortet ───── */
+  .sr-locked { opacity: 0.35; pointer-events: none; filter: blur(1.5px); transition: var(--bos-transition, 0.25s); }
+
+  select, input[type="number"] {
+    width: 100%; padding: var(--bos-space-xs, 12px) var(--bos-space-sm, 14px); border-radius: var(--bos-radius-sm);
+    min-height: var(--bos-tap-min, 44px);
+    border: 1.5px solid var(--bos-border-strong); background: var(--bos-bg-soft);
+    color: var(--bos-text); font-family: inherit; font-weight: 700; font-size: var(--bos-font-md, 0.95rem);
+  }
+  select:focus, input:focus { outline: none; border-color: var(--bos-amber); }
+  /* 09.12.2026 (v0.26, N3): Startfeld fest — gleiche Größe/Form wie das Zieltag-Feld,
+     aber ohne Pfeil, ohne Auswahl-Optik, ohne Antipp-Effekt */
+  .sr-start-feld {
+    display: flex; align-items: center; min-height: var(--bos-tap-min, 44px); box-sizing: border-box;
+    padding: var(--bos-space-xs, 12px) var(--bos-space-sm, 14px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-border); background: transparent;
+    color: var(--bos-text); font-weight: 700; font-size: var(--bos-font-md, 0.95rem);
+    cursor: default; user-select: none; -webkit-user-select: none;
+  }
+
+  .sr-bestand-row { display: grid; grid-template-columns: 1fr 90px; gap: var(--bos-space-xs, 10px); margin-top: var(--bos-space-2xs, 8px); }
+  .sr-bestand-frisch { font-size: var(--bos-font-xs, 0.68rem); font-weight: 800; color: var(--bos-green); margin-top: var(--bos-space-2xs, 6px); }
+  .sr-bestand-warn {
+    display: none; margin-top: var(--bos-space-2xs, 8px); padding: var(--bos-space-2xs, 8px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
+    background: color-mix(in srgb, var(--bos-red) 12%, transparent); border: 1.5px solid var(--bos-red);
+    color: var(--bos-red); font-weight: 800; font-size: var(--bos-font-sm, 0.78rem);
+  }
+  input.sr-bestand-veraltet { border-color: var(--bos-red); }
+
+  /* 15.10.2026 (#63): Umschalter entfällt; Quelle klein unter der Produktauswahl */
+  .sr-quelle { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-xs, 0.72rem); color: var(--bos-text-dim); }
+
+  /* ── Datum-Dropdowns mit Verbindungs-Animation ─────────── */
+  .sr-datum-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--bos-space-xs, 10px); }
+  .sr-datum-connector { position: relative; height: 3px; background: var(--bos-border); border-radius: 2px; overflow: hidden; }
+  .sr-datum-connector::after {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: var(--sr-tage-prozent, 0%); background: var(--bos-amber);
+    transition: width var(--bos-transition, 0.4s) var(--bos-ease, ease);
+  }
+  .sr-datum-tage-label {
+    text-align: center; font-family: var(--bos-font-label); font-weight: 800;
+    font-size: var(--bos-font-xs, 0.72rem); color: var(--bos-amber); margin-top: var(--bos-space-2xs, 6px);
+    transition: var(--bos-transition, 0.3s);
+  }
+  @keyframes sr-pulse { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
+  .sr-pulse { animation: sr-pulse 0.35s var(--bos-ease, ease); }
+
+  /* ── Produktionstage / Hamster / geschlossen ───────────── */
+  /* Feste Höhe + eigener Scroll statt die ganze Seite in die Länge zu
+     ziehen — 13-14 Zeilen (2-Wochen-Fenster) wären sonst der Hauptgrund
+     für einen "riesigen" Rechner (Ulf, 01.09.2026). Zeigt ca. 4 Zeilen,
+     Rest per Scroll — einfacher als Ein-/Ausklappen und ohne zusätzlichen
+     Klick immer sofort bedienbar. */
+  #sr-tage-liste {
+    max-height: 220px; overflow-y: auto; border-radius: var(--bos-radius-sm);
+    border: 1px solid var(--bos-border);
+  }
+  .sr-tag-row {
+    display: flex; align-items: center; gap: var(--bos-space-xs, 10px); padding: var(--bos-space-2xs, 8px) var(--bos-space-xs, 10px);
+    border-bottom: 1px solid var(--bos-border); font-size: var(--bos-font-sm, 0.85rem);
+  }
+  .sr-tag-row:last-child { border-bottom: none; }
+  .sr-tag-name { flex: 1; font-weight: 700; }
+  .sr-tag-name.veraltet { opacity: 0.4; text-decoration: line-through; }
+  .sr-mini-btn {
+    padding: var(--bos-space-2xs, 5px) var(--bos-space-xs, 9px); border-radius: var(--bos-radius-sm); border: 1.5px solid var(--bos-border-strong);
+    background: var(--bos-bg-soft); color: var(--bos-text-dim); font-weight: 800; font-size: var(--bos-font-xs, 0.7rem); cursor: pointer;
+  }
+  .sr-mini-btn.aktiv-zu { border-color: var(--bos-red); color: var(--bos-red); }
+  .sr-mini-btn.aktiv-hamster { border-color: var(--bos-amber); color: var(--bos-amber); }
+  .sr-cache-hinweis { font-size: var(--bos-font-2xs, 0.65rem); color: var(--bos-text-faint); margin-top: var(--bos-space-2xs, 6px); }
+
+  /* ── Sondertage einklappbar — Ulf, 02.09.2026 (Hochformat-Screenshot):
+     nimmt im mobilen Hochformat zu viel Platz vor dem Ergebnis weg.
+     Standard: eingeklappt (das Übliche ist "kein Sondertag diese Woche"),
+     Badge zeigt die Anzahl aktiver Markierungen, damit nichts unsichtbar
+     "verschwindet". Im breiten Seiten-Panel (#sr-sondertage-slot) spielt
+     Platz keine Rolle mehr — dort immer voll ausgeklappt, kein Kopf-Klick
+     nötig (siehe #sr-sondertage-slot-Override unten). */
+  .sr-sondertage-kopf {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    background: none; border: none; padding: 0; margin-bottom: var(--bos-space-xs, 10px);
+    cursor: pointer; font: inherit; color: inherit; min-height: var(--bos-tap-min, 44px);
+  }
+  .sr-sondertage-badge {
+    display: inline-flex; align-items: center; justify-content: center; margin-left: var(--bos-space-2xs, 6px);
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+    background: var(--bos-amber); color: #1a1208; font-size: var(--bos-font-2xs, 0.65rem); font-weight: 900;
+  }
+  .sr-sondertage-chevron { color: var(--bos-text-dim); font-size: var(--bos-font-md, 0.95rem); }
+  .sr-sondertage-body { display: none; }
+  .sr-sondertage-section.aufgeklappt .sr-sondertage-body { display: block; }
+  #sr-sondertage-slot .sr-sondertage-kopf { display: none; }
+  #sr-sondertage-slot .sr-sondertage-body { display: block !important; }
+
+  /* ── Ergebnis-Seite rechts ──────────────────────────────── */
+  /* 5xl statt 4xl: der Hero-Wert hier ist bewusst größer als z.B. im
+     Taschenrechner — es ist die wichtigste Zahl der Seite (wie viel
+     produziert werden muss), siehe BOS_DICHTE_DOKU.md. */
+  .sr-res-val { font-family: var(--bos-font-display); font-size: var(--bos-font-5xl, 4rem); font-weight: 900; color: var(--bos-amber); line-height: 0.95; text-align: center; }
+  .sr-res-unit { text-align: center; font-weight: 800; color: var(--bos-text-dim); margin-bottom: var(--bos-space-md, 18px); }
+  table.sr-calc { width: 100%; border-collapse: collapse; font-size: var(--bos-font-sm, 0.88rem); }
+  table.sr-calc td { padding: var(--bos-space-2xs, 9px) var(--bos-space-3xs, 4px); border-bottom: 1px solid var(--bos-border); }
+  .sr-row-warn-luecke { color: var(--bos-red); font-weight: 800; }
+  .sr-row-warn-knapp { color: var(--bos-warn, var(--bos-amber)); font-weight: 800; }
+  /* v0.31: gibt's nicht */
+  .sr-row-aus td { color: var(--bos-red); font-weight: 800; background: color-mix(in srgb, var(--bos-red) 8%, transparent); }
+  .sr-aus-fehler { border: 1.5px solid var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 10%, transparent); border-radius: var(--bos-radius-sm); padding: 10px 14px; margin-bottom: 16px; font-weight: 800; font-size: 0.82rem; overflow-wrap: anywhere; }
+  .sr-aus-fehler button { margin-top: 6px; font: inherit; font-size: 0.78rem; color: var(--bos-red); background: none; border: 1.5px solid var(--bos-red); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .srl-chip.ausmarke { color: var(--bos-red); }
+  .sr-empty-hint { color: var(--bos-text-faint); text-align: center; padding: var(--bos-space-xl, 40px) var(--bos-space-2xs, 10px); font-size: var(--bos-font-md, 0.9rem); }
+
+  /* ── Hilfe-Sheet ────────────────────────────────────────── */
+  #sr-hilfe-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:200; overflow-y:auto; }
+  #sr-hilfe-inhalt-wrap { background: var(--bos-surface); border-radius: var(--bos-radius-lg) var(--bos-radius-lg) 0 0; max-width:680px; margin:40px auto 0; padding: var(--bos-space-lg, 20px) var(--bos-space-md, 18px) var(--bos-space-xl, 40px); min-height:50vh; }
+  .sr-hilfe-schritt { margin-bottom: var(--bos-space-md, 18px); padding-bottom: var(--bos-space-sm, 14px); border-bottom:1px dashed var(--bos-border); }
+  .sr-hilfe-titel { font-weight:900; color: var(--bos-amber); margin-bottom: var(--bos-space-3xs, 5px); }
+  .sr-hilfe-text { font-size: var(--bos-font-sm, 0.85rem); line-height:1.6; color: var(--bos-text-dim); white-space: pre-line; }
+  /* ═══ Sammelliste (09.12.2026, v0.25) ═══════════════════════════════
+     Farben nur über Tokens (Checkliste §3a). Eigenes Ziel: Form statt
+     Farbe (KC K2, 01:58) — Zahl in --bos-text mit gestricheltem Rahmen
+     in --bos-border-strong (seit v0.27 am Ziel-Feld), immer mit der Beschriftung
+     „Eigenes Produktionsziel“ (v0.27: Worte statt 👤).
+     Warnungen immer Zeichen + Wort, Farbe nur Zugabe. */
+  .sr-bestand-grund { margin-top: var(--bos-space-2xs, 6px); font-size: var(--bos-font-xs, 0.72rem); font-weight: 700; color: var(--bos-text-dim); }
+  .sr-bestand-grund-fehler { color: var(--bos-red); font-family: monospace; font-weight: 400; }
+  .sr-lade-hinweise {
+    margin-bottom: var(--bos-space-md, 18px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px);
+    border: 1.5px dashed var(--bos-border-strong); border-radius: var(--bos-radius-sm);
+    font-size: var(--bos-font-sm, 0.8rem); color: var(--bos-text); display: flex; flex-direction: column; gap: var(--bos-space-3xs, 4px);
+  }
+  .sr-lade-hinweise .srl-lh-titel { font-weight: 800; color: var(--bos-text-dim); font-size: var(--bos-font-xs, 0.72rem); text-transform: uppercase; letter-spacing: 0.5px; }
+  .sr-lade-hinweise .srl-lh-warn { color: var(--bos-warn); font-weight: 700; }
+  .sr-liste-aktion { margin-top: var(--bos-space-md, 18px); }
+  .sr-liste-aktion-reihe { display: flex; gap: var(--bos-space-xs, 10px); align-items: stretch; }
+  .sr-liste-btn {
+    min-height: var(--bos-tap-min, 44px); min-width: var(--bos-tap-min, 44px);
+    padding: var(--bos-space-2xs, 8px) var(--bos-space-sm, 14px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-border-strong); background: var(--bos-surface-raised, var(--bos-surface));
+    color: var(--bos-text); font-family: inherit; font-weight: 800; font-size: var(--bos-font-sm, 0.85rem); cursor: pointer;
+  }
+  .sr-liste-btn-haupt { flex: 1; border-color: var(--bos-amber); color: var(--bos-amber); background: var(--bos-amber-glow-soft); }
+  .sr-liste-btn-haupt.sr-liste-ok { border-color: var(--bos-green); color: var(--bos-green); background: color-mix(in srgb, var(--bos-green) 12%, transparent); }
+  .sr-liste-btn-rot { border-color: var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 14%, transparent); }
+  .sr-liste-sperre {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--bos-space-xs, 10px); justify-content: space-between;
+    margin-bottom: var(--bos-space-xs, 10px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-warn); background: var(--bos-warn-glow-soft); color: var(--bos-warn);
+    font-weight: 800; font-size: var(--bos-font-sm, 0.8rem);
+  }
+  .sr-liste-sperre-text { flex: 1 1 200px; }
+  .sr-liste-karte {
+    max-width: 900px; margin: 0 auto var(--bos-space-lg, 22px); padding: var(--bos-space-lg, 22px);
+    background: var(--bos-surface); border: 1px solid var(--bos-border); border-radius: var(--bos-radius-lg);
+  }
+  @media (max-width: 932px) { .sr-liste-karte { margin-left: var(--bos-space-sm, 16px); margin-right: var(--bos-space-sm, 16px); } }
+  .sr-liste-kopf { margin-bottom: var(--bos-space-sm, 14px); }
+  .sr-liste-kopf .srl-k-titel { font-family: var(--bos-font-display, 'Fraunces'); font-weight: 900; font-size: var(--bos-font-lg, 1.15rem); }
+  .sr-liste-kopf .srl-k-titel span { color: var(--bos-text-dim); font-weight: 700; font-size: var(--bos-font-md, 0.95rem); }
+  .sr-liste-kopf .srl-k-behalten { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-xs, 0.75rem); font-weight: 800; color: var(--bos-text-dim); }
+  .sr-liste-kopf .srl-k-alt {
+    margin-top: var(--bos-space-2xs, 8px); padding: var(--bos-space-2xs, 8px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-warn); color: var(--bos-warn); background: var(--bos-warn-glow-soft); font-weight: 800; font-size: var(--bos-font-sm, 0.8rem);
+  }
+  .sr-liste-fehler {
+    margin-bottom: var(--bos-space-sm, 12px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 10%, transparent);
+    font-size: var(--bos-font-sm, 0.8rem); font-weight: 700; white-space: pre-wrap; word-break: break-word;
+  }
+  .sr-liste-info {
+    margin-bottom: var(--bos-space-sm, 12px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-warn); color: var(--bos-warn); background: var(--bos-warn-glow-soft); font-size: var(--bos-font-sm, 0.8rem); font-weight: 700;
+  }
+  .srl-posten { padding: var(--bos-space-sm, 12px) 0; border-top: 1px solid var(--bos-border); }
+  .srl-posten:first-child { border-top: none; }
+  .srl-posten.srl-bearbeitet { border-left: 3px solid var(--bos-amber); padding-left: var(--bos-space-sm, 12px); background: var(--bos-amber-glow-soft); border-radius: var(--bos-radius-sm); }
+  .srl-posten-haupt { display: flex; gap: var(--bos-space-sm, 12px); align-items: flex-start; }
+  .srl-posten-text { flex: 1; min-width: 0; }
+  /* v0.27 (N4/N5): Titelzeile + beschriftete Reihen. Einheitlich: in einer schmalen
+     Posten-Spalte (Handy) steht die Beschriftung IMMER über dem Wert, ab 430 px
+     Spaltenbreite (Tablet) IMMER daneben — nie gemischt je nach Zahlenlänge. */
+  .srl-posten-text { container-type: inline-size; }
+  .srl-titel { font-size: var(--bos-font-md, 1rem); font-weight: 700; line-height: 1.4; margin-bottom: var(--bos-space-2xs, 8px); }
+  .srl-titel b { font-weight: 900; }
+  .srl-reihe { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--bos-space-xs, 10px); row-gap: var(--bos-space-3xs, 4px); margin-top: var(--bos-space-2xs, 8px); }
+  .srl-lbl { flex: 0 0 100%; font-size: var(--bos-font-sm, 0.85rem); font-weight: 800; color: var(--bos-text-dim); }
+  @container (min-width: 430px) {
+    .srl-lbl { flex: 0 0 12.5em; }
+  }
+  .srl-wert { flex: 1 1 auto; font-weight: 700; }
+  .srl-diff { font-size: var(--bos-font-sm, 0.85rem); font-weight: 800; color: var(--bos-text-dim); white-space: nowrap; }
+  .srl-unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .srl-ziel-feld {
+    width: 5.2em; min-height: var(--bos-tap-min, 44px); padding: 0 var(--bos-space-xs, 10px); box-sizing: border-box; text-align: right;
+    border-radius: var(--bos-radius-sm); border: 1.5px solid var(--bos-border-strong); background: var(--bos-bg-soft);
+    color: var(--bos-text); font-family: inherit; font-weight: 900; font-size: var(--bos-font-lg, 1.1rem);
+  }
+  .srl-ziel-feld:focus { outline: none; border-color: var(--bos-amber); }
+  .srl-ziel-feld.gesetzt { border-style: dashed; }          /* K2: Form statt Farbe */
+  .srl-ziel-feld.srl-feld-fehler { border-color: var(--bos-red); border-style: solid; }
+  .srl-chips-hinweis { flex-basis: 100%; font-size: var(--bos-font-xs, 0.72rem); color: var(--bos-text-faint); }
+  /* v0.28 (KC N8, Ulf am Tablet quer): nur die Reihe „Produktionstage“ — Beschriftung in
+     ALLEN Breiten über den Chips, Chips über die volle Spaltenbreite zentriert (umbrechend,
+     auch die umgebrochene Zeile zentriert), Hinweis zentriert darunter. Spezifität 0,2,0
+     schlägt die Container-Regel für .srl-lbl. */
+  .srl-reihe-tage > .srl-lbl { flex: 0 0 100%; }
+  .srl-reihe-tage > .srl-chips { flex: 0 0 100%; justify-content: center; }
+  .srl-reihe-tage > .srl-chips-hinweis { text-align: center; padding-left: 0; }
+  .srl-menge { font-family: var(--bos-font-display, 'Fraunces'); font-weight: 900; font-size: var(--bos-font-xl, 1.3rem); color: var(--bos-amber); }
+  .srl-unter { color: var(--bos-red); font-weight: 800; white-space: nowrap; }
+  .srl-warn { color: var(--bos-warn); font-weight: 800; white-space: nowrap; }
+  .srl-fehlt { color: var(--bos-red); font-weight: 800; white-space: nowrap; }
+  .srl-z2 { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-xs, 0.75rem); color: var(--bos-text-dim); }
+  .srl-markierung { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-xs, 0.75rem); font-weight: 800; color: var(--bos-amber); }
+  .srl-hinweis { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-xs, 0.75rem); font-weight: 700; color: var(--bos-text); }
+  /* Chips umbrechen, nie waagerecht scrollen (KC 01:58, Kleinigkeiten) */
+  .srl-chips { display: flex; flex-wrap: wrap; gap: var(--bos-space-3xs, 6px); align-items: center; }
+  .srl-chip {
+    min-height: var(--bos-tap-min, 44px); min-width: var(--bos-tap-min, 44px); padding: 0 var(--bos-space-xs, 10px);
+    border-radius: 999px; border: 1.5px solid var(--bos-border-strong); background: var(--bos-bg-soft);
+    color: var(--bos-text); font-family: inherit; font-weight: 700; font-size: var(--bos-font-xs, 0.75rem); cursor: pointer;
+  }
+  .srl-chip.an { border-color: var(--bos-amber); background: var(--bos-amber-glow); color: var(--bos-text); font-weight: 900; }
+  .srl-chip.an::before { content: "✓ " / ""; }
+  .srl-chip.zu, .srl-chip.vergangen { color: var(--bos-text-faint); }
+  .srl-chip.vergangen { border-style: dotted; }
+  /* feste Breite: „Löschen?“ darf die Zeile daneben nicht umbrechen lassen */
+  .srl-knoepfe { display: flex; flex-direction: column; gap: var(--bos-space-3xs, 6px); flex-shrink: 0; width: 72px; }
+  .srl-knoepfe .sr-liste-btn { width: 100%; padding: 0 var(--bos-space-3xs, 4px); font-size: var(--bos-font-md, 1rem); }
+  .srl-knoepfe .sr-liste-btn-rot { font-size: var(--bos-font-xs, 0.75rem); }
+  /* v0.26 (N2): Zeichen oben, Wort klein darunter; Höhe ≥ --bos-tap-min bleibt */
+  .srl-knoepfe .srl-kn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: var(--bos-space-3xs, 4px) 2px; line-height: 1.1; }
+  .srl-kn-zeichen { font-size: var(--bos-font-md, 1rem); }
+  .srl-kn-wort { font-size: var(--bos-font-xs, 0.72rem); font-weight: 800; letter-spacing: 0; }
+  .srl-ziel-fehler { flex-basis: 100%; color: var(--bos-red); font-size: var(--bos-font-xs, 0.75rem); font-weight: 700; }
+  .sr-liste-fuss { display: flex; flex-wrap: wrap; gap: var(--bos-space-xs, 10px); margin-top: var(--bos-space-md, 18px); padding-top: var(--bos-space-sm, 14px); border-top: 1px solid var(--bos-border); }
+  .sr-liste-fuss > .sr-liste-btn { flex: 1 1 auto; }
+  #sr-liste-behalten.an { border-color: var(--bos-amber); color: var(--bos-amber); background: var(--bos-amber-glow-soft); }
+  .sr-liste-leeren { display: inline-flex; flex-wrap: wrap; gap: var(--bos-space-2xs, 8px); align-items: center; flex: 1 1 auto; }
+  .sr-liste-leeren > .sr-liste-btn { flex: 1 1 auto; }
+  .sr-liste-leeren .srl-frage { font-weight: 800; color: var(--bos-red); font-size: var(--bos-font-sm, 0.85rem); }
