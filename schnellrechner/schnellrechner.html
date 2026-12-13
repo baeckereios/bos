@@ -1,18 +1,20 @@
 <!--
   schnellrechner.html — BäckereiOS V2 · Schnellrechner
-  Gerüst der Seite: Kopf, Einbindungen, Markup, Wächter. Version 0.33.
+  Gerüst der Seite: Kopf, Einbindungen, Markup, Wächter. Version 0.34.
   Teildateien (alle hier im Ordner, eingebunden mit ?v=<Version>):
     schnellrechner.css  — Aussehen (früher <style>)
     sr_liste_logik.js   — Sammelliste, reine Logik (DOM-frei)
     sr_rechner.js       — Rechner, Froster-Frage, Sondertage, Hilfe
     sr_liste.js         — Sammelliste: Oberfläche, Drucken, WhatsApp
-  Regel: alle fünf Dateien tragen immer dieselbe Version. Der Wächter am
+    sr_vorschau.js      — Bedarfsvorschau (Tab „🔮 Vorschau“, seit v0.34)
+  Regel: alle sechs Dateien tragen immer dieselbe Version. Der Wächter am
   Seitenende sperrt die Seite mit Dateinamen, wenn ein Teil fehlt, beschädigt
   ist oder nicht passt; bis alle Teile da sind, ist das Markup inert.
   Ausführliche Änderungstexte: SCHNELLRECHNER_VERSIONEN.md (dort bis v0.32
   auch der vollständige alte Kopf). Aufbau: SCHNELLRECHNER_DOKU.md „Dateiaufbau“.
   ------------------------------------------------------------
   Versionen (Datum · Uhrzeit · Version · Stichwort), neueste oben:
+  2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
   2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
   2026-12-13 · 13:18 · v0.32 · Feiertage/Hamster-Lesefehler sichtbar (#210)
   2026-12-10 · v0.31 · Produkte je Tag „gibt's nicht“ (Stufe 1)
@@ -66,7 +68,7 @@
 <script src="../bos_density_sync.js"></script>
 <link rel="stylesheet" href="../bos_design_tokens.css">
 
-<link rel="stylesheet" href="schnellrechner.css?v=0.33">
+<link rel="stylesheet" href="schnellrechner.css?v=0.34">
 </head>
 <body>
 
@@ -103,7 +105,13 @@
   <button class="sr-help-btn" onclick="srOeffneHilfe()">?</button>
 </div>
 
-<div class="sr-layout" inert data-sr-wartet>
+<!-- ═══ Tab-Leiste (v0.34, #237): Rechner | Vorschau. Beim Öffnen immer Rechner, die Wahl wird nicht gespeichert ═══ -->
+<div class="sr-tabs" role="tablist" aria-label="Schnellrechner" onkeydown="srVorschauTabTaste(event)" inert data-sr-wartet>
+  <button type="button" role="tab" id="sr-tab-rechner" aria-controls="sr-panel-rechner" aria-selected="true" onclick="srVorschauTab('rechner')">🔢 Rechner</button>
+  <button type="button" role="tab" id="sr-tab-vorschau" aria-controls="srv-bereich" aria-selected="false" tabindex="-1" onclick="srVorschauTab('vorschau')">🔮 Vorschau</button>
+</div>
+
+<div class="sr-layout" id="sr-panel-rechner" role="tabpanel" aria-labelledby="sr-tab-rechner" inert data-sr-wartet>
 <!-- Sondertage-Slot bewusst VOR dem Buch im Markup — Ulf, 02.09.2026:
      Sondertage soll links stehen, damit Eingabe+Ergebnis (die eigentliche
      Rechen-Einheit) als zusammenhängendes Paar rechts davon lesbar bleiben,
@@ -236,6 +244,41 @@
   </div>
 </section>
 
+<!-- ═══ Bedarfsvorschau (v0.34, #237) — kennt keinen Bestand, nennt keine Produktionszahl (Doku §2a) ═══ -->
+<section class="srv-bereich" id="srv-bereich" role="tabpanel" aria-labelledby="sr-tab-vorschau" hidden inert data-sr-wartet>
+  <div class="srv-band" role="note">🔮 VORSCHAU — nur Verbrauch, keine Produktionszahl</div>
+  <div class="srv-raster">
+    <div class="srv-karte">
+      <div class="srv-feld">
+        <label class="sr-label" for="srv-produkt">Produkt</label>
+        <select id="srv-produkt" onchange="srVorschauRechnen()"><option value="">— Produkt wählen —</option></select>
+      </div>
+      <div class="srv-zeitraum">
+        <div class="srv-feld"><label class="sr-label" for="srv-von">Von</label><select id="srv-von" onchange="srVorschauVonGewechselt()"></select></div>
+        <div class="srv-feld"><label class="sr-label" for="srv-bis">Bis</label><select id="srv-bis" onchange="srVorschauRechnen()"></select></div>
+      </div>
+      <div class="srv-hinweis" id="srv-hinweis" hidden></div>
+    </div>
+    <div class="srv-karte" aria-live="polite">
+      <div class="srv-leer" id="srv-leer">Produkt wählen, dann erscheint hier der Verbrauch.</div>
+      <div class="srv-fehler" id="srv-fehler" role="alert" hidden><span id="srv-fehler-text"></span><br><button type="button" id="srv-fehler-knopf">↻ Neu laden</button></div>
+      <div id="srv-inhalt" hidden>
+        <div class="srv-kopf" id="srv-kopf"></div>
+        <div class="srv-hinweis" id="srv-feiertage-hinweis" hidden></div>
+        <table class="srv-tabelle">
+          <thead><tr><th>Tag</th><th class="srv-zahl" id="srv-spalte-verbrauch">Verbrauch</th><th>Besonderheit</th></tr></thead>
+          <tbody id="srv-zeilen"></tbody>
+        </table>
+        <div class="srv-summe" id="srv-summe"></div>
+        <div class="sr-quelle" id="srv-quelle"></div>
+        <div class="srv-verl" id="srv-verl" hidden></div>
+        <button type="button" class="sr-liste-btn srv-druck-knopf" id="srv-druck" onclick="srVorschauDrucken()">🖨️ Drucken</button>
+        <div class="srv-fehler" id="srv-druck-fehler" role="alert" hidden></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ═══ Hilfe-Sheet ═══ -->
 <div id="sr-hilfe-modal" onclick="if(event.target===this)srSchliesseHilfe()" inert data-sr-wartet>
   <div id="sr-hilfe-inhalt-wrap">
@@ -247,17 +290,19 @@
   </div>
 </div>
 
-<script id="sr-liste-logik" src="sr_liste_logik.js?v=0.33"></script>
+<script id="sr-liste-logik" src="sr_liste_logik.js?v=0.34"></script>
 
-<script src="sr_rechner.js?v=0.33"></script>
+<script src="sr_rechner.js?v=0.34"></script>
 
-<script src="sr_liste.js?v=0.33"></script>
+<script src="sr_liste.js?v=0.34"></script>
 
-<!-- ═══ Wächter (v0.33, #256): sind alle Teile da und passen sie zur Seite? Doku: SCHNELLRECHNER_DOKU.md „Dateiaufbau“ ═══ -->
+<script src="sr_vorschau.js?v=0.34"></script>
+
+<!-- ═══ Wächter (v0.33, #256; v0.34 + sr_vorschau.js): sind alle Teile da und passen sie zur Seite? Doku: SCHNELLRECHNER_DOKU.md „Dateiaufbau“ ═══ -->
 <script>
 (function () {
-  var SEITE = '0.33';
-  var TEILE = ['sr_liste_logik.js', 'sr_rechner.js', 'sr_liste.js'];
+  var SEITE = '0.34';
+  var TEILE = ['sr_liste_logik.js', 'sr_rechner.js', 'sr_liste.js', 'sr_vorschau.js'];
   var CSS = 'schnellrechner.css';
   var SCHRIFT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
   // Eigene Inline-Stile: lesbar ohne Seiten-CSS und ohne Token, schwarz auf weiß, keine Farbwerte.

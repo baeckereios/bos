@@ -2,13 +2,14 @@
    schnellrechner.css — BäckereiOS V2 · Schnellrechner
    Zweck: Aussehen des Schnellrechners (früher der <style>-Block der Seite).
    Ausgezogen aus schnellrechner.html v0.32, Zeilen 385–752 (zeichengleich).
-   Version: 0.33 — alle fünf Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.34 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
      2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
    ═══════════════════════════════════════════════════════════════════ */
-:root { --sr-css-version: "0.33"; }   /* Anmeldung beim Wächter */
-/* ═══ ENDE KOPF — ab hier zeichengleich zu v0.32 ═══ */
+:root { --sr-css-version: "0.34"; }   /* Anmeldung beim Wächter */
+/* ═══ ENDE KOPF ═══ */
   * { box-sizing: border-box; }
   body {
     margin: 0;
@@ -377,3 +378,81 @@
   .sr-liste-leeren { display: inline-flex; flex-wrap: wrap; gap: var(--bos-space-2xs, 8px); align-items: center; flex: 1 1 auto; }
   .sr-liste-leeren > .sr-liste-btn { flex: 1 1 auto; }
   .sr-liste-leeren .srl-frage { font-weight: 800; color: var(--bos-red); font-size: var(--bos-font-sm, 0.85rem); }
+
+  /* ═══ v0.34 Bedarfsvorschau (#237) — nur angehängt, kein bestehender Selektor geändert ═══
+     Labor-Farbe (Türkis) nur über --bos-labor, --bos-labor-soft, --bos-labor-text
+     (bos_design_tokens.css): „hier wird etwas durchgespielt“. Nie allein — immer mit
+     Band „🔮 VORSCHAU …“ (Wort und Zeichen). Tab-Zustand: html[data-sr-tab="vorschau"]. */
+  .sr-tabs {
+    display: flex; gap: var(--bos-space-2xs, 6px); padding: var(--bos-space-xs, 8px) var(--bos-space-sm, 14px) 0;
+    background: var(--bos-surface); border-bottom: 1px solid var(--bos-border-strong);
+  }
+  .sr-tabs [role="tab"] {
+    flex: 1 1 0; max-width: 220px; min-height: var(--bos-tap-min, 44px); position: relative; top: 1px;
+    padding: 0 var(--bos-space-sm, 12px); border: 1.5px solid var(--bos-border-strong); border-bottom: none;
+    border-radius: var(--bos-radius-sm) var(--bos-radius-sm) 0 0; background: var(--bos-bg-soft);
+    color: var(--bos-text-dim); font-family: inherit; font-weight: 800; font-size: var(--bos-font-sm, 0.9rem); cursor: pointer;
+  }
+  .sr-tabs [role="tab"][aria-selected="true"] { background: var(--bos-bg); color: var(--bos-text); }
+  .sr-tabs #sr-tab-vorschau { color: var(--bos-labor-text); }
+  .sr-tabs #sr-tab-vorschau[aria-selected="true"] { border-color: var(--bos-labor); box-shadow: inset 0 -4px 0 var(--bos-labor); }
+  .sr-tabs [role="tab"]:focus-visible { outline: 2px solid var(--bos-amber); outline-offset: 2px; }
+  /* Vorschau aktiv: Rechner und Liste ausgeblendet (die Liste setzt ihr display inline, daher !important),
+     6 px Labor-Streifen oben über die ganze Seite (Freigabe F13) */
+  html[data-sr-tab="vorschau"] .sr-layout,
+  html[data-sr-tab="vorschau"] #sr-liste-karte { display: none !important; }
+  html[data-sr-tab="vorschau"] body { border-top: 6px solid var(--bos-labor); }
+
+  .srv-bereich {
+    width: calc(100% - 2 * var(--bos-space-sm, 16px)); max-width: 900px; margin: var(--bos-space-lg, 20px) auto;
+    padding: var(--bos-space-md, 16px); border: 2px solid var(--bos-labor); border-radius: var(--bos-radius-lg);
+  }
+  .srv-bereich[hidden] { display: none; }
+  .srv-band {
+    position: sticky; top: 0; z-index: 2; margin-bottom: var(--bos-space-md, 16px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 14px);
+    border: 2px solid var(--bos-labor); border-radius: var(--bos-radius-sm);
+    background: linear-gradient(var(--bos-labor-soft), var(--bos-labor-soft)), var(--bos-surface);
+    color: var(--bos-text); font-weight: 900; font-size: var(--bos-font-sm, 0.9rem); letter-spacing: 0.4px; text-align: center;
+  }
+  .srv-raster { display: grid; grid-template-columns: 1fr 1fr; gap: var(--bos-space-md, 18px); align-items: start; }
+  @media (max-width: 860px) { .srv-raster { grid-template-columns: 1fr; } }
+  .srv-karte {
+    min-width: 0; background: var(--bos-surface); border: 1px solid var(--bos-border);
+    border-radius: var(--bos-radius-lg); padding: var(--bos-space-lg, 22px);
+  }
+  @media (max-width: 420px) {
+    .srv-bereich { width: calc(100% - 2 * var(--bos-space-2xs, 8px)); margin: var(--bos-space-sm, 12px) auto; padding: var(--bos-space-xs, 8px); }
+    .srv-karte { padding: var(--bos-space-sm, 12px); }
+    table.srv-tabelle { font-size: var(--bos-font-xs, 0.78rem); }
+    table.srv-tabelle th { letter-spacing: 0; }
+  }
+  .srv-bereich .sr-label { display: block; color: var(--bos-labor-text); }
+  .srv-bereich select:focus { border-color: var(--bos-labor); }
+  .srv-feld { margin-bottom: var(--bos-space-md, 16px); min-width: 0; }
+  .srv-zeitraum { display: grid; grid-template-columns: 1fr 1fr; gap: var(--bos-space-xs, 10px); }
+  .srv-hinweis { margin-top: var(--bos-space-2xs, 6px); font-size: var(--bos-font-xs, 0.75rem); font-weight: 700; color: var(--bos-text-dim); }
+  .srv-hinweis[hidden], .srv-verl[hidden], .srv-fehler[hidden], #srv-inhalt[hidden], .srv-leer[hidden] { display: none; }
+  .srv-leer { color: var(--bos-text-faint); text-align: center; padding: var(--bos-space-xl, 40px) var(--bos-space-2xs, 10px); font-size: var(--bos-font-md, 0.9rem); }
+  .srv-kopf { font-weight: 800; margin-bottom: var(--bos-space-xs, 10px); overflow-wrap: anywhere; }
+  table.srv-tabelle { width: 100%; border-collapse: collapse; font-size: var(--bos-font-sm, 0.88rem); }
+  table.srv-tabelle th {
+    text-align: left; padding: var(--bos-space-3xs, 4px); border-bottom: 1.5px solid var(--bos-border-strong);
+    font-family: var(--bos-font-label, 'Barlow Condensed'); font-weight: 800; font-size: var(--bos-font-xs, 0.72rem);
+    letter-spacing: 1px; text-transform: uppercase; color: var(--bos-text-dim);
+  }
+  table.srv-tabelle td { padding: var(--bos-space-2xs, 8px) var(--bos-space-3xs, 4px); border-bottom: 1px solid var(--bos-border); vertical-align: top; }
+  table.srv-tabelle .srv-zahl { text-align: right; }
+  table.srv-tabelle td.srv-zahl { white-space: nowrap; }
+  table.srv-tabelle td.srv-zahl { color: var(--bos-labor-text); font-weight: 800; font-variant-numeric: tabular-nums; }
+  table.srv-tabelle td.srv-tag { white-space: nowrap; font-weight: 700; }
+  table.srv-tabelle td.srv-art { font-weight: 700; color: var(--bos-text-dim); overflow-wrap: anywhere; }
+  .srv-summe {
+    margin-top: var(--bos-space-md, 16px); font-family: var(--bos-font-display, 'Fraunces'); font-weight: 900;
+    font-size: var(--bos-font-xl, 1.3rem); color: var(--bos-labor-text);
+  }
+  .srv-verl { margin-top: var(--bos-space-sm, 12px); border: 1.5px solid; border-radius: var(--bos-radius-sm); padding: 10px 14px; font-weight: 800; font-size: 0.82rem; }
+  .srv-verl.nicht { border-color: var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 12%, transparent); }
+  .srv-verl.teilweise { border-color: var(--bos-warn); color: var(--bos-warn); background: color-mix(in srgb, var(--bos-warn) 12%, transparent); }
+  .srv-fehler { border: 1.5px solid var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 10%, transparent); border-radius: var(--bos-radius-sm); padding: 10px 14px; margin-bottom: 16px; font-weight: 800; font-size: 0.82rem; overflow-wrap: anywhere; }
+  .srv-fehler button { margin-top: 6px; font: inherit; font-size: 0.78rem; color: var(--bos-red); background: none; border: 1.5px solid var(--bos-red); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .srv-druck-knopf { width: 100%; margin-top: var(--bos-space-md, 16px); border-color: var(--bos-labor); color: var(--bos-labor-text); }
