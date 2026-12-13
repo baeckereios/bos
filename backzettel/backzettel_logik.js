@@ -66,7 +66,7 @@
    CHANGELOG
      2026-12-10 · v5 · „Gibt's nicht“ Stufe 2 (Anweisung KC 10.12., 07:36, §2.2)
        fehltListe(a): neuer optionaler Eingang a.istAus(legacyKey) — ist das
-       Produkt am Backtag gesperrt (Tageskontext, Reiter „Produkte“), kommt kein
+       Produkt am Backtag gesperrt (Tageskontext, Reiter „Sortiment reduzieren“ — bis 13.12. „Produkte“), kommt kein
        „fehlt“: es fehlt zu Recht. Ohne a.istAus wie bisher (byte-gleich).
        Neu, rein additiv: gesperrtAufZettel(keys, istAus) für den leisen
        Gegen-Hinweis „laut Tageskontext gab's das an diesem Tag nicht“.

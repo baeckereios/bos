@@ -85,6 +85,17 @@
  * verschiedene Dinge, sollen nicht vermischt werden.
  *
  * ÄNDERUNGSPROTOKOLL:
+ * 13.12.2026 · 05:52 — NEU statusBereich(db, von, bis) (Wochenansicht im Tageskontext global;
+ *   Freigabe KC 13.12. 04:58 §3 K1, Kern-Ja Ulf 04:55 „Die zusätzliche Freigabe: ja“ — NUR diese
+ *   zusätzliche Funktion). Liest den Zeitkontext für jeden Tag von..bis mit EINER Abfrage und liefert
+ *   ohne Lesefehler je Tag exakt dasselbe Objekt wie status(). Anders als status() WIRFT sie bei jedem
+ *   Lesefehler (Fund 1 des Bauplans: status() verschluckt Firestore-Fehler und zeigt dann still den
+ *   Standard — Ulf hätte damit einen echten Eintrag überschreiben können). status(), _holeFirestore(),
+ *   _holeLokal(), _holeReferenz(), setzeFirestore() und alles andere: unverändert (Baustelle #210).
+ *   Neu dazu: STATUS_BEREICH_MAX_TAGE, statusBereichFehlerText(), Hilfen _sb…(). Braucht
+ *   firebase.firestore.FieldPath (Firestore-compat geladen) und wartet wie bos_produkte_aus.js auf
+ *   window.BOS_AUTH_READY, falls vorhanden.
+ *   zeitkontext/_protokolle/SESSION_2026-12-10_TAGESKONTEXT_WOCHENANSICHT_BAU.md
  * 13.10.2026 · 14:14 — Baustelle #66 (ANWEISUNG_2026-10-13_FERIEN_OFFEN.md,
  *   Kontroll-Chat 14:04; Fund N1 aus SESSION_2026-10-13_EINHEITEN_BAU.md):
  *   _holeReferenz() setzte jeden Tag, den BOS_IST_BESONDERER_TAG() kennt,
@@ -129,6 +140,158 @@ window.BOS_ZEITKONTEXT = {
     }
 
     return { ...this._holeReferenz(datumStr), quelle: 'datei' };
+  },
+
+  /**
+   * NEU 13.12.2026 — Zeitkontext für JEDEN Tag von..bis (beide eingeschlossen) mit EINER
+   * Firestore-Abfrage (Wochenansicht im Tageskontext global; siehe Änderungsprotokoll oben).
+   *
+   * Ohne Lesefehler je Tag exakt dasselbe Objekt wie status(db, tag): Tagesdokument >
+   * Gerät (_holeLokal) > Datei (_holeReferenz), gleiche Felder, gleiche Reihenfolge.
+   *
+   * ANDERS ALS status(): wirft bei jedem Lesefehler — nie null, nie still „Standard“.
+   * Eine Antwort aus dem Zwischenspeicher gilt als Fehler (Muster bos_produkte_aus.js).
+   * Der Fehler trägt .art, .meldung, .code, .original; Klartext: statusBereichFehlerText(err).
+   * Höchstens STATUS_BEREICH_MAX_TAGE Tage, darüber ein Fehler (art 'eingabe').
+   * Nur Dokumente mit Datums-ID 'JJJJ-MM-TT' zählen — ein 'aus_…'-Dokument (Sperren,
+   * bos_produkte_aus.js) wird nie ein Tag (liegt außerhalb des Bereichs und scheitert am Muster).
+   *
+   * @param {firebase.firestore.Firestore} db
+   * @param {string} von  'YYYY-MM-DD'
+   * @param {string} bis  'YYYY-MM-DD' (nicht vor von)
+   * @param {{zeitlimitMs?: number}} [opt]
+   * @returns {Promise<Object<string, {offen: boolean, grund: string|null, hamsterStufe: 0|1|2|3, quelle: 'firestore'|'lokal'|'datei'}>>}
+   */
+  STATUS_BEREICH_MAX_TAGE: 62,
+
+  async statusBereich(db, von, bis, opt) {
+    opt = opt || {};
+    const tage = this._sbTage(von, bis);
+    let snap;
+    try {
+      if (!db || typeof db.collection !== 'function') throw this._sbFehler('fehler', 'Datenbank nicht bereit.');
+      const warte = window.BOS_AUTH_READY;
+      if (warte && typeof warte.then === 'function') await warte;
+      const fb = window.firebase;
+      if (!fb || !fb.firestore || !fb.firestore.FieldPath) throw this._sbFehler('fehler', 'Firebase ist nicht geladen.');
+      const pfad = fb.firestore.FieldPath.documentId();
+      const q = db.collection(this.FIRESTORE_COLLECTION)
+        .where(pfad, '>=', tage[0])
+        .where(pfad, '<=', tage[tage.length - 1]);
+      snap = await this._sbMitZeitlimit(q.get({ source: 'server' }), opt.zeitlimitMs || 10000);
+      if (!snap || typeof snap.forEach !== 'function') throw this._sbFehler('fehler', 'Leere Antwort der Datenbank.');
+      if (snap.metadata && snap.metadata.fromCache) {
+        const c = new Error('Antwort aus dem Zwischenspeicher');
+        c.code = 'unavailable';
+        throw c;
+      }
+    } catch (fehler) {
+      throw this._sbUebersetze(fehler);
+    }
+
+    const dokumente = {};
+    snap.forEach(function (d) {
+      const id = (d && d.id) || '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(id)) return;          // Pflicht-Filter: nie ein aus_…-Dokument als Tag
+      dokumente[id] = (typeof d.data === 'function' ? d.data() : null) || {};
+    });
+
+    const ergebnis = {};
+    for (const tag of tage) {
+      if (Object.prototype.hasOwnProperty.call(dokumente, tag)) {
+        const data = dokumente[tag];
+        // dieselben drei Zeilen wie _holeFirestore() — dort unverändert
+        ergebnis[tag] = {
+          offen: data.offen !== false,
+          grund: data.grund || null,
+          hamsterStufe: this._parseStufe(data.hamsterStufe),
+          quelle: 'firestore'
+        };
+        continue;
+      }
+      const lokalerEintrag = this._holeLokal(tag);
+      if (lokalerEintrag) {
+        ergebnis[tag] = { ...lokalerEintrag, quelle: 'lokal' };
+        continue;
+      }
+      ergebnis[tag] = { ...this._holeReferenz(tag), quelle: 'datei' };
+    }
+    return ergebnis;
+  },
+
+  /* Klartext zu einem Fehler aus statusBereich() — für die Anzeige beim Aufrufer. */
+  statusBereichFehlerText(err) {
+    const m = (err && (err.meldung || err.message)) || this._SB_TEXTE.fehler;
+    const o = err && err.original && err.original !== m ? ' (' + err.original + ')' : '';
+    return 'Tage konnten nicht geladen werden: ' + m + o;
+  },
+
+  /* ---- Hilfen nur für statusBereich() (13.12.2026) ---- */
+  _SB_TEXTE: {
+    kein_netz: 'Keine Verbindung zur Datenbank.',
+    zeitlimit: 'Die Datenbank hat nicht rechtzeitig geantwortet.',
+    keine_berechtigung: 'Keine Berechtigung, die Tage zu lesen.',
+    kontingent: 'Das Tageskontingent der Datenbank ist aufgebraucht.',
+    eingabe: 'Ungültige Eingabe.',
+    fehler: 'Unbekannter Fehler der Datenbank.'
+  },
+
+  _sbFehler(art, meldung, original) {
+    const e = new Error(meldung);
+    e.art = art;
+    e.meldung = meldung;
+    e.original = original ? ((original.code ? original.code + ' — ' : '') + (original.message || String(original))) : '';
+    e.code = original && original.code ? original.code : art;
+    return e;
+  },
+
+  _sbUebersetze(err) {
+    if (err && err.art && err.meldung) return err;               // schon unserer
+    const c = (err && err.code) || '';
+    let art = 'fehler';
+    if (c === 'zeitlimit') art = 'zeitlimit';
+    else if (c === 'unavailable') art = 'kein_netz';
+    else if (c === 'resource-exhausted') art = 'kontingent';
+    else if (c === 'permission-denied') art = 'keine_berechtigung';
+    else if (/offline/i.test((err && err.message) || '')) art = 'kein_netz';
+    return this._sbFehler(art, this._SB_TEXTE[art], err || new Error('unbekannt'));
+  },
+
+  _sbMitZeitlimit(promise, ms) {
+    let timer;
+    const zeit = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        const e = new Error('Zeitlimit ' + (ms / 1000) + ' s überschritten');
+        e.code = 'zeitlimit';
+        reject(e);
+      }, ms);
+    });
+    return Promise.race([promise, zeit]).finally(function () { clearTimeout(timer); });
+  },
+
+  /* Alle Tage von..bis als 'JJJJ-MM-TT', lokal gerechnet (nie toISOString). Wirft bei
+     ungültigem Datum, von > bis oder mehr als STATUS_BEREICH_MAX_TAGE Tagen. */
+  _sbTage(von, bis) {
+    const istDatum = function (s) {
+      if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+      const t = s.split('-').map(Number);
+      const d = new Date(t[0], t[1] - 1, t[2]);
+      return d.getFullYear() === t[0] && d.getMonth() === t[1] - 1 && d.getDate() === t[2];
+    };
+    const T = this._SB_TEXTE;
+    if (!istDatum(von) || !istDatum(bis)) throw this._sbFehler('eingabe', T.eingabe + ' Zeitraum: ' + String(von) + ' bis ' + String(bis));
+    if (von > bis) throw this._sbFehler('eingabe', T.eingabe + ' „von“ liegt nach „bis“: ' + von + ' / ' + bis);
+    const max = this.STATUS_BEREICH_MAX_TAGE;
+    const tage = [];
+    const t = von.split('-').map(Number);
+    for (let i = 0; ; i++) {
+      const d = new Date(t[0], t[1] - 1, t[2] + i);
+      const s = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      tage.push(s);
+      if (s === bis) break;
+      if (tage.length >= max) throw this._sbFehler('eingabe', T.eingabe + ' Zeitraum zu groß: höchstens ' + max + ' Tage (' + von + ' bis ' + bis + ').');
+    }
+    return tage;
   },
 
   /**

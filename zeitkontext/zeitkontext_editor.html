@@ -1,5 +1,17 @@
 <!DOCTYPE html>
 <html lang="de" data-theme="dark">
+<!-- 2026-12-13 · Tageskontext (global): Wochenansicht (Freigabe allgemeiner KC 13.12. 04:58; Bilder von Ulf abgenommen).
+     Nur Ansicht global: oben „‹ KW 52 ▾ 21.–27.12.2026 ›“ (Pfeile = eine Woche, Mitte = Liste 8 Wochen zurück bis 12 voraus wie
+     wochenSelect im Schichtplaner, „Heute“ in fremder Woche) und Mo–So als sieben Kacheln (🟢/🔴, Hamster, „🚫 n“, ★ Feiertag,
+     heute umrandet, gewählter Tag voll gefärbt) statt Datumsfeld und „Tage im Umfeld“; „+ Tag davor“ entfällt dort. Ein Tipp
+     wählt den Tag für beide Reiter. Gelesen wird je Woche genau zweimal: BOS_ZEITKONTEXT.statusBereich() (neu, wirft bei
+     Lesefehlern) und BOS_PRODUKTE_AUS.ladeBereich(); ein Tipp in der Woche und ein Reiterwechsel lesen nichts. Kann die Woche
+     nicht gelesen werden: Kacheln ⚪, Grund mit Code und Meldung, „Global speichern“ für den Tag gesperrt bis „↻ Neu laden“
+     (vorher zeigte die Seite dann still „System-Standard“ — Fund 1). Ungespeicherte Tage anderer Wochen nennt eine Zeile
+     unter der Woche (antippbar). Reiter als zwei gleich breite Knöpfe, „Produkte“ heißt jetzt „Sortiment reduzieren“, Zahl
+     im roten Kreis, Entwurf-Punkt auf der Ecke. #datumInput bleibt versteckt (gemeinsamer Weg mit „Schnell“). „Schnell“ und
+     „Hamster“ unverändert; sie lesen nur nicht mehr den unsichtbaren Stand der jeweils anderen Ansicht.
+     zeitkontext/_protokolle/SESSION_2026-12-10_TAGESKONTEXT_WOCHENANSICHT_BAU.md -->
 <!-- 2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1; Freigabe allgemeiner KC 10.12. 00:35, Auflagen D/E).
      Nur Ansicht „Tageskontext (global)“: unter dem gemeinsamen Datum und den „Tagen im Umfeld“ zwei Reiter,
      „Öffnung &amp; Hamster“ (Inhalt unverändert, nur in einen Rahmen gelegt; der Knopf „X Tage speichern“
@@ -234,17 +246,82 @@
   .pin-prompt-buttons .abbrechen { background: var(--zk-surface-2); color: var(--zk-text); border: 1px solid var(--zk-border); }
   .pin-prompt .fehler { color: var(--zk-red); font-size: var(--bos-font-sm, .8rem); margin-top: var(--bos-space-xs, 8px); min-height: 1.2em; }
 
-  /* 10.12.2026: Reiter unter dem gemeinsamen Datum (nur Ansicht global) und Reiter „Produkte“ */
+  /* 10.12.2026: Reiter unter dem gemeinsamen Datum (nur Ansicht global) und Reiter „Produkte“ (seit 13.12.2026 „Sortiment reduzieren“) */
   [hidden] { display: none !important; }
-  .zk-reiter { display: flex; gap: var(--bos-space-3xs, 4px); margin: 0 0 var(--bos-space-sm, 14px); border-bottom: 1px solid var(--zk-border); }
+  /* 13.12.2026: Reiter als zwei gleich breite Umschalt-Knöpfe (vorher Unterstrich-Reiter, „ging unter“ — Ulf 10.12.) */
+  .zk-reiter { display: flex; gap: var(--bos-space-xs, 8px); margin: 0 0 var(--bos-space-sm, 14px); }
   .zk-reiter button {
-    font-family: var(--zk-font-label); font-weight: 700; font-size: var(--bos-font-md, .95rem); background: none; border: none;
-    color: var(--zk-text-dim); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); border-bottom: 3px solid transparent;
-    margin-bottom: -1px; cursor: pointer; white-space: nowrap;
+    flex: 1 1 0; min-width: 0; min-height: 54px; position: relative; display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-family: var(--zk-font-label); font-weight: 800; font-size: var(--bos-font-md, 1rem); line-height: 1.12; text-align: center; white-space: normal;
+    background: var(--zk-surface-2); border: 1.5px solid var(--zk-border); border-radius: 12px; color: var(--zk-text);
+    padding: 6px 10px; cursor: pointer;
   }
-  .zk-reiter button.aktiv { color: var(--zk-amber); border-bottom-color: var(--zk-amber); }
-  .zk-reiter .punkt { color: var(--zk-red); font-size: var(--bos-font-2xs, .6rem); vertical-align: super; margin-left: 3px; }
-  .zk-reiter .zahl { font-size: var(--bos-font-xs, .72rem); background: color-mix(in srgb, var(--zk-red) 22%, transparent); color: var(--zk-red); border-radius: 8px; padding: 1px 6px; margin-left: 6px; }
+  .zk-reiter button.aktiv { background: var(--zk-amber); border-color: var(--zk-amber); color: #1b1305; }
+  .zk-reiter .zahl {
+    flex: 0 0 auto; min-width: 24px; height: 24px; line-height: 20px; box-sizing: border-box; text-align: center;
+    background: var(--zk-red); color: #fff; border: 2px solid #fff; border-radius: 12px; font-size: .82rem; font-weight: 800; padding: 0 5px;
+  }
+  .zk-reiter .punkt {
+    position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%;
+    background: var(--zk-red); border: 2px solid var(--zk-bg); color: transparent; font-size: 0; overflow: hidden;
+  }
+  /* 13.12.2026: Wochenleiste (nur Ansicht global) — sieben Kacheln passen bei 360 px in eine Zeile (je 44 px) */
+  .wo-karte { padding: 10px 6px 8px; }
+  .wo-kopf { display: flex; align-items: stretch; gap: 6px; margin: 0 2px 8px; }
+  .wo-pfeil {
+    flex: 0 0 44px; min-height: 44px; border-radius: 10px; background: var(--zk-surface-2); border: 1px solid var(--zk-border);
+    color: var(--zk-text); font-size: 1.35rem; font-weight: 700; cursor: pointer; line-height: 1; padding: 0;
+  }
+  .wo-mitte {
+    flex: 1; min-width: 0; position: relative; border-radius: 10px; border: 1px solid var(--zk-border); background: var(--zk-surface-2);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 6px;
+  }
+  .wo-kw { font-family: var(--zk-font-label); font-weight: 800; font-size: 1.05rem; color: var(--zk-text); white-space: nowrap; }
+  .wo-kw .wo-pfeilchen { color: var(--zk-amber-hell); font-size: .8rem; margin-left: 4px; }
+  .wo-zeitraum { font-family: var(--zk-font-label); font-weight: 600; font-size: .8rem; color: var(--zk-text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  /* echtes <select> unsichtbar über der Mitte: ein Tipp öffnet die Wochenliste des Geräts (wie wochenSelect im Schichtplaner) */
+  .wo-mitte select.wo-wahl { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; padding: 0; border: none; }
+  .wo-heute-btn {
+    flex: 0 0 auto; min-height: 44px; border-radius: 10px; background: none; border: 1px solid var(--zk-amber); color: var(--zk-amber-hell);
+    font-family: var(--zk-font-label); font-weight: 800; font-size: .8rem; padding: 0 8px; cursor: pointer;
+  }
+  .wo-tage { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .wo-tag {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; min-height: 104px;
+    padding: 5px 1px 4px; border-radius: 10px; background: var(--zk-surface-2); border: 1px solid var(--zk-border);
+    font-family: var(--zk-font-label); color: var(--zk-text); cursor: pointer;
+  }
+  .wo-heute-marke { font-size: .58rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--zk-amber-hell); line-height: 1; min-height: .9em; }
+  .wo-wt { font-weight: 800; font-size: .82rem; line-height: 1.1; }
+  .wo-dat { font-weight: 600; font-size: .78rem; color: var(--zk-text-dim); line-height: 1.1; }
+  .wo-offen { font-size: .95rem; line-height: 1.25; margin-top: 2px; }
+  .wo-ham { font-size: .58rem; line-height: 1.2; letter-spacing: -1px; min-height: 1.2em; white-space: nowrap; }
+  .wo-aus { font-size: .68rem; font-weight: 800; color: var(--zk-red); line-height: 1.2; min-height: 1.2em; white-space: nowrap; }
+  .wo-tag.heute { border: 2px solid var(--zk-amber); }
+  .wo-tag.gewaehlt { background: var(--zk-amber); border-color: var(--zk-amber); color: #1b1305; box-shadow: 0 0 0 2px var(--zk-bg), 0 0 0 4px var(--zk-amber-hell); }
+  .wo-tag.gewaehlt .wo-dat, .wo-tag.gewaehlt .wo-heute-marke { color: #1b1305; }
+  .wo-tag.gewaehlt .wo-aus { color: #5a0d06; }
+  .wo-tag.feiertag::before { content: '★'; position: absolute; top: 2px; left: 4px; font-size: .62rem; color: var(--zk-amber-hell); }
+  .wo-tag.gewaehlt.feiertag::before { color: #1b1305; }
+  .wo-tag.entwurf { border-style: dashed; border-color: var(--zk-red); }
+  .wo-tag.entwurf::after { content: '●'; position: absolute; top: 2px; right: 4px; font-size: .55rem; color: var(--zk-red); }
+  .wo-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: .8rem; color: var(--zk-amber-hell); margin: 8px 4px 0; line-height: 1.35; }
+  .wo-info b { font-family: var(--zk-font-label); }
+  .wo-info .besonders-hinweis { font-size: .8rem; }
+  .wo-feiertage { font-size: .8rem; color: var(--zk-amber-hell); margin: 2px 4px 0; line-height: 1.35; }
+  .wo-karte .fehler-zeile { margin: 8px 4px 0; }
+  .wo-neu-laden { margin: 6px 4px 0; }
+  .wo-entwuerfe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 4px 0; font-size: .8rem; color: var(--zk-red); font-family: var(--zk-font-label); font-weight: 700; }
+  .wo-entwuerfe button {
+    background: none; border: 1px dashed var(--zk-red); border-radius: 6px; color: var(--zk-red); font-family: var(--zk-font-label); font-weight: 700;
+    font-size: .8rem; padding: 3px 8px; cursor: pointer; min-height: 32px;
+  }
+  #reiterOeffnung .offen-btn:disabled, #reiterOeffnung .stufe-btn:disabled, #reiterOeffnung input:disabled, #reiterOeffnung .save-btn:disabled { opacity: .45; cursor: default; }
+  @media (max-width: 420px) { .wo-karte { padding: 8px 4px 6px; } .wo-tage { gap: 2px; } }
+  @media (min-width: 560px) {
+    .wo-wt { font-size: .95rem; } .wo-dat { font-size: .85rem; } .wo-offen { font-size: 1.15rem; }
+    .wo-ham { font-size: .85rem; letter-spacing: 0; } .wo-aus { font-size: .85rem; } .wo-tag { min-height: 118px; }
+  }
   .pa-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: var(--bos-space-xs, 10px); flex-wrap: wrap; margin-bottom: var(--bos-space-3xs, 4px); }
   .pa-titel { font-family: var(--zk-font-label); font-weight: 800; font-size: var(--bos-font-md, 1rem); color: var(--zk-text); }
   .pa-zaehler { font-family: var(--zk-font-label); font-weight: 700; font-size: var(--bos-font-sm, .8rem); color: var(--zk-text-dim); white-space: nowrap; }
@@ -409,22 +486,29 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
 <!-- TAB 2: Tageskontext (global) — Speichern nur für die Planung (Server-Regel seit 21.09.2026) -->
 <div class="tab-inhalt" id="tabKontext">
 
-  <div class="karte">
-    <label for="datumInput" data-i18n="datumLabel"></label>
-    <input type="date" id="datumInput">
-    <div class="besonders-hinweis" id="besondersHinweis" style="margin-top:8px;" hidden></div>
-  </div>
-
-  <div class="karte streifen-karte">
-    <div class="streifen-kopf">
-      <label style="margin:0;" data-i18n="streifenLabel"></label>
-      <button type="button" class="tag-davor-btn" id="tagDavorBtnGlobal" data-i18n="tagDavor"></button>
+  <!-- 13.12.2026: Wochenleiste statt Datumsfeld und „Tage im Umfeld“. Das Datumsfeld bleibt versteckt und trägt
+       den gewählten Tag (gemeinsamer Weg wechsleDatum/ladeStatusFuerDatum mit „Schnell“; KC K4). -->
+  <input type="date" id="datumInput" hidden>
+  <div class="karte wo-karte" id="wocheKarte">
+    <div class="wo-kopf">
+      <button type="button" class="wo-pfeil" id="wocheZurueckBtn" data-i18n-aria="wocheZurueck">‹</button>
+      <div class="wo-mitte">
+        <span class="wo-kw"><span id="wocheTitel">KW …</span><span class="wo-pfeilchen" aria-hidden="true">▾</span></span>
+        <span class="wo-zeitraum" id="wocheZeitraum"></span>
+        <select class="wo-wahl" id="wocheWahl" data-i18n-aria="wocheWahl"></select>
+      </div>
+      <button type="button" class="wo-heute-btn" id="wocheHeuteBtn" data-i18n="wocheHeute" hidden></button>
+      <button type="button" class="wo-pfeil" id="wocheVorBtn" data-i18n-aria="wocheVor">›</button>
     </div>
-    <div class="tage-streifen" id="tageStreifenGlobal"></div>
+    <div class="wo-tage" id="wocheTage"></div>
+    <div class="wo-info"><b id="wocheGewaehlt"></b><span class="besonders-hinweis" id="besondersHinweis" hidden></span></div>
+    <div class="wo-feiertage" id="wocheFeiertage" hidden></div>
     <div class="fehler-zeile" id="streifenFehlerGlobal" role="alert" hidden></div>
+    <button class="pa-klein-btn wo-neu-laden" id="wocheNeuLadenBtn" type="button" data-i18n="wocheNeuLaden" hidden></button>
+    <div class="wo-entwuerfe" id="wocheEntwuerfe" hidden></div>
   </div>
 
-  <!-- 10.12.2026: zwei Reiter unter dem gemeinsamen Datum -->
+  <!-- 10.12.2026: zwei Reiter unter dem gemeinsamen Datum (13.12.2026: als zwei gleich breite Knöpfe) -->
   <div class="zk-reiter" role="tablist">
     <button type="button" class="aktiv" id="reiterBtnOeffnung" role="tab" aria-selected="true"><span data-i18n="reiterOeffnung"></span><span class="punkt" id="reiterPunktOeffnung" hidden>●</span></button>
     <button type="button" id="reiterBtnProdukte" role="tab" aria-selected="false"><span data-i18n="reiterProdukte"></span><span class="zahl" id="reiterZahlProdukte" hidden></span><span class="punkt" id="reiterPunktProdukte" hidden>●</span></button>
@@ -527,6 +611,9 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     <h3 data-i18n="hilfePrioritaetTitel"></h3>
     <p data-i18n="hilfePrioritaetText"></p>
 
+    <h3 data-i18n="hilfeWocheTitel"></h3>
+    <p data-i18n="hilfeWocheText"></p>
+
     <h3 data-i18n="hilfeStreifenTitel"></h3>
     <p data-i18n="hilfeStreifenText"></p>
 
@@ -551,7 +638,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
 <script src="../bos_firebase_config.js"></script>
 <script src="../bos_zeitkontext.js"></script>
 <script src="../bos_hamster.js"></script>
-<script src="../bos_produkte.js"></script>          <!-- NEU 10.12.2026: Produktliste für den Reiter „Produkte“ -->
+<script src="../bos_produkte.js"></script>          <!-- NEU 10.12.2026: Produktliste für den Reiter „Sortiment reduzieren“ (bis 13.12. „Produkte“) -->
 <script src="../bos_produkte_anlegen.js"></script>  <!-- NEU 10.12.2026: KATEGORIEN wie im Produkt-Konfigurator -->
 <script src="../bos_produkte_aus.js"></script>      <!-- NEU 10.12.2026: Sperren „gibt's nicht“ lesen/schreiben -->
 <script src="../bos_ungespeichert.js"></script>     <!-- NEU 10.12.2026: Rückfrage beim Verlassen mit Entwürfen -->
@@ -595,7 +682,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     hilfeKettenText: 'Aktuell liest die Verbrauchs-Durchschnittsberechnung diese Einträge, um besondere Tage aus dem Vergleich herauszuhalten. Die eigentliche Produktionskette, die daraus konkrete Vorschläge für Froster und Lager ableiten soll, existiert noch nicht – was hier heute gesetzt wird, ist aber schon genau die Grundlage, die sie später braucht.',
     hilfePrioritaetTitel: 'Was bedeutet die Markierung neben dem Stand?',
     hilfePrioritaetText: 'Ein Tag kann auf drei Arten bestimmt sein: global fest gesetzt (gewinnt immer), von einem einzelnen Gerät nur lokal gesetzt, oder als System-Standard aus dem Feiertags-/Ferienkalender abgeleitet.',
-    hilfeStreifenTitel: 'Was ist die Tage-Reihe unter dem Datum?',
+    hilfeStreifenTitel: 'Was ist die Tage-Reihe unter dem Datum? (nur „Zeitkontext“ – Schnell)',
     hilfeStreifenText: 'Steht ein Feiertag oder eine Ferienzeit in den nächsten Tagen an, zeigt die Reihe automatisch die Tage davor bis zu diesem besonderen Tag. Ist gerade nichts Besonderes in der Nähe, zeigt sie einfach die letzten Tage vor dem gewählten Datum. Über „+ Tag davor" lässt sie sich beliebig weiter nach vorne verlängern. Antippen wechselt zu dem Tag oben – Eingaben, die dort noch nicht gespeichert wurden, bleiben beim Wechseln zwischen Tagen erhalten (ein kleiner Punkt am Chip zeigt „noch nicht gespeichert") und lassen sich am Ende mit einem Tipp auf „X Tage speichern" unter der Reihe alle auf einmal sichern, statt jeden Tag einzeln.',
     hilfeHamsterTitel: 'Was bedeutet eine Hamster-Stufe?',
     hilfeHamsterText: 'Kunden kaufen vor Feiertagen oft mehr auf Vorrat. Die Stufe legt fest, wie stark der Bedarf für diesen Tag angehoben wird – von leicht erhöht bis maximal. „Kein Hamster" bedeutet: normaler Bedarf, keine Vorratskäufe erwartet. Die genaue Rechenregel je Stufe steht in der „Hamster-Konfiguration".',
@@ -607,16 +694,24 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     titelHamster: 'Hamster-Konfiguration',
     untertitelHamster: 'Was jede Hamster-Stufe rechnerisch bedeutet — grundsätzlich, für alle Tage.',
     hilfeTeileTitel: 'Wo sind die anderen Teile?',
-    /* 10.12.2026: Reiter „Produkte“ */
+    /* 10.12.2026: Reiter „Produkte“ (seit 13.12.2026 „Sortiment reduzieren“) */
     reiterOeffnung: 'Öffnung & Hamster',
-    reiterProdukte: 'Produkte',
+    reiterProdukte: 'Sortiment reduzieren',   // 13.12.2026 (Ulf 10.12.): vorher „Produkte“ — Kennung bleibt
     paHinweis: 'Antippen = gibt\'s an diesem Tag nicht. Nochmal antippen = wieder da. Gilt für alle Geräte und alle Rechner.',
     paNurAus: '🚫 nur gesperrte',
     paSuche: 'Produkt suchen …',
     paNeuLaden: '↻ Neu laden',
     paVerwaistLabel: 'Nicht mehr in der Produktliste (für diesen Tag gespeichert)',
-    hilfeProdukteTitel: 'Was macht der Reiter „Produkte“?',
-    hilfeProdukteText: 'Hier wird für das Datum oben festgelegt, welche Produkte es an diesem Tag nicht gibt — zum Beispiel ein Brot, das an Heiligabend nicht verkauft wird. Antippen sperrt das Produkt (rot, durchgestrichen), nochmal antippen hebt die Sperre auf; gespeichert wird erst mit dem Knopf darunter. An einem gesperrten Tag rechnen Stationen, Schnellrechner, Übersicht, Froster-Inventur und Teigecke für dieses Produkt mit Bedarf 0: Es wird nichts dafür vorproduziert, nichts wird auf andere Tage verschoben, alle anderen Produkte und Tage rechnen wie immer. Eine ausdrücklich eingetragene Bestellung für diesen Tag zählt trotzdem und wird an der Station rot markiert. Die Sperre ändert nichts daran, ob der Tag geöffnet oder geschlossen ist — das steht im Reiter „Öffnung & Hamster“. Wie dort bleiben ungespeicherte Eingaben beim Wechsel des Tages oder des Reiters erhalten (Punkt am Reiter und am Tag). Die Suche findet Teile des Namens, „nur gesperrte“ zeigt nur, was an dem Tag aus ist. Pausierte Produkte stehen blass dabei und lassen sich ebenfalls sperren. Steht für einen Tag noch ein Produkt in der Sperrliste, das es nicht mehr gibt, erscheint es unten im gestrichelten Kasten und lässt sich dort entfernen.',
+    hilfeProdukteTitel: 'Was macht der Reiter „Sortiment reduzieren“?',
+    hilfeProdukteText: 'Hier wird für den gewählten Tag festgelegt, welche Produkte es an diesem Tag nicht gibt — zum Beispiel ein Brot, das an Heiligabend nicht verkauft wird. Antippen sperrt das Produkt (rot, durchgestrichen), nochmal antippen hebt die Sperre auf; gespeichert wird erst mit dem Knopf darunter. An einem gesperrten Tag rechnen Stationen, Schnellrechner, Übersicht, Froster-Inventur und Teigecke für dieses Produkt mit Bedarf 0: Es wird nichts dafür vorproduziert, nichts wird auf andere Tage verschoben, alle anderen Produkte und Tage rechnen wie immer. Eine ausdrücklich eingetragene Bestellung für diesen Tag zählt trotzdem und wird an der Station rot markiert. Die Sperre ändert nichts daran, ob der Tag geöffnet oder geschlossen ist — das steht im Reiter „Öffnung & Hamster“. Wie dort bleiben ungespeicherte Eingaben beim Wechsel des Tages, der Woche oder des Reiters erhalten (Punkt am Reiter und am Tag). Die Suche findet Teile des Namens, „nur gesperrte“ zeigt nur, was an dem Tag aus ist. Pausierte Produkte stehen blass dabei und lassen sich ebenfalls sperren. Steht für einen Tag noch ein Produkt in der Sperrliste, das es nicht mehr gibt, erscheint es unten im gestrichelten Kasten und lässt sich dort entfernen.',
+    /* 13.12.2026: Wochenleiste (nur Ansicht global) */
+    wocheZurueck: 'Woche davor',
+    wocheVor: 'Woche danach',
+    wocheWahl: 'Woche wählen',
+    wocheHeute: 'Heute',
+    wocheNeuLaden: '↻ Neu laden',
+    hilfeWocheTitel: 'Wie wähle ich den Tag? (Wochenleiste, nur „Tageskontext (global)“)',
+    hilfeWocheText: 'Oben steht eine Kalenderwoche. ‹ und › blättern eine Woche zurück oder vor, ein Tipp auf die Mitte („KW …“) öffnet die Liste der Wochen (8 zurück bis 12 voraus; mit den Pfeilen geht es beliebig weiter). Bist du in einer anderen Woche, bringt dich „Heute“ zurück. Darunter die sieben Tage Montag bis Sonntag: 🟢 geöffnet, 🔴 geschlossen, 🐹 bis 🐹🐹🐹 die Hamster-Stufe, „🚫 3“ heißt: an dem Tag gibt es 3 Produkte nicht. ★ markiert einen Feiertag; sein Name steht in der Zeile unter der Woche, Ferien ebenso. Der Tag mit dem Rahmen und „HEUTE“ ist heute, der voll gefärbte Tag ist der, den du gerade bearbeitest — ein Tipp auf einen anderen Tag wählt ihn für beide Reiter darunter. Nicht gespeicherte Eingaben bleiben beim Wechsel des Tages, der Woche oder des Reiters erhalten (gestrichelter Rahmen und roter Punkt am Tag, roter Punkt am Reiter). Liegen sie in einer anderen Woche, nennt sie die Zeile „● … nicht gespeichert“ unter der Woche; ein Tipp auf einen Tag dort springt hin. Mit „✓ … ungespeicherte Tage speichern“ lassen sich alle auf einmal sichern. Kann die Woche nicht gelesen werden, steht der Grund unter der Woche, die Tage zeigen ⚪, und „Global speichern“ ist für den Tag gesperrt, bis „↻ Neu laden“ den Stand gelesen hat — so überschreibt nie ein Standardwert einen echten Eintrag.',
     hilfeTeileSchnell: 'Diese Seite zeigt den Teil „Schnell (dieses Gerät)". „Tageskontext (global)" und die „Hamster-Konfiguration" liegen seit dem 19.11.2026 als eigene Kacheln im Hub „Konfiguration" (nur Admin).',
     hilfeTeileGlobal: 'Diese Seite zeigt den Teil „Tageskontext (global)". „Schnell (dieses Gerät)" ist die Kachel „Zeitkontext" auf dem Startbildschirm; die „Hamster-Konfiguration" liegt neben dieser Kachel im Hub „Konfiguration".',
     hilfeTeileHamster: 'Diese Seite zeigt die „Hamster-Konfiguration". „Schnell (dieses Gerät)" ist die Kachel „Zeitkontext" auf dem Startbildschirm; „Tageskontext (global)" liegt neben dieser Kachel im Hub „Konfiguration".'
@@ -624,6 +719,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
   function t(key) { return I18N_DE[key] || key; }
   function wendeI18nAn() {
     document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });   // 13.12.2026
   }
   wendeI18nAn();
 
@@ -693,8 +789,19 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     stufenWahl: document.getElementById('stufenWahl'),
     speichernBtn: document.getElementById('speichernBtn'),
     speicherStatus: document.getElementById('speicherStatus'),
-    tageStreifenGlobal: document.getElementById('tageStreifenGlobal'),
-    tagDavorBtnGlobal: document.getElementById('tagDavorBtnGlobal'),
+    /* 13.12.2026: Wochenleiste statt tageStreifenGlobal/tagDavorBtnGlobal */
+    wocheKarte: document.getElementById('wocheKarte'),
+    wocheZurueckBtn: document.getElementById('wocheZurueckBtn'),
+    wocheVorBtn: document.getElementById('wocheVorBtn'),
+    wocheHeuteBtn: document.getElementById('wocheHeuteBtn'),
+    wocheWahl: document.getElementById('wocheWahl'),
+    wocheTitel: document.getElementById('wocheTitel'),
+    wocheZeitraum: document.getElementById('wocheZeitraum'),
+    wocheTage: document.getElementById('wocheTage'),
+    wocheGewaehlt: document.getElementById('wocheGewaehlt'),
+    wocheFeiertage: document.getElementById('wocheFeiertage'),
+    wocheNeuLadenBtn: document.getElementById('wocheNeuLadenBtn'),
+    wocheEntwuerfe: document.getElementById('wocheEntwuerfe'),
     alleSpeichernBtnGlobal: document.getElementById('alleSpeichernBtnGlobal'),
     alleSpeichernStatusGlobal: document.getElementById('alleSpeichernStatusGlobal'),
     kommendeListe: document.getElementById('kommendeListe'),
@@ -874,7 +981,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
    * beiden Tabs genutzt, rein lesend, braucht deshalb keinen PIN.
    * --------------------------------------------------------- */
   async function ladeStatusFuerDatum(datumStr, ziel) {
-    if (ziel === zielGlobal && ANSICHT === 'global') paZeigeDatum(datumStr);   // 10.12.2026: Reiter „Produkte“ folgt dem gemeinsamen Datum
+    if (ziel === zielGlobal && ANSICHT === 'global') paZeigeDatum(datumStr);   // 10.12.2026: Reiter „Sortiment reduzieren“ folgt dem gemeinsamen Datum
     ziel.aktuellesDatum = datumStr;
     zeigeBesondersHinweis(ziel.hinweis, datumStr);
     aktualisiereStreifenFuerDatum(datumStr, ziel);
@@ -889,8 +996,16 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
       ziel.badge.textContent = 'Ungespeicherter Entwurf';
       ziel.badge.className = 'quelle-badge quelle-entwurf';
       ziel.geladenerStand = { datum: datumStr, offen: entwurf.offen, grund: entwurf.grund || '', hamsterStufe: entwurf.hamsterStufe };
+      if (ziel === zielGlobal && ANSICHT === 'global') {   // 13.12.2026
+        ziel.geladenerStand.ausEntwurf = true;   // Basis ist der Entwurf, nicht der gelesene Stand (siehe erfasseEntwurfFallsGeaendert)
+        zeigeFehlerZeile(ziel.ladeFehler, ''); setzeFormGesperrt(false);
+      }
       return;
     }
+
+    /* 13.12.2026: Ansicht global liest den Stand aus der Woche (statusBereich), nie über status() —
+       der verschluckt Lesefehler und zeigte dann still „System-Standard“ (Fund 1). */
+    if (ziel === zielGlobal && ANSICHT === 'global') { await ladeStandAusWoche(datumStr); return; }
 
     ziel.badge.textContent = '…';
     zeigeFehlerZeile(ziel.ladeFehler, '');
@@ -915,7 +1030,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
 
   const zielGlobal = { hinweis: el.besondersHinweis, badge: el.quelleBadge, grund: el.grundInput,
     btnOffen: el.btnOffen, btnZu: el.btnZu, stufenWahl: el.stufenWahl, offenFeld: 'offen', stufeFeld: 'hamsterStufe',
-    datumInput: el.datumInput, streifenContainer: el.tageStreifenGlobal, tagDavorBtn: el.tagDavorBtnGlobal, streifenTage: [],
+    datumInput: el.datumInput, streifenContainer: null, tagDavorBtn: null, streifenTage: [],   // 13.12.2026: statt Reihe die Woche
     alleSpeichernBtn: el.alleSpeichernBtnGlobal, alleSpeichernStatus: el.alleSpeichernStatusGlobal,
     ladeFehler: el.ladeFehler, streifenFehler: el.streifenFehlerGlobal,
     entwuerfe: {}, aktuellesDatum: null, geladenerStand: null };
@@ -946,6 +1061,19 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
       hamsterStufe: zustand[ziel.stufeFeld]
     };
     const basis = ziel.geladenerStand;
+    /* 13.12.2026: Ansicht global — ohne gelesenen Stand dieses Tages (Lesefehler, noch am Laden) kein Entwurf:
+       sonst würde der Wert eines anderen Tages oder ein Standardwert als „Entwurf“ gemerkt und gespeichert. */
+    if (ziel === zielGlobal && ANSICHT === 'global' && (!basis || basis.datum !== datumStr)) return;
+    /* 13.12.2026 (Ansicht global): verglichen wird immer mit dem GELESENEN Stand des Tages, nie mit einem
+       wieder aufgerufenen Entwurf. Vorher ging ein Entwurf still verloren, wenn man den Tag ein zweites Mal
+       aufrief und ohne Änderung wieder verließ (Basis war dann der Entwurf selbst → „unverändert“ → gelöscht).
+       In „Schnell“ steckt derselbe Fehler noch (Nebenfund, dort nicht geändert). */
+    if (ziel === zielGlobal && ANSICHT === 'global') {
+      const gelesen = basis.ausEntwurf ? (wo.daten && montagVon(datumStr) === wo.montag ? wo.daten[datumStr] : null) : basis;
+      const gleichGelesen = !!gelesen && gelesen.offen === aktuell.offen && (gelesen.grund || '') === aktuell.grund && gelesen.hamsterStufe === aktuell.hamsterStufe;
+      if (gleichGelesen) delete ziel.entwuerfe[datumStr]; else ziel.entwuerfe[datumStr] = aktuell;   // gelesener Stand unbekannt → Entwurf bleibt
+      return;
+    }
     const unveraendert = basis && basis.datum === datumStr &&
       basis.offen === aktuell.offen && basis.grund === aktuell.grund && basis.hamsterStufe === aktuell.hamsterStufe;
     if (unveraendert) {
@@ -974,6 +1102,8 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
    * den auch die manuelle Datumseingabe nutzt — kein zweiter Pfad.
    * --------------------------------------------------------- */
   function aktualisiereStreifenFuerDatum(datumStr, ziel) {
+    if (ziel === zielGlobal && ANSICHT === 'global') { zeigeWocheFuer(datumStr); return; }   // 13.12.2026
+    if (!ziel.streifenContainer) return;
     if (!ziel.streifenTage.includes(datumStr)) {
       ziel.streifenTage = ermittleStreifenTage(datumStr);
     }
@@ -981,6 +1111,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
   }
 
   async function renderStreifen(ziel) {
+    if (!ziel.streifenContainer) return;   // 13.12.2026: Ansicht global hat keine Reihe mehr (Wochenleiste)
     const aktivesDatum = ziel.datumInput.value;
     const tage = ziel.streifenTage;
     ziel.streifenContainer.innerHTML = '';
@@ -1042,8 +1173,6 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
       zeigeFehlerZeile(ziel.streifenFehler, 'Tage-Reihe nicht geladen: ' + fehlerGrund(fehler));   // 19.11.2026
     }
 
-    if (ziel === zielGlobal && ANSICHT === 'global') await paMarkiereStreifen(ziel, tage);   // 10.12.2026
-
     // Aktiv-Markierung getrennt vom Status-Nachladen, damit sie sofort stimmt
     ziel.streifenContainer.querySelectorAll('.tag-chip').forEach(function (chip) {
       chip.classList.toggle('aktiv', chip.dataset.datum === aktivesDatum);
@@ -1066,8 +1195,263 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     ziel.streifenTage = [addTage(erster, -1)].concat(ziel.streifenTage);
     renderStreifen(ziel);
   }
-  el.tagDavorBtnGlobal.addEventListener('click', function () { tagDavorHinzufuegen(zielGlobal); });
   el.tagDavorBtnLokal.addEventListener('click', function () { tagDavorHinzufuegen(zielLokal); });
+
+  /* ===========================================================
+   * 13.12.2026 — Wochenleiste (nur Ansicht global)
+   * Freigabe KC 13.12. 04:58; Ulf 04:55: Liste 8 zurück bis 12 voraus, Hinweiszeile statt Rückfrage,
+   * „Global speichern“ bei Lesefehler gesperrt, Ferien nicht in der Kachel, 🐹🐹🐹 bleibt.
+   * Gelesen wird je Woche genau zweimal, beide Abfragen parallel:
+   *   BOS_ZEITKONTEXT.statusBereich(db, mo, so)  — Öffnung/Hamster, gleiche Rangfolge wie status(), wirft bei Fehler
+   *   BOS_PRODUKTE_AUS.ladeBereich(db, mo, so)   — Sperren der Woche (füllt pa.gespeichert für alle sieben Tage)
+   * Ein Tipp auf einen Tag der Woche und ein Reiterwechsel lesen nichts. Nach dem Speichern wird die Woche neu gelesen.
+   * Die Woche wählt nur das Datum (verstecktes #datumInput) über wechsleDatum() — derselbe Weg wie vorher die Chips,
+   * Entwürfe bleiben je Datum und Reiter stehen.
+   * =========================================================== */
+  const WOCHE_ZURUECK = 8, WOCHE_VORAUS = 12;
+  const wo = { montag: null, tage: [], daten: null, fehlerTage: null, fehlerSperren: null, warnungen: [], laedt: false, nr: 0, versprechen: null, gesperrtDatum: null };
+
+  function wochentagIndex(datumStr) { return (new Date(datumStr + 'T00:00:00').getDay() + 6) % 7; }   // Mo = 0
+  function montagVon(datumStr) { return addTage(datumStr, -wochentagIndex(datumStr)); }
+  /* Kalenderwoche nach ISO 8601 (Woche ab Montag, KW 1 enthält den ersten Donnerstag), lokal und mittags gerechnet. */
+  function isoKw(datumStr) {
+    const t = datumStr.split('-').map(Number);
+    const d = new Date(t[0], t[1] - 1, t[2], 12);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 3);                 // Donnerstag dieser Woche
+    const erster = new Date(d.getFullYear(), 0, 4, 12);
+    erster.setDate(erster.getDate() - ((erster.getDay() + 6) % 7) + 3);  // Donnerstag der KW 1
+    return 1 + Math.round((d - erster) / 604800000);
+  }
+  function kurzDatum(d) { return d.slice(8, 10) + '.' + d.slice(5, 7) + '.'; }
+  function wocheZeitraum(mo) {   // 21.–27.12.2026 · 30.11.–06.12.2026 · 28.12.2026–03.01.2027
+    const so = addTage(mo, 6);
+    if (mo.slice(0, 4) !== so.slice(0, 4)) return kurzDatum(mo) + mo.slice(0, 4) + '–' + kurzDatum(so) + so.slice(0, 4);
+    if (mo.slice(5, 7) !== so.slice(5, 7)) return kurzDatum(mo) + '–' + kurzDatum(so) + so.slice(0, 4);
+    return mo.slice(8, 10) + '.–' + kurzDatum(so) + so.slice(0, 4);
+  }
+  /* Einträge der Wochenliste: 8 Wochen zurück, die laufende, 12 voraus (21). Liegt die gezeigte Woche
+     außerhalb (mit den Pfeilen erreicht), kommt sie als Eintrag dazu. */
+  function wochenOptionen() {
+    const heuteMo = montagVon(heutigesDatumISO());
+    const liste = [];
+    for (let i = -WOCHE_ZURUECK; i <= WOCHE_VORAUS; i++) liste.push(addTage(heuteMo, 7 * i));
+    if (wo.montag && liste.indexOf(wo.montag) < 0) { liste.push(wo.montag); liste.sort(); }
+    return liste.map(function (mo) {
+      return { wert: mo, text: 'KW ' + isoKw(mo) + ' · ' + wocheZeitraum(mo) + (mo === heuteMo ? ' · heute' : '') };
+    });
+  }
+  function tageFehlerText(fehler) {
+    const Z = window.BOS_ZEITKONTEXT;
+    return Z && typeof Z.statusBereichFehlerText === 'function' ? Z.statusBereichFehlerText(fehler)
+      : 'Tage konnten nicht geladen werden: ' + fehlerGrund(fehler);
+  }
+
+  function zeigeWocheFuer(datumStr) {
+    const mo = montagVon(datumStr);
+    if (mo !== wo.montag || !wo.versprechen) ladeWoche(mo); else renderWoche();
+  }
+  function sichereWoche(datumStr) {
+    const mo = montagVon(datumStr);
+    if (mo === wo.montag && wo.versprechen) return wo.versprechen;
+    return ladeWoche(mo);
+  }
+  function wocheVerwerfen() { wo.versprechen = null; }   // nächster Zugriff liest die Woche neu
+
+  function ladeWoche(mo) {
+    const nr = ++wo.nr;
+    wo.montag = mo;
+    wo.tage = [0, 1, 2, 3, 4, 5, 6].map(function (i) { return addTage(mo, i); });
+    wo.daten = null; wo.fehlerTage = null; wo.fehlerSperren = null; wo.warnungen = []; wo.laedt = true;
+    const tage = wo.tage.slice();
+    tage.forEach(function (d) { pa.laedt[d] = true; delete pa.ladeFehler[d]; });
+    renderWoche();
+    paRender();
+    wo.versprechen = (async function () {
+      const [tageErg, ausErg] = await Promise.all([
+        Promise.resolve().then(async function () {
+          await window.BOS_AUTH_READY;
+          const Z = window.BOS_ZEITKONTEXT;
+          if (!Z || typeof Z.statusBereich !== 'function') throw new Error('bos_zeitkontext.js ist nicht aktuell (statusBereich fehlt) — Seite neu laden (neue Fassung noch nicht online?)');
+          return Z.statusBereich(window.db, tage[0], tage[6]);
+        }).then(function (daten) { return { daten: daten }; }, function (fehler) { return { fehler: fehler }; }),
+        Promise.resolve().then(async function () {
+          await window.BOS_AUTH_READY;
+          return paHost().ladeBereich(window.db, tage[0], tage[6]);
+        }).then(function (bereich) { return { bereich: bereich }; }, function (fehler) { return { fehler: fehler }; })
+      ]);
+      if (nr !== wo.nr) return;   // inzwischen eine andere Woche gewählt
+      wo.laedt = false;
+      if (tageErg.fehler) { console.warn('Woche (Öffnung/Hamster) nicht lesbar:', tageErg.fehler); wo.fehlerTage = tageErg.fehler; }
+      else wo.daten = tageErg.daten;
+      if (ausErg.fehler) { console.warn('Woche (Sperren) nicht lesbar:', ausErg.fehler); wo.fehlerSperren = ausErg.fehler; }
+      else wo.warnungen = ausErg.bereich.warnungen || [];
+      tage.forEach(function (d) {
+        delete pa.laedt[d];
+        if (ausErg.bereich) {
+          pa.gespeichert[d] = (ausErg.bereich.tage[d] || []).slice();
+          const e = pa.entwuerfe[d];
+          if (e && paGleich(e, pa.gespeichert[d])) delete pa.entwuerfe[d];
+        } else {
+          delete pa.gespeichert[d];   // Stand unbekannt: Antippen gesperrt, bis neu gelesen (Entwürfe bleiben)
+          pa.ladeFehler[d] = ausErg.fehler;
+        }
+      });
+      renderWoche();
+      paRender();
+      paReiterMarken();
+    })();
+    return wo.versprechen;
+  }
+
+  function renderWoche() {
+    if (ANSICHT !== 'global' || !wo.montag) return;
+    const heute = heutigesDatumISO();
+    const gew = el.datumInput.value;
+    el.wocheTitel.textContent = 'KW ' + isoKw(wo.montag);
+    el.wocheZeitraum.textContent = wocheZeitraum(wo.montag);
+    el.wocheHeuteBtn.hidden = montagVon(heute) === wo.montag;
+    el.wocheWahl.innerHTML = '';
+    wochenOptionen().forEach(function (o) {
+      const opt = document.createElement('option');
+      opt.value = o.wert; opt.textContent = o.text;
+      if (o.wert === wo.montag) opt.selected = true;
+      el.wocheWahl.appendChild(opt);
+    });
+
+    el.wocheTage.innerHTML = '';
+    wo.tage.forEach(function (d) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'wo-tag';
+      b.dataset.datum = d;
+      const info = window.BOS_IST_BESONDERER_TAG ? window.BOS_IST_BESONDERER_TAG(d) : null;
+      const entwurf = zielGlobal.entwuerfe[d];
+      const stand = entwurf || (wo.daten ? wo.daten[d] : null);
+      let offen = '…', ham = '';
+      if (stand) { offen = stand.offen === false ? '🔴' : '🟢'; ham = stand.hamsterStufe > 0 ? baueHamsterEmoji(stand.hamsterStufe) : ''; }
+      else if (!wo.laedt) offen = '⚪';
+      const paListe = pa.entwuerfe[d] || pa.gespeichert[d] || null;
+      const n = paListe ? paZaehle(paListe) : 0;
+      const aus = n ? '🚫 ' + n : (!paListe && wo.fehlerSperren ? '🚫 ?' : '');
+      if (d === heute) b.classList.add('heute');
+      if (d === gew) b.classList.add('gewaehlt');
+      if (info && info.typ === 'feiertag') b.classList.add('feiertag');
+      if (entwurf || pa.entwuerfe[d]) b.classList.add('entwurf');
+      b.setAttribute('aria-pressed', String(d === gew));
+      b.setAttribute('aria-label', paDatumText(d) + ': ' + (offen === '🔴' ? 'geschlossen' : offen === '🟢' ? 'geöffnet' : 'Stand unbekannt') +
+        (ham ? ', Hamster-Stufe ' + stand.hamsterStufe : '') + (n ? ', ' + n + (n === 1 ? ' Produkt' : ' Produkte') + ' gibt\'s nicht' : '') +
+        (info && info.typ === 'feiertag' ? ', Feiertag ' + info.name : '') + (d === heute ? ', heute' : '') +
+        (entwurf || pa.entwuerfe[d] ? ', nicht gespeichert' : ''));
+      const teile = [['wo-heute-marke', d === heute ? 'heute' : ''], ['wo-wt', wochentagKurz(d)], ['wo-dat', kurzDatum(d)],
+        ['wo-offen', offen], ['wo-ham', ham], ['wo-aus', aus]];
+      teile.forEach(function (tl) { const sp = document.createElement('span'); sp.className = tl[0]; sp.textContent = tl[1]; b.appendChild(sp); });
+      b.addEventListener('click', function () { wechsleDatum(d, zielGlobal); });
+      el.wocheTage.appendChild(b);
+    });
+
+    el.wocheGewaehlt.textContent = gew && wo.tage.indexOf(gew) >= 0 ? wochentagKurz(gew) + ' ' + kurzDatum(gew) + ' gewählt' : '';
+    const feiertage = wo.tage.map(function (d) {
+      const x = window.BOS_IST_BESONDERER_TAG ? window.BOS_IST_BESONDERER_TAG(d) : null;
+      return x && x.typ === 'feiertag' ? '★ ' + wochentagKurz(d) + ' ' + x.name : null;
+    }).filter(Boolean);
+    el.wocheFeiertage.textContent = feiertage.join(' · ');
+    el.wocheFeiertage.hidden = !feiertage.length;
+
+    const fehlerTexte = [];
+    if (wo.fehlerTage) fehlerTexte.push('⚠ ' + tageFehlerText(wo.fehlerTage) + ' — „Global speichern“ ist für diese Woche gesperrt.');
+    if (wo.fehlerSperren) fehlerTexte.push('⚠ ' + paFehlerText(wo.fehlerSperren));
+    if (wo.warnungen.length) fehlerTexte.push('Hinweis: ' + wo.warnungen.join(' '));
+    zeigeFehlerZeile(el.streifenFehlerGlobal, fehlerTexte.join(' · '));
+    el.wocheNeuLadenBtn.hidden = !(wo.fehlerTage || wo.fehlerSperren);
+
+    renderEntwurfZeile();
+    aktualisiereAlleSpeichernButton(zielGlobal);
+  }
+
+  /* Ungespeicherte Tage (beide Reiter). Erscheint, sobald einer davon nicht in der gezeigten Woche liegt —
+     sonst verschwände er beim Blättern aus dem Blick (Ulf 13.12. Nr. 2: Zeile statt Rückfrage). */
+  function renderEntwurfZeile() {
+    const set = {};
+    Object.keys(zielGlobal.entwuerfe).forEach(function (d) { set[d] = true; });
+    Object.keys(pa.entwuerfe).forEach(function (d) { set[d] = true; });
+    const tage = Object.keys(set).sort();
+    const ausserhalb = tage.some(function (d) { return wo.tage.indexOf(d) < 0; });
+    el.wocheEntwuerfe.innerHTML = '';
+    el.wocheEntwuerfe.hidden = !ausserhalb;
+    if (!ausserhalb) return;
+    const kopf = document.createElement('span');
+    kopf.textContent = '● ' + tage.length + (tage.length === 1 ? ' Tag' : ' Tage') + ' nicht gespeichert:';
+    el.wocheEntwuerfe.appendChild(kopf);
+    tage.forEach(function (d) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.datum = d;
+      b.textContent = wochentagKurz(d) + ' ' + kurzDatum(d) + (d.slice(0, 4) !== wo.montag.slice(0, 4) ? d.slice(0, 4) : '');
+      b.addEventListener('click', function () { wechsleDatum(d, zielGlobal); });
+      el.wocheEntwuerfe.appendChild(b);
+    });
+  }
+
+  /* Formular „Öffnung & Hamster“ für den gewählten Tag aus der gelesenen Woche. Lesefehler: Grund sichtbar,
+     Eingaben und „Global speichern“ für den Tag gesperrt (Ulf 13.12. Nr. 3), bis „↻ Neu laden“ gelingt. */
+  function setzeFormGesperrt(gesperrt) {
+    [el.btnOffen, el.btnZu, el.grundInput, el.speichernBtn].forEach(function (x) { x.disabled = gesperrt; });
+    el.stufenWahl.querySelectorAll('button').forEach(function (x) { x.disabled = gesperrt; });
+  }
+  async function ladeStandAusWoche(datumStr) {
+    const ziel = zielGlobal;
+    ziel.badge.textContent = '…';
+    ziel.badge.className = 'quelle-badge';
+    zeigeFehlerZeile(ziel.ladeFehler, '');
+    setzeFormGesperrt(true);
+    await sichereWoche(datumStr);
+    if (ziel.aktuellesDatum !== datumStr || ziel.entwuerfe[datumStr]) return;   // inzwischen anderer Tag
+    const status = wo.daten && montagVon(datumStr) === wo.montag ? wo.daten[datumStr] : null;
+    if (!status) {
+      const fehler = wo.fehlerTage || new Error('Stand für ' + datumStr + ' fehlt in der gelesenen Woche.');
+      ziel.badge.textContent = '⚠ Fehler';
+      ziel.badge.className = 'quelle-badge quelle-entwurf';
+      ziel.geladenerStand = null;
+      wo.gesperrtDatum = datumStr;
+      /* nichts vorgaukeln: ohne gelesenen Stand ist weder „Geöffnet“ noch eine Stufe gewählt, Grund leer */
+      zustand[ziel.offenFeld] = null;
+      zustand[ziel.stufeFeld] = -1;
+      ziel.grund.value = '';
+      aktualisiereOffenToggle(ziel.btnOffen, ziel.btnZu, null);
+      aktualisiereStufenWahl(ziel.stufenWahl, ziel.stufeFeld);
+      zeigeFehlerZeile(ziel.ladeFehler, 'Stand für ' + datumStr + ' nicht lesbar: ' + tageFehlerText(fehler) +
+        ' — „Global speichern“ ist für diesen Tag gesperrt, bis der Stand gelesen ist (oben „↻ Neu laden“).');
+      return;
+    }
+    wo.gesperrtDatum = null;
+    zustand[ziel.offenFeld] = status.offen;
+    zustand[ziel.stufeFeld] = status.hamsterStufe;
+    ziel.grund.value = status.grund || '';
+    aktualisiereOffenToggle(ziel.btnOffen, ziel.btnZu, status.offen);
+    aktualisiereStufenWahl(ziel.stufenWahl, ziel.stufeFeld);
+    const beschriftung = { firestore: 'Global gesetzt', lokal: 'Lokal (dieses Gerät)', datei: 'System-Standard' }[status.quelle] || status.quelle;
+    ziel.badge.textContent = beschriftung;
+    ziel.badge.className = 'quelle-badge quelle-' + status.quelle;
+    ziel.geladenerStand = { datum: datumStr, offen: status.offen, grund: status.grund || '', hamsterStufe: status.hamsterStufe };
+    setzeFormGesperrt(false);
+  }
+
+  function geheZuWoche(mo) {
+    const aktuell = el.datumInput.value || mo;
+    wechsleDatum(addTage(mo, wochentagIndex(aktuell)), zielGlobal);   // gleicher Wochentag (Do → Do)
+  }
+  function wocheNeuLaden() {
+    if (zielGlobal.geladenerStand && zielGlobal.geladenerStand.datum === zielGlobal.aktuellesDatum) erfasseEntwurfFallsGeaendert(zielGlobal);
+    wocheVerwerfen();
+    ladeStatusFuerDatum(el.datumInput.value, zielGlobal);
+  }
+  if (ANSICHT === 'global') {
+    el.wocheZurueckBtn.addEventListener('click', function () { geheZuWoche(addTage(wo.montag, -7)); });
+    el.wocheVorBtn.addEventListener('click', function () { geheZuWoche(addTage(wo.montag, 7)); });
+    el.wocheWahl.addEventListener('change', function () { if (el.wocheWahl.value) geheZuWoche(el.wocheWahl.value); });
+    el.wocheHeuteBtn.addEventListener('click', function () { wechsleDatum(heutigesDatumISO(), zielGlobal); });
+    el.wocheNeuLadenBtn.addEventListener('click', wocheNeuLaden);
+  }
 
   /* -----------------------------------------------------------
    * Lokal speichern — kein PIN, kein Firestore, sofort verfügbar
@@ -1110,8 +1494,10 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
   async function fuehreGlobalesSpeichernAus() {
     const datumStr = el.datumInput.value;
     if (!datumStr) return;
+    if (ANSICHT === 'global' && wo.gesperrtDatum === datumStr) return;   // 13.12.2026: Stand nicht gelesen → kein Speichern
     el.speichernBtn.disabled = true;
     el.speicherStatus.textContent = 'Speichere …';
+    let neuGeladen = false;   // 13.12.2026: global → das Neuladen der Woche entscheidet über den Knopf
     try {
       await window.BOS_AUTH_READY;
       const launcherState = JSON.parse(localStorage.getItem('bos_launcher_state_v2') || 'null');
@@ -1133,13 +1519,13 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
       el.speicherStatus.textContent = erfolg
         ? '✓ Global gespeichert für ' + datumStr
         : '⚠ Speichern fehlgeschlagen' + (grund ? ': ' + grund : '');
-      if (erfolg) { delete zielGlobal.entwuerfe[datumStr]; ladeGeplanteTage(); ladeStatusFuerDatum(datumStr, zielGlobal); }
+      if (erfolg) { delete zielGlobal.entwuerfe[datumStr]; if (ANSICHT === 'global') { wocheVerwerfen(); neuGeladen = true; } ladeGeplanteTage(); ladeStatusFuerDatum(datumStr, zielGlobal); }
     } catch (fehler) {
       console.error('Speichern fehlgeschlagen:', fehler);
       el.speicherStatus.textContent = '⚠ Speichern fehlgeschlagen: ' +
         ((fehler && fehler.message) || String(fehler));
     }
-    el.speichernBtn.disabled = false;
+    if (!neuGeladen) el.speichernBtn.disabled = ANSICHT === 'global' && wo.gesperrtDatum === datumStr;
   }
 
   /* -----------------------------------------------------------
@@ -1194,6 +1580,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
         (letzterGrund ? ' — ' + letzterGrund : '');
     ziel.alleSpeichernBtn.disabled = false;
     if (istGlobal) ladeGeplanteTage();
+    if (istGlobal && ANSICHT === 'global') wocheVerwerfen();   // 13.12.2026: Woche frisch lesen
     ladeStatusFuerDatum(ziel.datumInput.value, ziel);
   }
 
@@ -1446,7 +1833,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
    * dem ersten Frame nutzbar.
    * --------------------------------------------------------- */
   /* ===========================================================
-   * 10.12.2026 — Reiter „Produkte“: gibt's an diesem Tag nicht
+   * 10.12.2026 — Reiter „Produkte“ (seit 13.12.2026 „Sortiment reduzieren“): gibt's an diesem Tag nicht
    * Nur Ansicht global. Entwürfe je Datum wie im ersten Reiter.
    * Gespeichert wird über BOS_PRODUKTE_AUS.setze() in das eigene
    * Dokument aus_JJJJ-MM-TT — nie ins Tagesdokument (Feiertag-öffnen-
@@ -1503,7 +1890,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
        gemerkt (gleicher Weg wie beim Tageswechsel), der zweite hält seine ohnehin. */
     if (zielGlobal.geladenerStand && zielGlobal.geladenerStand.datum === zielGlobal.aktuellesDatum) erfasseEntwurfFallsGeaendert(zielGlobal);
     paReiterMarken();
-    renderStreifen(zielGlobal);
+    renderWoche();   // 13.12.2026: statt renderStreifen — liest nichts
     if (produkte) paRender();
   }
 
@@ -1514,7 +1901,8 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     el.reiterPunktProdukte.hidden = Object.keys(pa.entwuerfe).length === 0;
     const n = pa.datum ? paZaehle(paAktuell(pa.datum)) : 0;
     el.reiterZahlProdukte.hidden = !n;
-    el.reiterZahlProdukte.textContent = n ? n + ' aus' : '';
+    el.reiterZahlProdukte.textContent = n ? String(n) : '';   // 13.12.2026: nur die Zahl (roter Kreis), vorher „n aus“
+    el.reiterZahlProdukte.title = n ? n + (n === 1 ? ' Produkt gibt' : ' Produkte gibt') + '\'s an diesem Tag nicht' : '';
   }
 
   /* Lade-Datei da? Fehlt sie (alte Fassung im Gerät), ein Fehler mit Klartext —
@@ -1528,33 +1916,12 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     const A = window.BOS_PRODUKTE_AUS;
     return A && typeof A.fehlerText === 'function' ? A.fehlerText(fehler) : 'Sperren konnten nicht geladen werden: ' + ((fehler && fehler.message) || String(fehler));
   }
-  async function paLadeTag(datum, frisch) {
-    if (pa.laedt[datum]) return;
-    if (!frisch && pa.gespeichert[datum]) return;
-    pa.laedt[datum] = true;
-    delete pa.ladeFehler[datum];
-    if (datum === pa.datum) paRender();
-    try {
-      await window.BOS_AUTH_READY;
-      const b = await paHost().ladeBereich(window.db, datum, datum);
-      pa.gespeichert[datum] = (b.tage[datum] || []).slice();
-      if (b.warnungen.length) pa.ladeFehler[datum] = { meldung: b.warnungen.join(' '), nurWarnung: true };
-      const e = pa.entwuerfe[datum];
-      if (e && paGleich(e, pa.gespeichert[datum])) delete pa.entwuerfe[datum];
-    } catch (fehler) {
-      console.warn('Sperren für ' + datum + ' nicht lesbar:', fehler);
-      pa.ladeFehler[datum] = fehler;
-    }
-    delete pa.laedt[datum];
-    if (datum === pa.datum) paRender();
-    paReiterMarken();
-  }
+  /* 13.12.2026: paLadeTag() (eine Abfrage je Tag) entfällt — die Sperren liest die Woche (ladeWoche), genau einmal je Woche. */
 
   function paZeigeDatum(datum) {
     pa.datum = datum;
     el.paStatus.textContent = '';
-    paLadeTag(datum, false);
-    paRender();
+    paRender();   // 13.12.2026: gelesen wird über die Woche (ladeWoche), nicht je Tag
   }
 
   async function paLadeProdukte(frisch) {
@@ -1595,7 +1962,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     el.paStatus.textContent = '';
     paRender();
     paReiterMarken();
-    renderStreifen(zielGlobal);
+    renderWoche();   // 13.12.2026
   }
 
   function paRender() {
@@ -1767,47 +2134,11 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
       : '✓ Gespeichert' + (daten.length > 1 ? ' (' + ok + ' Tage)' : ' für ' + daten[0]);
     paRender();
     paReiterMarken();
-    renderStreifen(zielGlobal);
+    renderWoche();   // 13.12.2026: Kachel-Zahl aus dem gespeicherten Stand, ohne neue Abfrage
     ladeGeplanteTage();
   }
 
-  /* Tage-Reihe: kleine Marke „🚫 n“ und Entwurf-Punkt für Produkt-Entwürfe.
-     Eine Abfrage für die ganze Reihe; Fehler unter der Reihe, nie still. */
-  async function paMarkiereStreifen(ziel, tage) {
-    if (!tage.length) return;
-    const sortiert = tage.slice().sort();
-    let bereich = null;
-    try {
-      bereich = await paHost().ladeBereich(window.db, sortiert[0], sortiert[sortiert.length - 1]);
-    } catch (fehler) {
-      const alt = ziel.streifenFehler.hidden ? '' : ziel.streifenFehler.textContent + ' · ';
-      zeigeFehlerZeile(ziel.streifenFehler, alt + paFehlerText(fehler));
-    }
-    tage.forEach(function (datumStr) {
-      const chip = ziel.streifenContainer.querySelector('.tag-chip[data-datum="' + datumStr + '"]');
-      if (!chip) return;
-      const alt = chip.querySelector('.tag-chip-aus');
-      if (alt) alt.remove();
-      const entwurf = pa.entwuerfe[datumStr];
-      const n = paZaehle(entwurf || (bereich ? (bereich.tage[datumStr] || []) : []));
-      if (bereich && !pa.entwuerfe[datumStr] && !pa.laedt[datumStr]) pa.gespeichert[datumStr] = pa.gespeichert[datumStr] || (bereich.tage[datumStr] || []).slice();
-      if (n) {
-        const m = document.createElement('span');
-        m.className = 'tag-chip-aus';
-        m.textContent = '🚫 ' + n;
-        m.title = n + (n === 1 ? ' Produkt' : ' Produkte') + ' gibt\'s an diesem Tag nicht';
-        const punkt = chip.querySelector('.tag-chip-punkt');
-        if (punkt && punkt.nextSibling) chip.insertBefore(m, punkt.nextSibling); else chip.appendChild(m);
-      }
-      if (entwurf && !chip.classList.contains('entwurf')) {
-        chip.classList.add('entwurf');
-        const marke = document.createElement('span');
-        marke.className = 'tag-chip-entwurf-marke';
-        marke.textContent = '●';
-        chip.appendChild(marke);
-      }
-    });
-  }
+  /* 13.12.2026: paMarkiereStreifen() entfällt — Marke „🚫 n“ und Entwurf-Punkt zeichnet renderWoche(). */
 
   if (ANSICHT === 'global') {
     el.reiterBtnOeffnung.addEventListener('click', function () { paWechsleReiter('oeffnung'); });
@@ -1818,7 +2149,7 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     el.paAlleSpeichernBtn.addEventListener('click', function () { paSpeichere(Object.keys(pa.entwuerfe).sort()); });
     el.paNeuLadenBtn.addEventListener('click', function () {
       if (pa.produkteFehler) paLadeProdukte(true);
-      if (pa.datum && pa.ladeFehler[pa.datum]) paLadeTag(pa.datum, true);
+      if (pa.datum && pa.ladeFehler[pa.datum]) wocheNeuLaden();   // 13.12.2026: Sperren kommen aus der Woche
     });
     /* Verlassen mit offenen Entwürfen (beide Reiter) fragt nach — bos_ungespeichert.js */
     if (window.BOS_UNGESPEICHERT) {
@@ -1852,8 +2183,10 @@ document.documentElement.setAttribute('data-zk-ansicht', BOS_ZK_ANSICHT);
     renderHamsterConfig();
     ladeKommendeBesondereTage();
 
-    ladeStatusFuerDatum(heute, zielGlobal);
-    ladeStatusFuerDatum(heute, zielLokal);
+    /* 13.12.2026: nur die sichtbare Ansicht lädt ihren Stand (vorher lasen „Schnell“ und „Hamster“ auch den
+       unsichtbaren Teil „global“ mit und umgekehrt). Sichtbar ändert sich in „Schnell“ und „Hamster“ nichts. */
+    if (ANSICHT === 'global') ladeStatusFuerDatum(heute, zielGlobal);
+    if (ANSICHT === 'schnell') ladeStatusFuerDatum(heute, zielLokal);
     if (ANSICHT !== 'global') ladeGeplanteTage();   // 10.12.2026: global → nach der Produktliste
   }
 
