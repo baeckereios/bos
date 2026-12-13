@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
+<!-- 2026-12-13 · 10:00 · Wochenplan per WhatsApp (#253, Anweisung Nr. 1 KC 08:32, GO Bauplan KC 09:02, Weg B): Knopf „💬 Wochenplan per WhatsApp“ unter dem Druck-Knopf, eigenes Auswahlblatt mit derselben Auswahl. Inhalt wie der Wochenzettel, gebaut von ./plan_text.js (BOS_PLAN_TEXT.wochenplan), geöffnet synchron im Tipp über ../bos_teilen.js. Frei erst, wenn Produktliste und Stand geladen sind und kein Ladefehler vorliegt (Stand, sonstige Bestellungen, Produktliste — Merker PRODUKTLISTE_FEHLER, KC 09:02); sonst grau mit Grund. baueWochenzettel(), druckWoche() und ppOeffneDruckwahl() unverändert. SESSION_2026-12-13_PRODUKTIONSPLANER_WHATSAPP_BAU.md -->
 <!-- 2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1, Freigabe allgemeiner KC 10.12. 00:35): bindet ../bos_produkte_aus.js ein; die Prüfung „Planung gegen Bestand“ (plan_pruefung.js) rechnet gesperrte Tage mit Bedarf 0, Sperren nicht lesbar → Produkt „nicht prüfbar“ mit Grund. Sonst unverändert. zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md -->
 <!-- 2026-11-09 · 06:45 · Sonstige Bestellungen (Produktionsplaner Schritt 4, Go Kontroll-Chat 09.11., 06:32): Lädt zusätzlich produktionsplan_bestellung_sonstiges (nur type ==). Bestell-Zeile hängt „· k sonstige Bestellungen diese Woche“ an (Mo–So der Planungswoche). Wochenzettel: je Tag ein Abschnitt „Sonstige Bestellungen“ mit Text und Notiz; Tage mit nur Sonstigem bekommen einen Block. Zettel einer Station: Sonstiges nur, wenn sein Auftrag eine Position dieser Station hat, sonst je Tag „+ n weitere sonstige Bestellungen (Zettel „Alle“)“. Sonstiges rechnet nirgends mit. Ladefehler der sonstigen: Hinweis mit Grund und „Neu laden“, Druck gesperrt mit Grund, bis „Neu laden“ sie liest. -->
 <!-- 2026-11-09 · 06:36 · Planung gegen Bestand: je Produkt eine laute Zeile, einzelne Lücken unter „Tage anzeigen“ (Produktionsplaner Schritt 4, 4.6). SESSION_2026-11-09_PRODUKTIONSPLANER_AUFTRAEGE_BAU.md -->
@@ -97,6 +98,9 @@
   .pp-druck-sub { font-family:var(--bos-font-label); font-size:0.75rem; font-weight:700; color:var(--bos-text-dim); margin-bottom:14px; }
   .pp-druck-wahl { width:100%; display:flex; align-items:center; gap:10px; padding:13px 14px; margin-bottom:8px; border-radius:12px; border:1.5px solid var(--bos-border-strong); background:var(--bos-surface-raised); color:var(--bos-text); font-family:var(--bos-font-display); font-weight:900; font-size:1rem; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .pp-druck-wahl.alle { border-color:var(--bos-amber); }
+  /* 13.12.2026 (#253): WhatsApp — grau = Klasse „aus“ (Tipp zeigt den Grund) */
+  .btn-druck.btn-wa-woche { margin-top:10px; }
+  .pp-druck-wahl.aus { opacity:0.5; cursor:not-allowed; }
   .pp-druck-wahl:disabled { opacity:0.5; cursor:default; }
   .pp-druck-wahl-icon { font-size:1.3rem; width:1.6rem; text-align:center; }
   .pp-druck-meldung { font-family:var(--bos-font-label); font-size:0.78rem; font-weight:700; margin-top:10px; word-break:break-word; }
@@ -128,6 +132,8 @@
 <script src="../bos_froster.js"></script>
 <script src="plan_laden.js"></script>
 <script src="plan_pruefung.js"></script>
+<script src="plan_text.js"></script>   <!-- NEU 13.12.2026 (#253): Text „Wochenplan per WhatsApp“ (eine Stelle mit den Stationen) -->
+<script src="../bos_teilen.js"></script>   <!-- NEU 13.12.2026 (#253): WhatsApp öffnen (Checkliste §14) -->
 
 <div class="nfc-header">
   <div class="nfc-header-top">
@@ -168,6 +174,7 @@
   <div class="pg-block" id="pg-block"><div class="pg-kopf"><span>Planung gegen Bestand</span><button id="pg-neu" onclick="ladePruefung()">↻ Neu prüfen</button></div><div id="pg-inhalt" class="pg-leise">wartet auf den Stand …</div></div>
 
   <button class="btn-druck" id="btn-druck" onclick="ppOeffneDruckwahl()">🖨 Wochenplan drucken</button>
+  <button class="btn-druck btn-wa-woche" id="btn-wa-woche" onclick="ppOeffneWhatsappwahl()">💬 Wochenplan per WhatsApp</button>   <!-- 13.12.2026 (#253) -->
 </div>
 
 <!-- ═══ Auswahlblatt Drucken (02.11.2026) ═══ -->
@@ -180,6 +187,19 @@
     <div class="pp-druck-sub" id="pp-druck-sub">Was soll auf den Zettel?</div>
     <div id="pp-druck-auswahl"></div>
     <div class="pp-druck-meldung" id="pp-druck-meldung"></div>
+  </div>
+</div>
+
+<!-- ═══ Auswahlblatt WhatsApp (13.12.2026, #253) — eigenes Blatt, das Druckblatt bleibt unverändert ═══ -->
+<div id="pp-wa-modal" class="pp-druck-modal-wa" onclick="if(event.target===this)ppSchliesseWhatsappwahl()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:200;overflow-y:auto;">
+  <div id="pp-wa-wrap" style="background:var(--bos-surface);border-radius:var(--bos-radius-lg,18px) var(--bos-radius-lg,18px) 0 0;max-width:680px;margin:80px auto 0;padding:20px 18px 40px;">
+    <div class="pp-druck-kopf">
+      <div class="pp-druck-titel">💬 Wochenplan per WhatsApp</div>
+      <button class="pp-druck-x" onclick="ppSchliesseWhatsappwahl()" title="Schließen">✕</button>
+    </div>
+    <div class="pp-druck-sub" id="pp-wa-sub">Was soll in die Nachricht?</div>
+    <div id="pp-wa-auswahl"></div>
+    <div class="pp-druck-meldung" id="pp-wa-meldung"></div>
   </div>
 </div>
 
@@ -236,6 +256,9 @@ var STAND_VERSPRECHEN = null;   // 02.11.2026: laufendes/letztes ladeStand — d
 var SONSTIGE = [], SONST_FEHLER = null, SONST_FEHLER_RAT = '';
 var STAND_FEHLER = null;        // 02.11.2026: Grund, falls der Stand nicht geladen werden konnte → kein Druck
 var STAND_FEHLER_RAT = '';      // 02.11.2026: was stattdessen hilft (Berechtigung ≠ kein Netz)
+// 13.12.2026 (#253): WhatsApp kann nicht warten (kein await vor dem Öffnen) — darum „fertig“ als Merker
+var PRODUKTLISTE_FERTIG = false, PRODUKTLISTE_FEHLER = null;   // Fehler sperrt nur WhatsApp, nicht den Druck (KC 09:02)
+var STAND_FERTIG = false, STAND_UNERWARTET = null;
 
 function setStatus(cls, text) {
   var el = document.getElementById('brain-status');
@@ -327,6 +350,7 @@ function renderStationen() {
 async function ladeProduktliste() {
   // 05.10.2026 (Stufe 1): Produktliste aus Firestore über bos_produkte.js;
   // Ladefehler sichtbar in der Meldezeile statt nur console.warn (K8).
+  PRODUKTLISTE_FERTIG = false; PRODUKTLISTE_FEHLER = null;   // 13.12.2026
   try {
     if (!window.BOS_PRODUKTE) throw new Error('bos_produkte.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?)');
     var produktErgebnis = await window.BOS_PRODUKTE.lade({ sicht: 'aktive' });
@@ -339,13 +363,18 @@ async function ladeProduktliste() {
     var text = window.BOS_PRODUKTE ? window.BOS_PRODUKTE.fehlerText(e) : ((e && e.message) || String(e));
     if (window.BOS_PRODUKTE) window.BOS_PRODUKTE.zeigeMeldung('Produktliste nicht geladen (Druck ohne Einheiten und Reihenfolge): ' + text, 'fehler');
     else setStatus('error', '⚠ ' + text);
+    PRODUKTLISTE_FEHLER = text;   // 13.12.2026: sperrt WhatsApp (Einheit „Bl.“ wäre in der Nachricht still falsch)
   }
+  PRODUKTLISTE_FERTIG = true; waWahlZeichnen();   // 13.12.2026
 }
 
 // 02.11.2026: Hülle — merkt sich das Versprechen, damit der Druck auf den
 // gerade laufenden Ladevorgang wartet (Aufrufer unverändert, auch der Nachtrag).
 function ladeStand() {
+  STAND_FERTIG = false; STAND_UNERWARTET = null; waWahlZeichnen();   // 13.12.2026 (#253)
   STAND_VERSPRECHEN = ladeStandIntern();
+  STAND_VERSPRECHEN.then(function () { STAND_FERTIG = true; waWahlZeichnen(); },
+                         function (e) { STAND_UNERWARTET = fehlerText(e); waWahlZeichnen(); });
   return STAND_VERSPRECHEN;
 }
 
@@ -532,6 +561,7 @@ function produktReihenfolge(produkte) {
   });
 }
 
+// 13.12.2026 (#253): Inhalt gespiegelt in plan_text.js (wochenplan) — bei Änderung beide anpassen und _PRUEF_whatsapp_werkzeuge/vergleich_druck_whatsapp.py laufen lassen.
 // Baut den Zettel. auswahl: 'alle' oder ein Stationsname aus STATIONEN.
 // Rein aus STAND/NACHTRAEGE — kein Firestore, prüfbar ohne Druck.
 function baueWochenzettel(auswahl) {
@@ -734,13 +764,92 @@ async function druckWoche(auswahl) {
   }
 }
 
+// ── WOCHENPLAN PER WHATSAPP (13.12.2026, #253) ─────────────────────
+// Dieselbe Auswahl wie der Druck. Text aus plan_text.js (wie der Zettel, Weg B), geöffnet
+// SYNCHRON im Tipp: BOS_TEILEN.whatsapp() ist der erste Aufruf mit Wirkung, kein await davor.
+// Darum frei erst, wenn alles geladen ist (Merker statt Warten wie in druckWoche()).
+function waBereit() {   // null = frei, sonst { text, neuLaden }
+  if (STAND_UNERWARTET) return { text: 'WhatsApp nicht möglich — der Stand ist nicht vollständig geladen: ' + STAND_UNERWARTET + ' — Seite neu laden. Hilft das nicht: Ulf Bescheid sagen.' };
+  if (!PRODUKTLISTE_FERTIG || !STAND_FERTIG) return { text: 'Der Stand wird noch geladen — gleich nochmal tippen.', laedt: true };
+  if (STAND_FEHLER) return { text: 'WhatsApp nicht möglich — der Stand ist nicht geladen: ' + STAND_FEHLER + ' — ' + STAND_FEHLER_RAT };
+  if (SONST_FEHLER) return { text: 'WhatsApp nicht möglich — die sonstigen Bestellungen sind nicht geladen: ' + SONST_FEHLER + ' — ' + SONST_FEHLER_RAT, neuLaden: true };
+  if (PRODUKTLISTE_FEHLER) return { text: 'WhatsApp nicht möglich — die Produktliste ist nicht geladen (Einheiten und Reihenfolge fehlen): ' + PRODUKTLISTE_FEHLER + ' — Seite neu laden. Hilft das nicht: Ulf Bescheid sagen.' };
+  if (!window.BOS_PLAN_TEXT || typeof window.BOS_PLAN_TEXT.wochenplan !== 'function') return { text: 'WhatsApp nicht möglich — plan_text.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?).' };
+  if (!window.BOS_TEILEN || typeof window.BOS_TEILEN.whatsapp !== 'function') return { text: 'WhatsApp nicht möglich — bos_teilen.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?).' };
+  return null;
+}
+function einheitRoh(lk) {   // wie einheitKurzFuer(), aber ohne HTML-Entschärfung (Text, kein HTML)
+  var p = PRODUKT_JE_KEY[lk];
+  return (p && window.BOS_PRODUKTE && window.BOS_PRODUKTE.einheit) ? window.BOS_PRODUKTE.einheit(p).kurz : 'Bl.';
+}
+function waDaten(auswahl) {
+  return { auswahl: auswahl, stationen: STATIONEN, stand: STAND, wochenMo: wochenMo, pos: PRODUKT_POS, einheit: einheitRoh,
+           bestellungen: BR ? BESTELLUNGEN : [], nachtraege: NACHTRAEGE,
+           auftraege: (BR && BR.auftraege) ? BR.auftraege(BESTELLUNGEN, SONSTIGE) : [],
+           kennzeichen: function (b) { return BR.kennzeichen(b, EINREICHUNGEN_KZ); },
+           auftragPasst: function (a, st) { return BR.auftragPasst(a, st, null); }, jetzt: new Date() };
+}
+function waMeldung(text, art, neuLaden) {
+  var el = document.getElementById('pp-wa-meldung');
+  el.className = 'pp-druck-meldung' + (art ? ' ' + art : '');
+  el.textContent = text || '';
+  if (neuLaden) {
+    var nl = document.createElement('button'); nl.className = 'pp-druck-neu'; nl.textContent = 'Neu laden';
+    nl.onclick = function () { sonstNeuLaden(nl); };
+    el.appendChild(document.createTextNode(' ')); el.appendChild(nl);
+  }
+}
+function waWahlZeichnen() {   // Knöpfe frei/grau, Grund darunter (auch wenn der Stand ankommt, während das Blatt offen ist)
+  var modal = document.getElementById('pp-wa-modal');
+  if (!modal || modal.style.display !== 'block') return;
+  var g = waBereit();
+  document.querySelectorAll('#pp-wa-auswahl .pp-druck-wahl').forEach(function (b) { b.classList.toggle('aus', !!g); b.setAttribute('aria-disabled', g ? 'true' : 'false'); });
+  if (g) { waMeldung(g.text, g.laedt ? 'info' : 'fehler', g.neuLaden); waMeldungGrau = true; }
+  else if (waMeldungGrau) { waMeldung(''); waMeldungGrau = false; }
+}
+var waMeldungGrau = false;   // steht gerade ein Grund „nicht frei“ im Blatt?
+function ppOeffneWhatsappwahl() {
+  var wahl = [{ wert: 'alle', icon: '📋', text: 'Alle Stationen' }].concat(STATIONEN.map(function (s) { return { wert: s.station, icon: s.icon, text: s.station }; }));
+  var box = document.getElementById('pp-wa-auswahl');
+  box.innerHTML = '';
+  wahl.forEach(function (w) {
+    var b = document.createElement('button');
+    b.className = 'pp-druck-wahl' + (w.wert === 'alle' ? ' alle' : '');
+    b.dataset.wahl = w.wert;
+    b.innerHTML = '<span class="pp-druck-wahl-icon">' + w.icon + '</span><span></span>';
+    b.lastChild.textContent = w.text;
+    b.onclick = function () { whatsappWoche(w.wert); };
+    box.appendChild(b);
+  });
+  document.getElementById('pp-wa-sub').textContent = 'Was soll in die Nachricht? Woche ab ' + kurzDatum(wochenMo) + ' — nur Eingereichtes.';
+  waMeldung(''); waMeldungGrau = false;
+  document.getElementById('pp-wa-modal').style.display = 'block';
+  waWahlZeichnen();
+}
+function ppSchliesseWhatsappwahl() {
+  document.getElementById('pp-wa-modal').style.display = 'none';
+}
+function whatsappWoche(auswahl) {
+  var g = waBereit();
+  if (g) { waMeldung(g.text, g.laedt ? 'info' : 'fehler', g.neuLaden); waMeldungGrau = true; return; }
+  try {
+    var t = window.BOS_PLAN_TEXT.wochenplan(waDaten(auswahl || 'alle'));
+    window.BOS_TEILEN.whatsapp(t.text);
+    if (t.zuLang) waMeldung('⚠ Die Nachricht ist ' + t.laenge + ' Zeichen lang (mehr als ' + window.BOS_PLAN_TEXT.GRENZE + '). Sie wird ungekürzt übergeben — prüf in WhatsApp, ob alles angekommen ist.', 'info');
+    else ppSchliesseWhatsappwahl();
+  } catch (e) {
+    console.error('Produktionsplaner Übersicht: WhatsApp fehlgeschlagen', e);
+    waMeldung('WhatsApp fehlgeschlagen: ' + fehlerText(e), 'fehler');
+  }
+}
+
 // ── Hilfe ─────────────────────────────────────────────────────────
 const PP_HILFE_SCHRITTE = [
   ['Wofür ist diese Seite?', 'Sie zeigt auf einen Blick, welche Station ihre Produktionsplanung für die aktuelle Planungswoche (Fr–Di) schon eingereicht hat — mit grünem Haken, wer es war und wann. Fehlt eine Station, steht das genauso sichtbar da.'],
   ['Zeitfenster', 'Die Planung ist nur Freitag bis Dienstag geöffnet. Die Karte oben zeigt entweder, wie viel Zeit noch bleibt, oder — außerhalb des Fensters — wann es wieder öffnet. Außerhalb des Fensters sind die Stationsseiten gesperrt, es gibt dann nichts mehr zu planen.'],
   ['Zur Station springen', 'Über "Zur Station →" bei jeder Zeile kommst du direkt zur jeweiligen Stationsseite.'],
   ['Bestellungen', 'Bestellungen trägst du auf der Seite „Bestellungen“ ein (Zeile „📋 …“ antippen) oder direkt an der Station beim Produkt. Die Zeile hier zählt, wie viele kommende Bestellungen noch in keiner eingereichten Planung stecken („noch nicht eingeplant“) und wie viele gelöscht wurden, obwohl sie schon eingeplant waren. Steht dort etwas, sollte die betroffene Station neu planen und einreichen. Dazu steht, wie viele „sonstige Bestellungen“ (freier Text ohne Produkt, z. B. eine Torte) in der Planungswoche liegen — die rechnen nirgends mit und stehen nur auf dem Zettel. Eine Bestellung ändert eine eingereichte Planung nie von selbst. Die früheren „Nachträge“ ohne Tag gibt es nicht mehr neu; alte stehen weiter auf der Seite Bestellungen und auf dem Zettel.'],
-  ['Drucken', 'Der Button unten („Wochenplan drucken“) fragt zuerst, was auf den Zettel soll: alle Stationen zusammen oder nur eine Station. Der Zettel ist nach Tagen gegliedert — Montag das, Dienstag das … — und zeigt je Tag, welche Station wie viel von welchem Produkt produziert. Tage ohne Produktion fehlen. Gibt es an einem Tag sonstige Bestellungen, stehen sie dort unter „Sonstige Bestellungen“ mit Text und Notiz — auch an einem Tag ohne Produktion. Auf dem Zettel einer Station erscheint Sonstiges nur, wenn derselbe Auftrag auch ein Produkt dieser Station hat; sonst steht dort „+ n weitere sonstige Bestellungen (Zettel „Alle“)“. Konnten die sonstigen Bestellungen nicht geladen werden, steht oben der Grund mit „Neu laden“, und gedruckt wird erst danach. Danach folgt die Wochensumme je Station (gesamt und Endlager) und am Ende die Nachbestellungen in einem eigenen Abschnitt (bei einer Station nur deren): Bestellungen, die noch nicht eingeplant sind, mit Tag und Notiz, und alte Nachträge ohne Tag. Gedruckt werden kann auch, wenn noch nicht jede Station eingereicht hat — oben auf dem Zettel steht dann, welche fehlt. Wurde eine Planung mit einer älteren Fassung der Station eingereicht, fehlt ihr die Aufteilung nach Tagen: Sie erscheint nur in der Wochensumme, und oben steht der Hinweis, neu einzureichen.']
+  ['Drucken', 'Der Button unten („Wochenplan drucken“) fragt zuerst, was auf den Zettel soll: alle Stationen zusammen oder nur eine Station. Der Zettel ist nach Tagen gegliedert — Montag das, Dienstag das … — und zeigt je Tag, welche Station wie viel von welchem Produkt produziert. Tage ohne Produktion fehlen. Gibt es an einem Tag sonstige Bestellungen, stehen sie dort unter „Sonstige Bestellungen“ mit Text und Notiz — auch an einem Tag ohne Produktion. Auf dem Zettel einer Station erscheint Sonstiges nur, wenn derselbe Auftrag auch ein Produkt dieser Station hat; sonst steht dort „+ n weitere sonstige Bestellungen (Zettel „Alle“)“. Konnten die sonstigen Bestellungen nicht geladen werden, steht oben der Grund mit „Neu laden“, und gedruckt wird erst danach. Danach folgt die Wochensumme je Station (gesamt und Endlager) und am Ende die Nachbestellungen in einem eigenen Abschnitt (bei einer Station nur deren): Bestellungen, die noch nicht eingeplant sind, mit Tag und Notiz, und alte Nachträge ohne Tag. Gedruckt werden kann auch, wenn noch nicht jede Station eingereicht hat — oben auf dem Zettel steht dann, welche fehlt. Wurde eine Planung mit einer älteren Fassung der Station eingereicht, fehlt ihr die Aufteilung nach Tagen: Sie erscheint nur in der Wochensumme, und oben steht der Hinweis, neu einzureichen. Darunter steht „💬 Wochenplan per WhatsApp“ mit derselben Auswahl. Die Nachricht enthält dasselbe wie der Zettel: nach Tagen, Wochensumme je Station, Nachbestellungen und sonstige Bestellungen. Der Knopf ist erst frei, wenn alles geladen ist; sonst steht dort der Grund — wie beim Drucken. Konnte die Produktliste nicht geladen werden, geht nur WhatsApp nicht (die Einheiten wären sonst falsch) — der Zettel druckt wie bisher.']
 ];
 function ppOeffneHilfe() {
   const inhalt = document.getElementById('pp-hilfe-inhalt');

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
+<!-- 2026-12-13 · 10:00 · Bleibende Bestätigung + WhatsApp (#254/#253, Anweisung Nr. 1 KC 08:32, GO Bauplan KC 09:02): Der Einreichen-Knopf hat einen Zustand statt der 2,5-s-Uhr (einreichZustand(): offen / läuft / eingereicht / fehler / geändert, aus dem Vergleich mit dem Abdruck der eigenen Einreichung). „✓ Eingereicht“ bleibt grau und gesperrt, grüner Kasten „In der Datenbank gespeichert · Uhrzeit · von …“ direkt am Knopf; danach geändert → „Neu einreichen“ (Ulf 09:01) und gelber Kasten (von außen: „z. B. neue Bestellung“). Nach 8 s „Dauert ungewöhnlich lange …“. Fehlertexte wie bisher, bleiben aber stehen (behebt: nach Fehler + erfolgreichem Nochmal stand wieder der Fehlertext auf dem Knopf). Knopf „💬 WhatsApp“ daneben, frei nur im Zustand „eingereicht“, schickt den beim Einreichen aus dem geschriebenen Objekt gebauten Text (./plan_text.js) synchron über ../bos_teilen.js. Polster unten folgt der Leistenhöhe (ResizeObserver). SESSION_2026-12-13_PRODUKTIONSPLANER_WHATSAPP_BAU.md -->
 <!-- 2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1; Freigabe allgemeiner KC 10.12. 00:35, Auflagen B/E): Sperren aus ../bos_produkte_aus.js (ein Bereich heute…+17, eine Abfrage) gehen als ausTage an die Kette (BOS_KETTE.kann.ausTage als Versionsschutz). Karte: rote Zeile „🚫 Gibt's nicht: ⟨Tage⟩ — Bedarf dort 0“ (mit „außer Bestellungen“, wenn es eine gibt), Kette „🚫 gibt's nicht“ (mit „· Bestellung n“ und der Zahl), Produktionstag-Knopf mit kleinem 🚫 (bleibt bedienbar, Ulf 20:48), Bestellung am gesperrten Tag rot markiert (zählt weiter), Fehlmenge-Feld entfällt, wenn es das Produkt morgen nicht gibt (wirksame Fehlmenge 0). Sperren nicht lesbar → Hinweis oben mit Grund und „Neu laden“, gerechnet ohne Sperren, Einreichen gesperrt. Hilfetext neu. zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md -->
 <!-- 2026-11-09 · 07:09 · Aufträge (Produktionsplaner Schritt 4, Go Kontroll-Chat 09.11., 06:32): Bestellung aus einem Auftrag mit mehreren Positionen zeigt „aus Auftrag ⟨Notiz⟩ (n Positionen) → Bestellungen“. Die Zahl kommt aus zwei eigenen Live-Abfragen (type produktionsplan_bestellung bzw. produktionsplan_bestellung_sonstiges, datum in derselben Spanne, ohne Station) — die Abfrage der Station für die Rechnung bleibt unverändert, ihre Daten fließen nicht in die Rechnung; ein Fehler dort wird am Block angezeigt und sperrt nichts. „+ Bestellung“ schreibt auftragId (doc().id) und pos 0 mit; Feld „Menge (Bl.)“. Löschen an der Station löscht nur diese Position. Hilfetext. SESSION_2026-11-09_PRODUKTIONSPLANER_AUFTRAEGE_BAU.md -->
 <!-- 2026-11-08 · 17:58 · Planung gegen die Inventur (Produktionsplaner Schritt 3, Go Kontroll-Chat 08.11., 17:31): Bedarf über ./plan_pruefung.js BOS_PLAN_PRUEFUNG.ladeBedarf (wörtliche Kopie von einstellungenFuer + pruefeWochenbedarf, eine Stelle für Station und Prüfung; Vergleich alt/neu in vergleich_bedarf.js). Zählungen EINMAL je Seite über BOS_FROSTER.holeZaehlDokumente + zaehlungAusDokumenten (statt holeBestand je Produkt; Zufallsvergleich vergleich_zaehlung.js), an holeBestandMitProduktion weitergegeben. Neu an der Karte (4.4): „Gezählt ⟨Di 20:00⟩, da war die Vorbereitung für ⟨Gruppe⟩ noch nicht fertig. Ist die Ware für ⟨Tag⟩ schon raus, ist der Bestand zu hoch — bitte neu zählen oder Bestand von Hand eintragen.“ — nur Hinweis, keine Korrektur; nicht bei Bestand von Hand. Hilfetext „Bestand“ ein Satz. SESSION_2026-11-08_PRODUKTIONSPLANER_PRUEFUNG_INVENTUR_BAU.md -->
@@ -28,7 +29,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <style>
-  body { padding-bottom: 100px; margin: 0; background: var(--bos-bg); }
+  body { padding-bottom: 230px; margin: 0; background: var(--bos-bg); }   /* 13.12.2026: Rückfall = größte Leistenhöhe; sonst folgt das Polster der Leiste (ResizeObserver) */
 
   .nfc-header { background:var(--bos-surface); border-bottom:1px solid var(--bos-border); padding:14px 16px; position: sticky; top: 0; z-index: 100; }
   .nfc-header-top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
@@ -188,6 +189,21 @@
   .btn-export:active { transform:scale(0.98); opacity:0.9; }
   .btn-export.disabled { background:var(--bos-border-strong); color:var(--bos-text-dim); cursor:not-allowed; }
   .export-count { font-size:0.72rem; font-weight:700; color:var(--bos-text-dim); text-align:center; margin-top:5px; font-family:var(--bos-font-label); }
+  /* 13.12.2026 (#253/#254): Einreichen breit, WhatsApp schmal daneben (💬 groß, „WhatsApp“ klein); Kasten am Knopf */
+  .einreich-reihe { display:flex; gap:8px; align-items:stretch; }
+  .einreich-reihe .btn-export { width:auto; flex:1 1 auto; min-width:0; }
+  .btn-wa { flex:0 0 auto; padding:8px 10px; border:none; border-radius:14px; background:var(--bos-amber); color:#1a1208; font-family:var(--bos-font-label); font-weight:900; text-transform:uppercase; cursor:pointer; -webkit-tap-highlight-color:transparent; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; }
+  .btn-wa .wa-ico { font-size:1.15rem; letter-spacing:0; }
+  .btn-wa .wa-wort { font-size:0.62rem; letter-spacing:0.5px; }
+  .btn-wa:not(.aus):active { transform:scale(0.96); }
+  .btn-wa.aus { background:var(--bos-border-strong); color:var(--bos-text-dim); cursor:not-allowed; }
+  .einreich-kasten { margin-top:7px; padding:7px 10px; border-radius:10px; font-family:var(--bos-font-label); font-weight:800; font-size:0.78rem; line-height:1.35; text-align:center; color:var(--bos-text); overflow-wrap:anywhere; }
+  .einreich-kasten.ok { border:1.5px solid var(--bos-green); background:rgba(77,184,122,0.12); }
+  .einreich-kasten.geaendert { border:1.5px solid var(--bos-warn); background:var(--bos-warn-glow-soft); color:var(--bos-warn-bright); }
+  .einreich-kasten[hidden] { display:none; }
+  .wa-hinweis { font-size:0.72rem; font-weight:700; text-align:center; margin-top:4px; font-family:var(--bos-font-label); color:var(--bos-text-dim); overflow-wrap:anywhere; }
+  .wa-hinweis.fehler { color:var(--bos-red); }
+  .wa-hinweis:empty { display:none; }
   .nfc-header-actions { display:flex; align-items:center; gap:10px; flex-shrink:0; }
   .pp-help-btn { width:30px; height:30px; border-radius:50%; border:none; background:var(--bos-amber); color:#1a1208; font-weight:900; font-size:0.9rem; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 
@@ -287,6 +303,8 @@
 <script src="../bos_produkte_aus.js"></script>   <!-- NEU 10.12.2026: Sperren „gibt's nicht“ (nach bos_firebase_config.js) -->
 <script src="../bos_froster.js"></script>
 <script src="plan_tage.js"></script>
+<script src="plan_text.js"></script>   <!-- NEU 13.12.2026 (#253): WhatsApp-Text aus der Einreichung (eine Stelle mit der Übersicht) -->
+<script src="../bos_teilen.js"></script>   <!-- NEU 13.12.2026 (#253): WhatsApp öffnen (Checkliste §14) -->
 <script src="bestell_regeln.js"></script>   <!-- NEU 08.11.2026: Regeln der Bestellliste (eine Rechenstelle für Station, Übersicht, Bestellungen, Froster-Ziele) -->
 <script src="plan_laden.js"></script>   <!-- NEU 08.11.2026 (Schritt 2): letzten Stand auf heute umrechnen (nach bestell_regeln.js) -->
 <script src="plan_pruefung.js"></script>   <!-- NEU 08.11.2026 (Schritt 3): Bedarf laden (eine Stelle mit der Prüfung), Hinweis Vorbereitung -->
@@ -357,10 +375,14 @@
 <!-- EINREICHEN BAR -->
 <div class="export-bar">
   <div id="doppel-panel"></div>   <!-- 08.11.2026 (Schritt 2): „Seit dem Laden hat … neu eingereicht“ -->
-  <button class="btn-export disabled" id="btn-export" onclick="planungEinreichen()">
-    ✓ Planung einreichen
-  </button>
+  <!-- 13.12.2026 (#253/#254): Einreichen + WhatsApp nebeneinander; WhatsApp nur nach dem Einreichen frei (grau = Klasse „aus“, kein disabled — der Tipp soll den Grund zeigen) -->
+  <div class="einreich-reihe">
+    <button class="btn-export disabled" id="btn-export" onclick="planungEinreichen()">Einreichen</button>
+    <button class="btn-wa aus" id="btn-whatsapp" aria-disabled="true" onclick="whatsappTippen()" title="Eingereichte Planung per WhatsApp schicken"><span class="wa-ico">💬</span><span class="wa-wort">WhatsApp</span></button>
+  </div>
+  <div class="einreich-kasten" id="einreich-kasten" hidden></div>
   <div class="export-count" id="export-count">0 / 0 Produkte mit Vorschlag</div>
+  <div class="wa-hinweis" id="wa-hinweis"></div>
 </div>
 
 <!-- ═══ Hilfe-Sheet ═══ -->
@@ -605,6 +627,35 @@ function planungsAbdruck() {
 }
 var gemerkterAbdruck = null;   // null = kein Abdruck → nichts ungespeichert
 var einreichenLaeuft = false;
+// ── ZUSTAND DES EINREICHENS (13.12.2026, #254/#253) ─────────────────
+// Statt einer 2,5-s-Uhr: Der Knopf leitet sich aus dem Vergleich mit dem Abdruck der
+// EIGENEN erfolgreichen Einreichung dieser Seitensitzung ab (nicht gemerkterAbdruck —
+// der dient dem Ungespeichert-Schutz und wird beim Öffnen/Laden anders gesetzt).
+// Eine geladene ältere Einreichung zählt nicht (Ulf 13.12.: grau bis neu eingereicht).
+var eingereichterAbdruck = null;   // Abdruck vor dem await, nur bei Erfolg
+var eingereichterText = null;      // WhatsApp-Text aus der Kopie des geschriebenen Objekts
+var eingereichteLaenge = 0;
+var eingereichtUm = null;          // lokale Uhrzeit beim Erfolg (grüner Kasten, Text)
+var eingereichtVonName = null;
+var eingereichtOhneTage = false;   // plan_tage.js fehlte → Hinweis bleibt stehen (Fund 4)
+var waTextFehler = null;           // Text ließ sich nicht bauen → WhatsApp grau mit Grund
+var knopfFehler = null;            // { knopf, grund } des letzten gescheiterten Versuchs (Texte wie bisher)
+var laufUhr = null, laufLangsam = false;
+var LAUF_LANGSAM_MS = 8000;
+var LAUF_LANGSAM_TEXT = 'Dauert ungewöhnlich lange — Netz prüfen. Nicht nochmal tippen, das Speichern läuft noch.';
+var OHNE_TAGE_TEXT = '⚠ Eingereicht, aber ohne Tagesaufteilung (plan_tage.js nicht geladen) — Seite neu laden und nochmal einreichen.';
+var imSnapshot = false, aenderungVonAussen = false, letzterZustand = null;
+var waHinweis = null;              // { text, fehler }
+function einreichZustand() {
+  if (einreichenLaeuft) return 'laeuft';
+  if (eingereichterAbdruck !== null && planungsAbdruck() === eingereichterAbdruck) return 'eingereicht';
+  if (knopfFehler) return 'fehler';
+  return eingereichterAbdruck !== null ? 'geaendert' : 'offen';
+}
+function einreichMerkerZurueck() {   // ladeStand(): Öffnen, spät angekommen, „Neu laden“
+  eingereichterAbdruck = null; eingereichterText = null; eingereichteLaenge = 0; eingereichtUm = null; eingereichtVonName = null;
+  eingereichtOhneTage = false; waTextFehler = null; knopfFehler = null; waHinweis = null; aenderungVonAussen = false;
+}
 (function (pruef) {
   if (window.BOS_UNGESPEICHERT) { window.BOS_UNGESPEICHERT.melde(pruef, { laeuft: function () { return einreichenLaeuft; } }); return; }
   window.addEventListener('beforeunload', function (e) { if (pruef()) { e.preventDefault(); e.returnValue = ''; } });
@@ -934,7 +985,7 @@ function starteBestellungen(db) {
           BESTELLUNGEN = neu;
           var warFehler = !!BESTELL_STAND.fehler;
           BESTELL_STAND = { geladen: true, fehler: null };
-          if (!erste && (vorher !== jetzt || warFehler)) { recalcAll(); renderSeitenHinweise(); }
+          if (!erste && (vorher !== jetzt || warFehler)) { imSnapshot = true; try { recalcAll(); } finally { imSnapshot = false; } renderSeitenHinweise(); }   // 13.12.2026: „(z. B. neue Bestellung)“
           einmal();
         }, function (e) {
           console.error('[Station] Bestellungen:', e);
@@ -1074,6 +1125,7 @@ function planungLeeren(s) { s.zielOff = null; s.prodTage = {}; s.manuelleWerte =
 // Übernimmt den Planungsstand einer Einreichung (null = leer). Bestand, Fehlmenge,
 // Froster-Antwort und Bestellungen fasst diese Funktion nicht an.
 function ladeStand(einreichung, art) {
+  einreichMerkerZurueck();   // 13.12.2026: geladener Stand ≠ selbst eingereicht → WhatsApp grau, Einreichen frei
   var angebot = angebotHeute();
   var hinweise = {};
   PRODUKTE.forEach(function (prod) {
@@ -1587,6 +1639,7 @@ function onInput(bosId, offset, el) {
   } else {
     delete s.manuelleWerte[offset]; delete s.gesperrtWerte[offset];
   }
+  updateExportBar();   // 13.12.2026: Zustand „eingereicht/geändert“ sofort, nicht erst nach 700 ms
   // Kein sofortiges Rebuild — erst nach Pause damit Tastatur offen bleibt
   clearTimeout(rebuildTimers[bosId]);
   rebuildTimers[bosId] = setTimeout(function() {
@@ -1608,6 +1661,7 @@ function onBestandInput(bosId, el) {
   // 08.11.2026 (Schritt 2): anders als Zählung + Produktion = von Hand (zurückgestellt = nicht mehr)
   var auto = (DATEN[bosId] && typeof DATEN[bosId].automatisch === 'number') ? DATEN[bosId].automatisch : null;
   state[bosId].bestandVonHand = (state[bosId].startBestand !== null && state[bosId].startBestand !== auto);
+  updateExportBar();   // 13.12.2026: sofort (siehe onInput)
   clearTimeout(rebuildTimers['bestand_' + bosId]);
   rebuildTimers['bestand_' + bosId] = setTimeout(function() {
     rebuildCard(bosId);
@@ -1618,6 +1672,7 @@ function onBestandInput(bosId, el) {
 function onFehlmengeInput(bosId, el) {
   var val = parseInt(el.value);
   state[bosId].fehlmengeAbs = (!isNaN(val) && val >= 0) ? val : 0;
+  updateExportBar();   // 13.12.2026: sofort (siehe onInput)
   clearTimeout(rebuildTimers['fehlmenge_' + bosId]);
   rebuildTimers['fehlmenge_' + bosId] = setTimeout(function() {
     rebuildCard(bosId);
@@ -1681,10 +1736,97 @@ function updateExportBar() {
   var btn = document.getElementById('btn-export');
   var cnt = document.getElementById('export-count');
   var sperre = einreichSperre();
-  btn.className = 'btn-export' + (fertig === 0 || sperre ? ' disabled' : '');
-  cnt.textContent = sperre || (fertig + ' / ' + gesamt + ' Produkte mit Vorschlag');
-  cnt.style.color = sperre ? 'var(--bos-red)' : '';
+  // 13.12.2026 (#254): alles aus dem Zustand — ~~Text blieb, was planungEinreichen() zuletzt hineinschrieb~~
+  var z = einreichZustand();
+  if (z === 'eingereicht') aenderungVonAussen = false;
+  else if (z === 'geaendert' && letzterZustand === 'eingereicht') aenderungVonAussen = imSnapshot;
+  if (z !== letzterZustand) waHinweis = null;
+  letzterZustand = z;
+  btn.className = 'btn-export' + (z === 'laeuft' || z === 'eingereicht' || fertig === 0 || sperre ? ' disabled' : '');
+  if (z !== 'laeuft') {   // während des Laufs schreibt planungEinreichen() „Wird geprüft …“ / „Wird eingereicht …“
+    btn.disabled = (z === 'eingereicht');
+    btn.textContent = z === 'eingereicht' ? '✓ Eingereicht' : z === 'fehler' ? knopfFehler.knopf : z === 'geaendert' ? 'Neu einreichen' : 'Einreichen';
+  }
+  var zeile = sperre || (fertig + ' / ' + gesamt + ' Produkte mit Vorschlag'), farbe = sperre ? 'var(--bos-red)' : '';
+  if (z === 'laeuft' && laufLangsam) { zeile = LAUF_LANGSAM_TEXT; farbe = 'var(--bos-warn, var(--bos-amber))'; }
+  else if (z === 'fehler') { zeile = knopfFehler.grund; farbe = 'var(--bos-red)'; }
+  else if (z !== 'laeuft' && eingereichtOhneTage) { zeile = OHNE_TAGE_TEXT; farbe = 'var(--bos-warn, var(--bos-amber))'; }
+  cnt.textContent = zeile;
+  cnt.style.color = farbe;
+  var k = document.getElementById('einreich-kasten');
+  if (k) {
+    if (z === 'eingereicht') { k.className = 'einreich-kasten ok'; k.textContent = '✓ In der Datenbank gespeichert · ' + uhrzeitHHMM(eingereichtUm) + ' Uhr' + (eingereichtVonName ? ' · von ' + eingereichtVonName : ''); k.hidden = false; }
+    else if (z === 'geaendert') { k.className = 'einreich-kasten geaendert'; k.textContent = 'Seit dem Einreichen geändert' + (aenderungVonAussen ? ' (z. B. neue Bestellung)' : '') + ' — bitte neu einreichen'; k.hidden = false; }
+    else { k.hidden = true; k.textContent = ''; }
+  }
+  var wa = document.getElementById('btn-whatsapp');
+  if (wa) {
+    var frei = (z === 'eingereicht' && eingereichterText !== null);
+    wa.classList.toggle('aus', !frei);
+    wa.setAttribute('aria-disabled', frei ? 'false' : 'true');
+  }
+  zeichneWaHinweis();
 }
+function uhrzeitHHMM(d) { return d ? String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : ''; }
+// ── WHATSAPP (13.12.2026, #253) ─────────────────────────────────────
+// Ulfs Regel: nie ohne Einreichen. Frei nur im Zustand „eingereicht“; geschickt wird der beim
+// Einreichen gebaute Text (eingereichterText), nie neu aus state gerechnet. MUSS synchron im
+// Tipp öffnen: BOS_TEILEN.whatsapp() ist der erste Aufruf mit Wirkung, kein await, kein setTimeout davor.
+function whatsappTippen() {
+  var z = einreichZustand();   // rechnet nur
+  if (z !== 'eingereicht' || eingereichterText === null) { zeigeWaHinweis(waGrauGrund(z), z === 'eingereicht'); return; }
+  try {
+    if (!window.BOS_TEILEN || typeof window.BOS_TEILEN.whatsapp !== 'function') throw new Error('bos_teilen.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?). Hilft das nicht: Ulf Bescheid sagen.');
+    window.BOS_TEILEN.whatsapp(eingereichterText);
+    var grenze = (window.BOS_PLAN_TEXT && window.BOS_PLAN_TEXT.GRENZE) || 3500;
+    zeigeWaHinweis(eingereichteLaenge > grenze ? '⚠ Die Nachricht ist ' + eingereichteLaenge + ' Zeichen lang (mehr als ' + grenze + '). Sie wird ungekürzt übergeben — prüf in WhatsApp, ob alles angekommen ist.' : null, false);
+  } catch (fehler) {
+    console.error('[Station] WhatsApp:', fehler);
+    zeigeWaHinweis('⚠ WhatsApp: ' + fehlerGrund(fehler), true);
+  }
+}
+function waGrauGrund(z) {
+  if (z === 'laeuft') return 'Das Einreichen läuft noch — erst danach WhatsApp.';
+  if (z === 'eingereicht') return '⚠ WhatsApp-Text ließ sich nicht bauen: ' + (waTextFehler || 'unbekannt') + ' — Seite neu laden, dann neu einreichen.';
+  if (eingereichterAbdruck !== null) return 'Seit dem Einreichen geändert — erst neu einreichen.';
+  return 'Erst einreichen, dann WhatsApp.';
+}
+function zeigeWaHinweis(text, fehler) { waHinweis = text ? { text: text, fehler: !!fehler } : null; zeichneWaHinweis(); }
+function zeichneWaHinweis() {
+  var el = document.getElementById('wa-hinweis');
+  if (!el) return;
+  el.textContent = waHinweis ? waHinweis.text : '';
+  el.className = 'wa-hinweis' + (waHinweis && waHinweis.fehler ? ' fehler' : '');
+}
+// Nach Erfolg: Abdruck, Uhrzeit, Name und WhatsApp-Text aus der Kopie des geschriebenen Objekts.
+// Scheitert nur der Text, ist trotzdem eingereicht — WhatsApp bleibt grau mit Grund.
+function eingereichtVormerken(kopie, abdruck, ohneTage) {
+  eingereichterAbdruck = abdruck; eingereichtUm = new Date(); eingereichtVonName = kopie.eingereichtVon || null; eingereichtOhneTage = ohneTage;
+  eingereichterText = null; eingereichteLaenge = 0; waTextFehler = null;
+  try {
+    if (!window.BOS_PLAN_TEXT || typeof window.BOS_PLAN_TEXT.station !== 'function') throw new Error('plan_text.js ist nicht geladen');
+    var pos = {}, eh = {};
+    PRODUKTE.forEach(function (p, i) { pos[p.legacyKey] = i; eh[p.legacyKey] = p.einheit.kurz; });
+    var t = window.BOS_PLAN_TEXT.station(kopie, { zeit: eingereichtUm, pos: pos, einheit: function (lk) { return eh[lk] || 'Bl.'; } });
+    eingereichterText = t.text; eingereichteLaenge = t.laenge;
+  } catch (e) {
+    console.warn('[Station] WhatsApp-Text:', e);
+    waTextFehler = fehlerGrund(e);
+  }
+}
+function einreichenEnde() {
+  clearTimeout(laufUhr); laufUhr = null; laufLangsam = false;
+  einreichenLaeuft = false;
+  document.getElementById('btn-export').disabled = false;
+  updateExportBar();
+}
+// Polster unten = Höhe der Leiste (Kasten ein/aus). Ohne ResizeObserver: CSS-Rückfall 230px.
+function polsterFolgtLeiste() {
+  var bar = document.querySelector('.export-bar');
+  if (!bar || typeof ResizeObserver !== 'function') return;
+  new ResizeObserver(function () { document.body.style.paddingBottom = (bar.offsetHeight + 16) + 'px'; }).observe(bar);
+}
+polsterFolgtLeiste();
 
 // ── EINREICHEN (ersetzt den alten WhatsApp-Export) ──────────
 // Schreibt eine Basis-Einreichung nach Firestore (append-only, bos_events),
@@ -1709,6 +1851,7 @@ async function planungEinreichen(opt) {
   var btn = document.getElementById('btn-export');
   if (btn.classList.contains('disabled') || btn.disabled) return;
   if (einreichSperre()) { updateExportBar(); return; }   // 08.11.2026: nicht nur über die Knopf-Klasse
+  if (einreichZustand() === 'eingereicht') { updateExportBar(); return; }   // 13.12.2026 (#254): unverändert eingereicht → schreibt nichts
 
   var produkteDaten = {};
   var mind1 = false;
@@ -1748,9 +1891,12 @@ async function planungEinreichen(opt) {
   if (!mind1) return;
   var abdruckEingereicht = planungsAbdruck();   // #77 Teil 2: Stand beim Zusammenstellen, VOR dem await
 
-  var urspruenglicherText = btn.textContent;
+  // ~~var urspruenglicherText = btn.textContent;~~ — 13.12.2026: brachte nach Fehler + Erfolg den Fehlertext zurück; Text kommt aus updateExportBar()
+  knopfFehler = null; waHinweis = null; eingereichtOhneTage = false;   // 13.12.2026: neuer Versuch
   btn.disabled = true;
   einreichenLaeuft = true;   // #77 Teil 2: „wird gerade gespeichert“ bis zum Ende von try/catch
+  laufUhr = setTimeout(function () { laufLangsam = true; updateExportBar(); }, LAUF_LANGSAM_MS);   // 13.12.2026: „Dauert ungewöhnlich lange …“
+  updateExportBar();
 
   // 08.11.2026 (Schritt 2, E5): Doppel-Prüfung. Scheitert sie, wird nicht eingereicht.
   btn.textContent = 'Wird geprüft …';
@@ -1760,27 +1906,23 @@ async function planungEinreichen(opt) {
     neueste = await holeNeuesteDerWoche();
   } catch (fehler) {
     console.warn('[Station] Prüfung vor dem Einreichen fehlgeschlagen', fehler);
-    btn.textContent = '⚠ Nicht eingereicht — nochmal tippen';
-    btn.disabled = false;
-    var cntP = document.getElementById('export-count');
-    cntP.textContent = '⚠ Prüfung vor dem Einreichen fehlgeschlagen, nicht eingereicht: ' + fehlerGrund(fehler) + (fehler && fehler.code && String(fehler.message || '').indexOf(fehler.code) < 0 ? ' (' + fehler.code + ')' : '');
-    cntP.style.color = 'var(--bos-red)';
-    einreichenLaeuft = false;
+    // 13.12.2026: Texte wie bisher, über knopfFehler (bleiben stehen bis zum nächsten Versuch)
+    knopfFehler = { knopf: '⚠ Nicht eingereicht — nochmal tippen',
+                    grund: '⚠ Prüfung vor dem Einreichen fehlgeschlagen, nicht eingereicht: ' + fehlerGrund(fehler) + (fehler && fehler.code && String(fehler.message || '').indexOf(fehler.code) < 0 ? ' (' + fehler.code + ')' : '') };
+    einreichenEnde();
     return;
   }
   if (neueste && neueste._docId !== BEKANNTE_ID && neueste._docId !== trotzdemId) {
     DOPPEL = neueste;
     renderDoppel();
-    btn.textContent = urspruenglicherText;
-    btn.disabled = false;
-    einreichenLaeuft = false;
+    einreichenEnde();
     return;
   }
   btn.textContent = 'Wird eingereicht …';
 
   try {
     await (window.BOS_AUTH_READY || Promise.resolve());
-    var neuRef = await window.db.collection('bos_events').add({
+    var daten = {   // 13.12.2026: Inhalt unverändert, nur in eine Variable gelegt
       type: 'produktionsplan_einreichung',
       station: STATION_CFG,
       woche: isoDatum(wochenMo),
@@ -1789,7 +1931,10 @@ async function planungEinreichen(opt) {
       eingereichtVon: aktuellerProfilName(),
       ts: firebase.firestore.FieldValue.serverTimestamp(),
       produkte: produkteDaten
-    });
+    };
+    // 13.12.2026 (#253): Kopie des geschriebenen Objekts, synchron VOR dem await (produkteDaten hängt an state)
+    var kopie = JSON.parse(JSON.stringify(daten, function (k, v) { return (this === daten && k === 'ts') ? undefined : v; }));
+    var neuRef = await window.db.collection('bos_events').add(daten);
     gemerkterAbdruck = abdruckEingereicht;   // #77 Teil 2: nur bei Erfolg; spätere Änderungen bleiben „ungespeichert“
     // 08.11.2026: Kennzeichen sofort gegen die eigene neue Einreichung (ersetzt die der Planungswoche)
     var wIso = isoDatum(wochenMo);
@@ -1799,28 +1944,19 @@ async function planungEinreichen(opt) {
     BEKANNTE_ID = eigene._docId;
     LADE_STAND = { id: eigene._docId, von: eigene.eingereichtVon, ts: eigene.ts, produkte: produkteDaten, art: 'eigene', leer: false, hinweise: {}, oben: [] };
     DOPPEL = null; SPAET_ANGEBOT = null; LEER_FRAGE = false;
+    // 13.12.2026 (#254): Zustand „eingereicht“ statt „✓ Eingereicht“ für 2,5 s; ohne plan_tage.js
+    // bleibt der Satz „⚠ Eingereicht, aber ohne Tagesaufteilung …“ stehen (OHNE_TAGE_TEXT, Wortlaut wie bisher)
+    eingereichtVormerken(kopie, abdruckEingereicht, !tageModul);
+    einreichenEnde();
     renderDoppel(); renderSeitenHinweise();
     recalcAll();
-    btn.textContent = '✓ Eingereicht';
-    var cntOk = document.getElementById('export-count');
-    if (!tageModul) {   // 02.11.2026: eingereicht, aber ohne Tagesaufteilung — nicht still
-      cntOk.textContent = '⚠ Eingereicht, aber ohne Tagesaufteilung (plan_tage.js nicht geladen) — Seite neu laden und nochmal einreichen.';
-      cntOk.style.color = 'var(--bos-warn, var(--bos-amber))';
-    }
-    setTimeout(function() {
-      btn.textContent = urspruenglicherText;
-      btn.disabled = false;
-    }, 2500);
+    // ~~setTimeout(… btn.textContent = urspruenglicherText; btn.disabled = false; …, 2500)~~ — 13.12.2026
   } catch (fehler) {
     console.warn('Produktionsplaner Frühschicht: Einreichen fehlgeschlagen', fehler);
-    btn.textContent = '⚠ Fehlgeschlagen — nochmal tippen';
-    btn.disabled = false;
-    // 13.10.2026: echter Grund sichtbar unter dem Knopf (Projektregel err.message)
-    var cnt = document.getElementById('export-count');
-    cnt.textContent = '⚠ ' + fehlerGrund(fehler);
-    cnt.style.color = 'var(--bos-red)';
+    // 13.10.2026: echter Grund sichtbar unter dem Knopf (Projektregel err.message); 13.12.2026: über knopfFehler, bleibt stehen
+    knopfFehler = { knopf: '⚠ Fehlgeschlagen — nochmal tippen', grund: '⚠ ' + fehlerGrund(fehler) };
+    einreichenEnde();
   }
-  einreichenLaeuft = false;   // #77 Teil 2
 }
 
 // ── BESTELLBLOCK (08.11.2026) ───────────────────────────────────────
@@ -1987,7 +2123,8 @@ const PP_HILFE_SCHRITTE = [
   ['Gleichmäßige Belastung', 'Checkbox direkt über dem Vorschlag, pro Produkt einzeln. Verteilt die benötigte Menge gleichmäßiger auf die gewählten Produktionstage, statt möglichst viel auf einen einzigen Tag zu packen.'],
   ['Kette prüfen', 'Der Bereich ist standardmäßig aufgeklappt und zeigt Tag für Tag: Verbrauch, Produktion und den Bestand davor/danach. "Lücke" heißt: an dem Tag reicht der Bestand nicht. "Knapp" heißt: heute reicht es noch, morgen nicht mehr ohne Nachschub.'],
   ['Woher kommt die Bedarfszahl?', 'Für jedes Produkt ist in der Produkt-Karte festgelegt, womit gerechnet wird: Richtwert, Backzettel oder Mitschrift. Hier an der Station gibt es dafür keinen Schalter. Reichen die Zahlen an einzelnen Tagen nicht, steht an der Karte eine Warnung. Pausierte Produkte (Saison-Pause) erscheinen hier nicht.'],
-  ['Planung einreichen', 'Der Button unten wird aktiv, sobald mindestens ein Produkt einen Produktionstag und ein Ziel hat, die Froster-Frage beantwortet ist, alle Produkte einen Bestand haben und die Bestellungen und die letzten Einreichungen geladen sind. Schickt die aktuelle Planung für diese Station in die zentrale Übersicht, mit den eingerechneten Bestellungen — mehrfaches Einreichen ist möglich, es zählt immer die letzte Einreichung. Kommt danach eine Bestellung dazu oder wird eine gelöscht, gilt die Planung als nicht mehr eingereicht, bis du nochmal einreichst.'],
+  ['Planung einreichen', 'Der Knopf „Einreichen“ unten wird aktiv, sobald mindestens ein Produkt einen Produktionstag und ein Ziel hat, die Froster-Frage beantwortet ist, alle Produkte einen Bestand haben und die Bestellungen und die letzten Einreichungen geladen sind. Er schickt die aktuelle Planung für diese Station in die zentrale Übersicht, mit den eingerechneten Bestellungen. Während gespeichert wird, steht „Wird geprüft …“ und „Wird eingereicht …“ auf dem Knopf — dauert es länger, steht darunter, dass noch gespeichert wird: dann nicht nochmal tippen, sondern das Netz prüfen. Hat es geklappt, steht „✓ Eingereicht“ grau auf dem Knopf und darunter ein grüner Kasten „In der Datenbank gespeichert“ mit Uhrzeit und Name. Das bleibt so stehen; ein weiterer Tipp schreibt nichts. Änderst du danach etwas — oder kommt eine Bestellung dazu oder wird eine gelöscht —, wird der Kasten gelb („Seit dem Einreichen geändert — bitte neu einreichen“), und der Knopf heißt „Neu einreichen“. Stellst du die Änderung zurück, gilt wieder „eingereicht“. Es zählt immer die letzte Einreichung. Jede neue Einreichung bekommt aber eine neue Uhrzeit, mit der auch die Froster-Ziele rechnen — darum nur neu einreichen, wenn sich wirklich etwas geändert hat.'],
+  ['Per WhatsApp schicken', 'Neben „Einreichen“ steht der Knopf „💬 WhatsApp“. Er ist erst frei, wenn die Planung eingereicht ist und seitdem nichts geändert wurde — WhatsApp gibt es nie ohne Einreichen. Er öffnet WhatsApp mit genau dem, was eingereicht wurde: nach Tagen (Montag das, Dienstag das …) und darunter die Wochensumme mit Endlager. Ist er grau, steht beim Antippen darunter, warum („Erst einreichen, dann WhatsApp.“ oder „Seit dem Einreichen geändert — erst neu einreichen.“). Nach dem Öffnen der Seite ist er immer grau, auch wenn die Station schon eingereicht hat: Die Seite rechnet beim Öffnen neu, die Zahlen auf dem Schirm sind dann nicht sicher die eingereichten — also erst neu einreichen, dann schicken. Den Wochenplan aller Stationen gibt es in der Übersicht.'],
   ['Zwei planen gleichzeitig', 'Kurz vor dem Einreichen schaut die Seite nach, ob inzwischen jemand anderes für diese Station eingereicht hat. Wenn ja, steht unten zum Beispiel "Seit dem Laden hat (Name) um 10:12 neu eingereicht." Dann hast du die Wahl: "Neu laden" holt dessen Planung (Produktionstage, Ziel, eingetippte Werte, Schlösser, gleichmäßig) — deine Planungsänderungen seit dem Laden gehen dabei verloren. Bestand, Fehlmenge und deine Froster-Antwort bleiben stehen; hast du eine Fehlmenge eingetragen, gilt die Planung danach als noch nicht eingereicht. "Trotzdem einreichen" schickt deinen Stand, und der gilt dann. Am besten kurz absprechen. Kann die Seite das nicht nachschauen (kein Netz), wird nicht eingereicht, der Grund steht unter dem Knopf — dann nochmal tippen.']
 ];
 

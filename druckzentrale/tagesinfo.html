@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark">
+<!--
+  MODUL: druckzentrale/tagesinfo.html — Tagesinfo (Aushang: geschlossene Tage, Hamster, „gibt's nicht“)
+  Doku:  druckzentrale/DRUCKZENTRALE_DOKU.md §3b (dort auch der kanonische Nutzer-Hilfetext)
+  Logik: druckzentrale/tagesinfo_druck.js (BOS_TAGESINFO_DRUCK — Blöcke, Zettel, Lader, beide Zettel-Anmeldungen).
+         Diese Seite rechnet nichts selbst: Vorschau und Druck kommen aus demselben optionenAus().
+  Daten: nur lesen — BOS_ZEITKONTEXT.statusBereich + BOS_PRODUKTE_AUS.ladeBereich (je Fenster ≤ 62 Tage
+         eine Abfrage), Produktnamen über BOS_PRODUKTE.lade. Geändert wird hier nichts.
+  Druck: BOS_DRUCK.baueSeite + druckeSeiten (Iframe in bos_druck.js, nie window.print()). PDF-Name mit dem
+         ersten Tag des Zeitraums über BOS_DRUCK.dateinameFuer(optionen, datum).
+  Rechte: Kachel ohne roles (für alle, wie der Hub Druckzentrale). Lesen regelt die Firestore-Regel.
+  Fehler: Kann etwas nicht gelesen werden, gibt es keine Vorschau und keinen Druck — der Grund steht im
+          roten Kasten (Code + echte Meldung).
+  Keine Daten in dieser Datei: keine Personen, keine Betriebsangaben, keine Produkte.
+  CHANGELOG
+    2026-12-13 · 08:05 · v1.1 · F2 (Prüfung KC 07:55, Ulf 07:52): Hinweis „Hamster-Texte nur als Stufe …“ im Stand-Kasten,
+      wenn bos_hamster_config.json nicht ladbar ist (nur Seite, nicht Papier). Hilfe: Hamster-Text und Kopfzeile angepasst.
+    2026-12-13 · 07:45 · v1 · Erstfassung (Stufe 3 „gibt's nicht“, Anweisung KC 13.12. 07:09; Ulf 07:06:
+      zwei Fassungen Backstube/Verkauf, Feiertage im Block)
+      zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md Teil D
+-->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>BäckereiOS · Tagesinfo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700;900&family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
+<!-- MUSS vor bos_design_tokens.css stehen (Theme + Farbprofil des Kontos) -->
+<script src="../bos_theme_sync.js"></script>
+<script src="../bos_density_sync.js"></script>
+<link rel="stylesheet" href="../bos_design_tokens.css">
+<style>
+  :root {
+    --bg: var(--bos-bg, #16120e);
+    --surface: var(--bos-surface, #221b14);
+    --raised: var(--bos-surface-raised, #2b2218);
+    --amber: var(--bos-amber, #c07a10);
+    --text: var(--bos-text, #f3ece1);
+    --dim: var(--bos-text-dim, #ab9c8a);
+    --red: var(--bos-red, #d6584a);
+    --border: var(--bos-border-strong, rgba(255,255,255,0.18));
+    --font: var(--bos-font-label, 'Barlow Condensed', sans-serif);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--bos-font-body, 'Barlow', sans-serif); background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 60px; }
+  header { background: var(--surface); padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 20; gap: 10px; }
+  header h1 { font-family: var(--bos-font-display, 'Fraunces', serif); font-size: 1.1rem; }
+  header .meta { font-size: .72rem; color: var(--dim); }
+  .help-btn { background: transparent; border: 1px solid var(--border); color: var(--amber); padding: 6px 11px; border-radius: 8px; font-size: 1rem; cursor: pointer; min-height: 40px; }
+  .hidden { display: none !important; }
+  main { max-width: 820px; margin: 0 auto; padding: 12px 14px; }
+  .btn { font-family: var(--font); font-size: .85rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; border: none; border-radius: 8px; padding: 10px 14px; cursor: pointer; min-height: 44px; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-primary { background: var(--amber); color: #16120e; }
+  .btn-gross { width: 100%; min-height: 56px; font-size: .98rem; }
+  #fehlerLeiste { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--red); font-size: .86rem; line-height: 1.45; overflow-wrap: anywhere; }
+  #fehlerLeiste .kopf { display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: var(--red); gap: 8px; }
+  #fehlerLeiste ul { margin: 6px 0 0 18px; }
+  /* Umschalter wie die Reiter-Knöpfe der Wochenansicht (zeitkontext_editor.html, 13.12.2026) */
+  .ti-reiter { display: flex; gap: 8px; margin: 0 0 12px; }
+  .ti-reiter button { flex: 1 1 0; min-width: 0; min-height: 54px; font-family: var(--font); font-weight: 800; font-size: 1rem; line-height: 1.12;
+    background: var(--raised); border: 1.5px solid var(--border); border-radius: 12px; color: var(--text); padding: 6px 10px; cursor: pointer; }
+  .ti-reiter button.aktiv { background: var(--amber); border-color: var(--amber); color: #1b1305; }
+  /* Zeitraum oben über die volle Breite, die zwei Blätter-Knöpfe darunter (bei 360 px sonst zerrissenes Datum) */
+  .nav { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "zr zr" "vor nach"; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .nav .zr { grid-area: zr; text-align: center; font-family: var(--bos-font-display, 'Fraunces', serif); font-weight: 700; font-size: 1.1rem; line-height: 1.25; }
+  #vorBtn { grid-area: vor; } #nachBtn { grid-area: nach; }
+  .nav .zr small { display: block; font-family: var(--bos-font-body, 'Barlow', sans-serif); font-weight: 400; font-size: .76rem; color: var(--dim); }
+  .nav .btn { padding: 8px 10px; }
+  details.selbst { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; background: var(--surface); }
+  details.selbst summary { cursor: pointer; font-family: var(--font); font-weight: 700; font-size: .9rem; min-height: 32px; display: flex; align-items: center; }
+  .selbst-raster { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+  .selbst-raster label { font-size: .8rem; color: var(--dim); display: block; }
+  .selbst-raster input { width: 100%; padding: 9px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 1rem; min-height: 44px; }
+  .selbst-knoepfe { display: flex; gap: 8px; flex-wrap: wrap; }
+  .selbst-knoepfe .btn { flex: 1 1 140px; }
+  #stand { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; font-size: .9rem; line-height: 1.45; border: 1px solid var(--border); overflow-wrap: anywhere; }
+  #stand.rot { border-color: var(--red); }
+  #stand.rot b { color: var(--red); }
+  #stand .warn { color: var(--amber); font-weight: 600; }
+  /* Vorschau: Papier (weiß, schwarz) — derselbe Inhalt, dasselbe CSS wie im Druck */
+  .papier { background: #fff; color: #000; border-radius: 4px; padding: 16px 18px; margin: 0 0 12px; box-shadow: 0 2px 10px rgba(0,0,0,.4);
+    font-family: 'Barlow', sans-serif; font-size: 11pt; line-height: 1.5; overflow-wrap: anywhere; }
+  .papier .papier-titel { font-family: 'Fraunces', serif; font-weight: 900; font-size: 15pt; margin-bottom: 6px; }
+  .sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 50; display: flex; align-items: flex-end; }
+  .sheet { background: var(--surface); width: 100%; max-height: 92vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 14px 18px 24px; border-top: 1px solid var(--border); }
+  .sheet-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 14px; }
+  .sheet h2 { font-family: var(--bos-font-display, 'Fraunces', serif); font-size: 1.15rem; margin: 0 0 10px; }
+  .sheet .sec { margin-bottom: 16px; }
+  .sheet .sec h3 { font-size: .9rem; color: var(--amber); margin: 0 0 4px; }
+  .sheet .sec p { font-size: .88rem; line-height: 1.5; }
+  #helpSheet { z-index: 70; }
+</style>
+<style id="zettelCSS"></style>
+</head>
+<body>
+<script>var BOS_APP_ID = 'druckzentrale_tagesinfo';</script>  <!-- = id in bos_app_registry.js (13.12.2026) -->
+<script src="../bos_app_registry.js"></script>
+<script src="../bos_launcher_profiles.js"></script>
+<script src="../bos_permissions.js"></script>
+<script src="../bos_access.js"></script>
+<script src="../bos_access_guard.js"></script>
+
+<header>
+  <div>
+    <h1>Tagesinfo</h1>
+    <div class="meta">Aushang · geschlossene Tage, Hamster, „gibt's nicht“</div>
+  </div>
+  <button type="button" class="help-btn" id="helpOpenBtn" aria-label="Hilfe">❓</button>
+</header>
+
+<main>
+  <div id="fehlerLeiste" class="hidden" role="alert">
+    <div class="kopf"><span>Fehler</span><button type="button" class="btn btn-outline" id="fehlerZu" style="min-height:36px;padding:4px 10px">Ausblenden</button></div>
+    <ul id="fehlerListe"></ul>
+  </div>
+
+  <div class="ti-reiter" role="tablist" aria-label="Fassung">
+    <button type="button" role="tab" id="reiterBackstube" data-fassung="backstube" class="aktiv" aria-selected="true">Backstube</button>
+    <button type="button" role="tab" id="reiterVerkauf" data-fassung="verkauf" aria-selected="false">Verkauf</button>
+  </div>
+
+  <div class="nav">
+    <button type="button" class="btn btn-outline" id="vorBtn" aria-label="voriger Block">‹ voriger Block</button>
+    <div class="zr" id="zeitraum">…</div>
+    <button type="button" class="btn btn-outline" id="nachBtn" aria-label="nächster Block">nächster Block ›</button>
+  </div>
+
+  <details class="selbst" id="selbst">
+    <summary>Zeitraum selbst wählen</summary>
+    <div class="selbst-raster">
+      <div><label for="vonIn">von</label><input type="date" id="vonIn"></div>
+      <div><label for="bisIn">bis</label><input type="date" id="bisIn"></div>
+    </div>
+    <div class="selbst-knoepfe">
+      <button type="button" class="btn btn-outline" id="selbstBtn">Zeitraum anzeigen</button>
+      <button type="button" class="btn btn-outline" id="zurueckBtn">Zum nächsten Block</button>
+    </div>
+  </details>
+
+  <div id="stand" role="status">Lade Tage …</div>
+
+  <div id="vorschau" class="papier hidden" aria-label="Vorschau des Aushangs"></div>
+
+  <button type="button" class="btn btn-primary btn-gross" id="druckBtn" disabled>Drucken / als PDF</button>
+</main>
+
+<div id="helpSheet" class="sheet-overlay hidden">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-handle"></div>
+    <h2 id="helpTitle"></h2>
+    <div id="helpContent"></div>
+    <button type="button" class="btn btn-outline" id="helpCloseBtn">Schließen</button>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="../bos_zeitkontext_referenz.js"></script>
+<script src="../bos_firebase_config.js"></script>
+<script src="../bos_zeitkontext.js"></script>
+<script src="../bos_produkte.js"></script>
+<script src="../bos_produkte_anlegen.js"></script>
+<script src="../bos_produkte_aus.js"></script>
+<script src="../bos_druck.js"></script>
+<script src="tagesinfo_druck.js"></script>
+
+<script>
+'use strict';
+/* ---------- Fehler: immer sichtbar, mit Code und echter Meldung ---------- */
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function rohText(err) { const m = (err && err.message) || String(err); return (err && err.code && m.indexOf(err.code) === -1 ? err.code + ' — ' : '') + m; }   /* Code nicht doppelt */
+function zeigeFehler(kontext, err) {
+  console.error('[Tagesinfo] ' + kontext, err);
+  const li = document.createElement('li');
+  li.textContent = kontext + ': ' + rohText(err);
+  const liste = document.getElementById('fehlerListe');
+  liste.insertBefore(li, liste.firstChild);
+  while (liste.children.length > 6) liste.removeChild(liste.lastChild);
+  document.getElementById('fehlerLeiste').classList.remove('hidden');
+}
+window.addEventListener('error', function (e) { zeigeFehler('Unerwarteter Fehler', { message: (e.message || 'unbekannt') + ' (' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '?') + ')' }); });
+window.addEventListener('unhandledrejection', function (e) { zeigeFehler('Unerwarteter Fehler', e.reason || { message: 'unbekannt' }); });
+document.getElementById('fehlerZu').addEventListener('click', function () { document.getElementById('fehlerLeiste').classList.add('hidden'); });
+
+const T = window.BOS_TAGESINFO_DRUCK, R = T && T.rein;
+const zustand = {
+  fassung: 'backstube',
+  modus: 'block',          // 'block' (geblättert) | 'selbst' (Zeitraum selbst gewählt)
+  von: null, bis: null,    // angezeigter Zeitraum
+  lader: null,             // ein Lader für beide Fassungen (Tage und Sperren sind dieselben)
+  optionen: null,          // fertiger Zettel (Vorschau = Druck)
+  lauf: 0                  // nur die jüngste Anfrage zeigt etwas an
+};
+
+function setzeStand(html, rot) {
+  const el = document.getElementById('stand');
+  el.innerHTML = html; el.classList.toggle('rot', !!rot); el.classList.remove('hidden');
+}
+function setzeZeitraum(von, bis, unter) {
+  document.getElementById('zeitraum').innerHTML = (von ? esc(R.zeitraumText(von, bis)) : '—') + (unter ? '<small>' + esc(unter) + '</small>' : '');
+}
+function sperre(an) {
+  ['vorBtn', 'nachBtn', 'selbstBtn', 'zurueckBtn', 'reiterBackstube', 'reiterVerkauf'].forEach(function (id) { document.getElementById(id).disabled = an; });
+}
+function ohneVorschau() {
+  zustand.optionen = null;
+  document.getElementById('vorschau').classList.add('hidden');
+  document.getElementById('druckBtn').disabled = true;
+}
+
+/* Zeigt den Zettel für zustand.von..bis — oder den Grund, warum nicht. */
+async function zeige() {
+  const lauf = ++zustand.lauf;
+  ohneVorschau();
+  setzeStand('Lade Tage …');
+  try {
+    const d = await T.ladeDaten(zustand.fassung, { von: zustand.von, bis: zustand.bis, block: zustand.modus === 'block' }, zustand.lader);
+    if (lauf !== zustand.lauf) return;
+    const o = R.optionenAus(d, zustand.fassung);
+    zustand.optionen = o;
+    document.getElementById('zettelCSS').textContent = o.extraCSS;
+    const v = document.getElementById('vorschau');
+    v.innerHTML = '<div class="papier-titel">' + o.titel + '</div>' + o.inhaltHTML;
+    v.classList.remove('hidden');
+    document.getElementById('druckBtn').disabled = false;
+    const n = o.tagesinfo.anzahl;
+    setzeStand('<b>' + n + (n === 1 ? ' besonderer Tag' : ' besondere Tage') + '</b> · ' + esc(T.FASSUNGEN[zustand.fassung].name) + ' · PDF: „' + esc(o.tagesinfo.pdfName) + '“' +
+      (d.produkteHinweis ? '<br>' + esc(d.produkteHinweis) : '') +
+      (d.hamsterHinweis ? '<br><span class="warn" id="hamsterHinweis">⚠ ' + esc(d.hamsterHinweis) + '</span>' : ''));   /* F2: nur auf der Seite, nie auf dem Papier */
+  } catch (err) {
+    if (lauf !== zustand.lauf) return;
+    zeigeGrund(err);
+  }
+}
+function zeigeGrund(err) {
+  ohneVorschau();
+  const eigen = err && /^tagesinfo\/(keine|keine-im-zeitraum)$/.test(err.code || '');
+  if (eigen) { setzeStand(esc(err.message)); return; }
+  setzeStand('<b>Kein Aushang — Daten nicht lesbar.</b><br>' + esc(err && err.message || String(err)) +
+    (err && err.code ? '<br><small>Code: ' + esc(err.code) + '</small>' : '') + '<br><small>Nichts gedruckt. Neu versuchen: Seite neu laden.</small>', true);
+  zeigeFehler('Tagesinfo laden', err);
+}
+
+/* Blättern / Wechsel — immer über den Lader (ein Fenster je 62 Tage) */
+async function geheZu(finde, leerText) {
+  const lauf = ++zustand.lauf;
+  sperre(true); ohneVorschau(); setzeStand('Suche Block …');
+  try {
+    if (!zustand.lader) zustand.lader = T.neuerLader();
+    const b = await finde(zustand.lader);
+    if (lauf !== zustand.lauf) return;
+    if (!b) { setzeStand(esc(leerText)); sperre(false); pruefeNav(); if (zustand.optionen === null && zustand.von) zeigeAlt(); return; }
+    zustand.modus = 'block'; zustand.von = b.von; zustand.bis = b.bis;
+    setzeZeitraum(b.von, b.bis, 'Block');
+    sperre(false); pruefeNav();
+    await zeige();
+  } catch (err) {
+    if (lauf !== zustand.lauf) return;
+    sperre(false); pruefeNav();
+    zeigeGrund(err);
+  }
+}
+/* Kein weiterer Block: der bisherige bleibt sichtbar (der Satz darüber sagt, warum sich nichts tut) */
+async function zeigeAlt() {
+  const satz = document.getElementById('stand').innerHTML;
+  await zeige();
+  if (zustand.optionen) setzeStand(satz + '<br><small>Angezeigt bleibt ' + esc(R.zeitraumText(zustand.von, zustand.bis)) + '.</small>');
+}
+/* „voriger Block“ grau, wenn es ab heute keinen früheren gibt (liest höchstens ein Fenster zurück, meist schon gelesen) */
+async function pruefeNav() {
+  const vb = document.getElementById('vorBtn');
+  if (zustand.modus !== 'block' || !zustand.von || zustand.von <= T.heute() || !zustand.lader) { vb.disabled = zustand.modus === 'block'; return; }
+  try { vb.disabled = !(await zustand.lader.blockBis(R.plusTage(zustand.von, -1), T.heute(), zustand.fassung)); }
+  catch (err) { vb.disabled = false; }   /* Fehler zeigt dann der Klick selbst */
+}
+function naechsterBlockAbHeute() {
+  return geheZu(function (L) { return L.blockAb(T.heute(), zustand.fassung); }, T.TEXTE.keine);
+}
+
+document.getElementById('nachBtn').addEventListener('click', function () {
+  const ab = zustand.bis ? R.plusTage(zustand.bis, 1) : T.heute();
+  const start = ab < T.heute() ? T.heute() : ab;
+  geheZu(function (L) { return L.blockAb(start, zustand.fassung); },
+    T.TEXTE.kein_weiterer.replace('{n}', T.SUCHE_TAGE).replace('{datum}', R.kurz(start)));
+});
+document.getElementById('vorBtn').addEventListener('click', function () {
+  const bis = R.plusTage(zustand.von, -1);
+  geheZu(function (L) { return L.blockBis(bis, T.heute(), zustand.fassung); }, T.TEXTE.kein_voriger);
+});
+document.querySelectorAll('.ti-reiter button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    if (zustand.fassung === b.dataset.fassung) return;
+    zustand.fassung = b.dataset.fassung;
+    document.querySelectorAll('.ti-reiter button').forEach(function (x) { const an = x === b; x.classList.toggle('aktiv', an); x.setAttribute('aria-selected', an ? 'true' : 'false'); });
+    if (zustand.modus === 'selbst') { zeige(); return; }
+    /* Block der anderen Fassung an derselben Stelle (Verkauf-Blöcke sind Teil der Backstube-Blöcke) */
+    const ab = zustand.von && zustand.von > T.heute() ? zustand.von : T.heute();
+    geheZu(function (L) { return L.blockUm(ab, T.heute(), zustand.fassung); }, T.TEXTE.keine);
+  });
+});
+document.getElementById('selbstBtn').addEventListener('click', function () {
+  const von = document.getElementById('vonIn').value, bis = document.getElementById('bisIn').value;
+  if (!R.istDatum(von) || !R.istDatum(bis) || von > bis) { zeigeGrund({ code: 'tagesinfo/zeitraum', message: T.TEXTE.zeitraum_falsch }); return; }
+  if (R.tageZwischen(von, bis) + 1 > T.ZEITRAUM_MAX) { zeigeGrund({ code: 'tagesinfo/zeitraum', message: T.TEXTE.zeitraum_gross.replace('{n}', T.ZEITRAUM_MAX) }); return; }
+  if (!zustand.lader) zustand.lader = T.neuerLader();
+  zustand.modus = 'selbst'; zustand.von = von; zustand.bis = bis;
+  setzeZeitraum(von, bis, 'selbst gewählt');
+  pruefeNav();
+  zeige();
+});
+document.getElementById('zurueckBtn').addEventListener('click', function () { document.getElementById('selbst').open = false; naechsterBlockAbHeute(); });
+
+document.getElementById('druckBtn').addEventListener('click', function () {
+  const o = zustand.optionen;
+  if (!o) return;
+  try {
+    const seite = window.BOS_DRUCK.baueSeite(o);
+    const x = o.tagesinfo.von.split('-').map(Number);
+    seite.dateiname = window.BOS_DRUCK.dateinameFuer(o, new Date(x[0], x[1] - 1, x[2]));   // „JJJJ-MM-TT Tagesinfo …“ = erster Tag
+    window.BOS_DRUCK.druckeSeiten([seite]).catch(function (err) { zeigeFehler('Drucken', err); });
+  } catch (err) { zeigeFehler('Drucken', err); }
+});
+
+/* ---------- Hilfe (kanonisch in DRUCKZENTRALE_DOKU.md §3b — wortgleich halten) ---------- */
+const helpData = {
+  title: 'Tagesinfo — Hilfe',
+  sections: [
+    { heading: 'Wofür', text: 'Die Tagesinfo ist ein Aushang für die Wand. Sie zeigt die Tage, an denen etwas anders ist als sonst: geschlossen (mit Grund, zum Beispiel der Feiertag), Hamster-Tage und Produkte, die es an einem Tag nicht gibt. Was hier steht, kommt aus dem Tageskontext und aus „Sortiment reduzieren“ — geändert wird es dort, nicht hier.' },
+    { heading: 'Backstube oder Verkauf', text: 'Oben schaltest du zwischen zwei Fassungen um. Backstube: geschlossene Tage als „Backstube zu — nichts backen“, Hamster-Tage mit Bezug zum Samstag (zum Beispiel „🐹🐹 wie ein Samstag“) und was es nicht gibt. Verkauf: geschlossene Tage als „geschlossen“ und was es nicht gibt — ohne Hamster. Ein Tag, an dem nur Hamster ist, steht im Verkauf gar nicht drauf.' },
+    { heading: 'Welche Tage', text: 'Gedruckt werden nur besondere Tage: geschlossen, Hamster (nur Backstube) oder mindestens ein Produkt, das es nicht gibt. Ferien allein zählen nicht. Liegen zwischen zwei besonderen Tagen höchstens zwei normale, gehören sie zu einem Block — Ostern oder Weihnachten stehen so zusammen auf einem Blatt. Normale Tage dazwischen stehen als eine Zeile „normal“. Wählst du den Zeitraum selbst, stehen normale Tage am Anfang oder Ende oben in einem Satz.' },
+    { heading: 'Blättern', text: 'Beim Öffnen siehst du den nächsten Block ab heute. Liegt heute mitten in einem Block, siehst du diesen ab heute. Mit „nächster Block“ und „voriger Block“ blätterst du; vor heute geht es nicht zurück. Gesucht wird jeweils 62 Tage weit. Unter „Zeitraum selbst wählen“ gibst du von und bis selbst ein (höchstens 62 Tage, auch Vergangenes).' },
+    { heading: 'Drucken', text: '„Drucken / als PDF“ druckt genau, was du in der Vorschau siehst, auf A4 hoch. Passt es nicht auf eine Seite, wird es zwei Seiten lang — abgeschnitten wird nichts. Die PDF heißt nach dem ersten Tag, zum Beispiel „2026-12-23 Tagesinfo Backstube“.' },
+    { heading: 'Unbekannte Produkte', text: 'Ist ein Produkt gesperrt, das es in der Produktliste nicht mehr gibt, steht es als „unbekanntes Produkt (Schlüssel)“ auf dem Zettel. Es wird nie still weggelassen. Melde das, dann kann die Sperre im Tageskontext aufgeräumt werden.' },
+    { heading: 'Fehler', text: 'Können die Tage, die Sperren oder die Produktliste nicht gelesen werden, gibt es keine Vorschau und keinen Druck — lieber kein Aushang als ein falscher. Der Grund steht im roten Kasten, mit der echten Meldung. Meist hilft es, die Seite neu zu laden, wenn wieder Netz da ist. Fehlt nur die Datei mit den Hamster-Texten, wird trotzdem gedruckt — dann steht „Hamster-Stufe“ auf dem Zettel und auf der Seite ein gelber Hinweis mit dem Grund.' }
+  ]
+};
+function renderHilfe() {
+  document.getElementById('helpTitle').textContent = helpData.title;
+  document.getElementById('helpContent').innerHTML = helpData.sections.map(function (s) { return '<div class="sec"><h3>' + esc(s.heading) + '</h3><p>' + esc(s.text) + '</p></div>'; }).join('');
+}
+document.getElementById('helpOpenBtn').addEventListener('click', function () { document.getElementById('helpSheet').classList.remove('hidden'); });
+document.getElementById('helpCloseBtn').addEventListener('click', function () { document.getElementById('helpSheet').classList.add('hidden'); });
+document.getElementById('helpSheet').addEventListener('click', function (e) { if (e.target === this) this.classList.add('hidden'); });
+renderHilfe();
+
+/* ---------- Start ---------- */
+(function start() {
+  if (!T) { zeigeGrund({ code: 'tagesinfo/host', message: 'tagesinfo_druck.js ist nicht geladen — Seite neu laden.' }); sperre(true); return; }
+  if (T.fehler) zeigeFehler('Zettel-Anmeldung', { message: T.fehler });
+  const h = T.heute();
+  document.getElementById('vonIn').value = h; document.getElementById('bisIn').value = R.plusTage(h, 13);
+  naechsterBlockAbHeute();
+})();
+</script>
+</body>
+</html>

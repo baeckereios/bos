@@ -2,6 +2,11 @@
    BäckereiOS · Satellite — App-Registry
    ================================================================
    CHANGELOG (Kopf, neu seit 21.10.2026)
+     2026-12-13 · 07:45 · Tagesinfo, Stufe 3 „gibt's nicht“ (Anweisung KC 13.12. 07:09; Kern-Ja Ulf
+       07:06 „Ja natürlich“): neuer Eintrag druckzentrale_tagesinfo (Kachel „Tagesinfo“, Bereich
+       Produktion, Kind im Hub druckzentrale, OHNE roles, ohne direkt, ohne Zeile in
+       bos_permissions.js — für alle wie der Hub). Sonst unverändert. Siehe
+       zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md Teil D.
      2026-11-19 · 09:28 · Zwei neue Namen (Zusatz KC allgemein 19.11. 09:25; Ulf 09:21/09:25): lager_anfordern
        heißt „Rohstoffe holen“ (vorher „Lager anfordern“ — klang nach Bestellung beim Lieferanten),
        mitbringer heißt „Bleche & Material“ (vorher „Mitbringer“). NUR das Feld name; id, url, haken,
@@ -1309,6 +1314,21 @@ window.BOS_APPS = [
     status: 'live',
     hub: 'druckzentrale',
     roles: ['admin', 'backstube', 'konditorei']
+  },
+  {
+    id: 'druckzentrale_tagesinfo',
+    bereich: 'produktion',
+    name: 'Tagesinfo',
+    icon: '📌',
+    color: '#c07a10',
+    url: 'druckzentrale/tagesinfo.html',
+    status: 'live',
+    hub: 'druckzentrale'
+    // NEU 13.12.2026 (Stufe 3 „gibt's nicht“, Anweisung KC 13.12. 07:09; Kern-Ja Ulf 07:06).
+    // Aushang Backstube/Verkauf: geschlossene Tage, Hamster, „gibt's nicht“ — nur lesen.
+    // Bewusst KEIN roles-Feld und KEINE Zeile in bos_permissions.js: für alle wie der
+    // Hub Druckzentrale und der Schnelldruck („nicht konfiguriert = offen“). Kein direkt.
+    // Lesen regelt die Firestore-Regel (bos_zeitkontext). Doku: DRUCKZENTRALE_DOKU.md §3b.
   }
 ];
 
