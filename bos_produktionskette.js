@@ -35,6 +35,7 @@
  *   3. Produktion ADDIEREN       → bestand (Endstand des Tages)
  *
  * Export: window.BOS_KETTE = { berechne, ermittleTagesTypen, berechneMitZeitkontext, kann }
+ *   seit 13.12.2026 zusätzlich: ermittleTagesTypenStreng, kann.tagesTypenStreng (siehe Protokoll)
  *
  * ÄNDERUNGSPROTOKOLL (neu seit 08.11.2026)
  *   2026-11-08 · 15:38 · Fix + Feature (Produktionsplaner Schritt 1,
@@ -78,6 +79,20 @@
  *        zeitkontext/_PRUEF_produkte_aus_werkzeuge/test_kette.js).
  *     4. BOS_KETTE.kann.ausTage = true (Schutz vor alter Fassung aus dem
  *        Zwischenspeicher, die ausTage still ignorieren würde).
+ *   2026-12-13 · 13:18 · Feature #210 Teil Rechner „Lesefehler beim Tageskontext sichtbar“
+ *     (ANWEISUNG_2026-12-13_PRODUKTIONSPLANER_TAGESKONTEXT_LESEFEHLER.md, Kern-Ja Ulf
+ *     13.12. ca. 12:12 „Ja, nur dazusetzen“; Prüfung L1 Kontroll-Chat 12:34;
+ *     produktionsplaner/_protokolle/SESSION_2026-12-13_TAGESKONTEXT_LESEFEHLER_RECHNER_BAU.md):
+ *     1. NEU ermittleTagesTypenStreng(db, heute, zielOff): dieselbe Form wie
+ *        ermittleTagesTypen(), für jeden Offset 0…zielOff, aber über
+ *        BOS_ZEITKONTEXT.statusBereich() (eine Abfrage je höchstens 62 Tage) und
+ *        OHNE Rückfall: jeder Lesefehler wird weitergeworfen (Fehlerform von
+ *        statusBereich: .meldung, .code, .original, .art). Fehlt statusBereich
+ *        (alte bos_zeitkontext.js im Zwischenspeicher) → Fehler „veraltet“.
+ *     2. BOS_KETTE.ermittleTagesTypenStreng und BOS_KETTE.kann.tagesTypenStreng = true
+ *        werden NACH dem Export-Objekt gesetzt — das Objekt selbst bleibt unverändert.
+ *     3. Rein additiv: ermittleTagesTypen(), berechneMitZeitkontext(), berechne() und
+ *        alles andere bytegleich (Nachweis test_kette_streng.js Teil 4, difflib nur insert).
  * ============================================================
  */
 
@@ -432,6 +447,50 @@ async function berechneMitZeitkontext(inp) {
   return berechne(Object.assign({}, inp, { tagesTypen }));
 }
 
+// ============================================================
+// NEU 13.12.2026 — STRENGE Fassung von ermittleTagesTypen() (#210, Teil Rechner).
+// Gleiche Form { offset: 'zu'|'hamster_N'|'normal' } für JEDEN Offset 0…zielOff,
+// aber: liest über BOS_ZEITKONTEXT.statusBereich() und WIRFT jeden Lesefehler
+// weiter (Fehlerform von statusBereich: .meldung, .code, .original, .art).
+// Kein Rückfall auf 'normal' — wer rechnen will, entscheidet beim Aufrufer
+// sichtbar, was dann gilt. ermittleTagesTypen() oben bleibt unverändert.
+// Fenster über STATUS_BEREICH_MAX_TAGE (62): in Stücken zu höchstens 62 Tagen,
+// nacheinander, jedes streng. Datum lokal wie oben, nie toISOString().
+// ============================================================
+async function ermittleTagesTypenStreng(db, heute, zielOff) {
+  const Z = window.BOS_ZEITKONTEXT;
+  if (!Z || typeof Z.statusBereich !== 'function') {
+    const e = new Error('bos_zeitkontext.js veraltet — Seite neu laden');
+    e.art = 'veraltet'; e.meldung = e.message; e.code = 'veraltet'; e.original = '';
+    throw e;
+  }
+  const typen = {};
+  if (!(zielOff >= 0)) return typen;                       // wie ermittleTagesTypen: Schleife läuft dann nicht
+  const letzter = Math.floor(zielOff);
+  const stueck = Z.STATUS_BEREICH_MAX_TAGE || 62;
+  function datumAn(i) {                                     // wörtlich wie ermittleTagesTypen
+    const d = new Date(heute);
+    d.setDate(heute.getDate() + i);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  for (let von = 0; von <= letzter; von += stueck) {
+    const bis = Math.min(von + stueck - 1, letzter);
+    const bereich = await Z.statusBereich(db, datumAn(von), datumAn(bis));   // wirft — bewusst kein catch
+    for (let i = von; i <= bis; i++) {
+      const s = bereich && bereich[datumAn(i)];
+      if (!s) {
+        const e = new Error('Tag ' + datumAn(i) + ' fehlt in der Antwort');
+        e.art = 'fehler'; e.meldung = e.message; e.code = 'fehler'; e.original = '';
+        throw e;
+      }
+      if (!s.offen) typen[i] = 'zu';                        // Zuordnung wörtlich wie ermittleTagesTypen
+      else if (s.hamsterStufe > 0) typen[i] = 'hamster_' + s.hamsterStufe;
+      else typen[i] = 'normal';
+    }
+  }
+  return typen;
+}
+
 window.BOS_KETTE = {
   berechne,
   ermittleTagesTypen,
@@ -442,5 +501,10 @@ window.BOS_KETTE = {
   // NEU 10.12.2026: ausTage — ohne es würde „gibt's nicht“ still ignoriert.
   kann: { zusatzBedarf: true, ausTage: true }
 };
+// NEU 13.12.2026 (#210): strenge Tagestypen. Bewusst NACH dem Objekt gesetzt, damit
+// das Export-Objekt oben bytegleich bleibt. Fehlt kann.tagesTypenStreng, ist eine
+// alte Kette aus dem Zwischenspeicher geladen — Aufrufer behandeln das wie einen Lesefehler.
+window.BOS_KETTE.ermittleTagesTypenStreng = ermittleTagesTypenStreng;
+window.BOS_KETTE.kann.tagesTypenStreng = true;
 
 })();

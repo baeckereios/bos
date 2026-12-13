@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
+<!-- 2026-12-13 · 13:18 · Feiertage/Hamster-Lesefehler sichtbar (#210 Teil Rechner; Anweisung Nr. 2 KC 12:12, GO Bauplan KC 12:34, Ulf 12:34) + Nachtrag A „nicht gezählt = nicht geplant“ (KC 12:45, Ulf 12:45): Tagestypen über BOS_KETTE.ermittleTagesTypenStreng (eine Abfrage heute…+17, wirft bei jedem Lesefehler, auch Zwischenspeicher); ladeTagesTypen() fängt selbst (nie Abbruch der Seite), TAGESTYPEN_STAND; nicht gelesen → gerechnet wie normale Tage, Hinweis oben „Feiertage/Hamster nicht gelesen: ⟨Grund⟩“ mit „↻ Neu laden“, Einreichen gesperrt (neuer Grund in einreichSperre() nach den Sperren; Knopf und WhatsApp folgen von selbst). Alte Kette ohne kann.tagesTypenStreng = Lesefehler „Rechenkette veraltet — Seite neu laden“. Sperren und Feiertage/Hamster beide gescheitert → EIN Kasten, EIN Knopf (allesNochmal(): lädt nur, was fehlt, danach ein recalcAll()); nur Sperren → Kasten wie bisher. Riegel: tagesTypenNochmal()/sperrenNochmal() tun nach erfolgreichem Lesen nichts (Tagestypen und Sperren liegen nicht im planungsAbdruck()). Nachtrag A: istGeplant(s) (Ziel + mindestens ein Produktionstag) an allen drei Stellen; Bestand fehlt sperrt nur noch bei geplanten Produkten („✕ Bestand fehlt bei geplanten Produkten: … — zählen oder dort die Tage abwählen“); Statuszeile „n / m Produkte geplant — nur diese werden eingereicht“; ungeplante Karte ohne Bestand ruhig (gelb) „Kein aktueller Bestand — wird nicht geplant. …“. Einreichungsinhalt, Abdruck, WhatsApp unverändert. Hilfetext zwei Stellen. produktionsplaner/_protokolle/SESSION_2026-12-13_TAGESKONTEXT_LESEFEHLER_RECHNER_BAU.md -->
 <!-- 2026-12-13 · 10:00 · Bleibende Bestätigung + WhatsApp (#254/#253, Anweisung Nr. 1 KC 08:32, GO Bauplan KC 09:02): Der Einreichen-Knopf hat einen Zustand statt der 2,5-s-Uhr (einreichZustand(): offen / läuft / eingereicht / fehler / geändert, aus dem Vergleich mit dem Abdruck der eigenen Einreichung). „✓ Eingereicht“ bleibt grau und gesperrt, grüner Kasten „In der Datenbank gespeichert · Uhrzeit · von …“ direkt am Knopf; danach geändert → „Neu einreichen“ (Ulf 09:01) und gelber Kasten (von außen: „z. B. neue Bestellung“). Nach 8 s „Dauert ungewöhnlich lange …“. Fehlertexte wie bisher, bleiben aber stehen (behebt: nach Fehler + erfolgreichem Nochmal stand wieder der Fehlertext auf dem Knopf). Knopf „💬 WhatsApp“ daneben, frei nur im Zustand „eingereicht“, schickt den beim Einreichen aus dem geschriebenen Objekt gebauten Text (./plan_text.js) synchron über ../bos_teilen.js. Polster unten folgt der Leistenhöhe (ResizeObserver). SESSION_2026-12-13_PRODUKTIONSPLANER_WHATSAPP_BAU.md -->
 <!-- 2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1; Freigabe allgemeiner KC 10.12. 00:35, Auflagen B/E): Sperren aus ../bos_produkte_aus.js (ein Bereich heute…+17, eine Abfrage) gehen als ausTage an die Kette (BOS_KETTE.kann.ausTage als Versionsschutz). Karte: rote Zeile „🚫 Gibt's nicht: ⟨Tage⟩ — Bedarf dort 0“ (mit „außer Bestellungen“, wenn es eine gibt), Kette „🚫 gibt's nicht“ (mit „· Bestellung n“ und der Zahl), Produktionstag-Knopf mit kleinem 🚫 (bleibt bedienbar, Ulf 20:48), Bestellung am gesperrten Tag rot markiert (zählt weiter), Fehlmenge-Feld entfällt, wenn es das Produkt morgen nicht gibt (wirksame Fehlmenge 0). Sperren nicht lesbar → Hinweis oben mit Grund und „Neu laden“, gerechnet ohne Sperren, Einreichen gesperrt. Hilfetext neu. zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md -->
 <!-- 2026-11-09 · 07:09 · Aufträge (Produktionsplaner Schritt 4, Go Kontroll-Chat 09.11., 06:32): Bestellung aus einem Auftrag mit mehreren Positionen zeigt „aus Auftrag ⟨Notiz⟩ (n Positionen) → Bestellungen“. Die Zahl kommt aus zwei eigenen Live-Abfragen (type produktionsplan_bestellung bzw. produktionsplan_bestellung_sonstiges, datum in derselben Spanne, ohne Station) — die Abfrage der Station für die Rechnung bleibt unverändert, ihre Daten fließen nicht in die Rechnung; ein Fehler dort wird am Block angezeigt und sperrt nichts. „+ Bestellung“ schreibt auftragId (doc().id) und pos 0 mit; Feld „Menge (Bl.)“. Löschen an der Station löscht nur diese Position. Hilfetext. SESSION_2026-11-09_PRODUKTIONSPLANER_AUFTRAEGE_BAU.md -->
@@ -381,7 +382,7 @@
     <button class="btn-wa aus" id="btn-whatsapp" aria-disabled="true" onclick="whatsappTippen()" title="Eingereichte Planung per WhatsApp schicken"><span class="wa-ico">💬</span><span class="wa-wort">WhatsApp</span></button>
   </div>
   <div class="einreich-kasten" id="einreich-kasten" hidden></div>
-  <div class="export-count" id="export-count">0 / 0 Produkte mit Vorschlag</div>
+  <div class="export-count" id="export-count">0 / 0 Produkte geplant — nur diese werden eingereicht</div>
   <div class="wa-hinweis" id="wa-hinweis"></div>
 </div>
 
@@ -549,10 +550,56 @@ function ladeSperren(db) {
   });
 }
 function sperrenNochmal() {
-  if (AUS_STAND.laeuft) return;
+  if (AUS_STAND.laeuft || AUS_STAND.bereich) return;   // 13.12.2026: Riegel — nach erfolgreichem Lesen nie neu (KC 12:34)
   AUS_STAND.laeuft = true; renderSeitenHinweise();
   ladeSperren(window.db).then(function () { recalcAll(); renderSeitenHinweise(); });
 }
+// 13.12.2026 (#210): Feiertage/Hamster über BOS_KETTE.ermittleTagesTypenStreng (heute … +17, eine Abfrage).
+// geladen false = nicht gelesen → gerechnet wie normale Tage (TAGESTYPEN {}), Hinweis oben, Einreichen gesperrt.
+// Wie ladeSperren(): fängt selbst, schlägt nie in Promise.all durch (sonst bräche die Seite ab).
+// ~~ermittleTagesTypen(db, heute, 17)~~ fing jeden Lesefehler still ab und rechnete „normal“.
+// Neu gelesen wird nur nach einem Fehler (der Knopf erscheint nur dann); nach erfolgreichem Lesen
+// ist tagesTypenNochmal() verriegelt. So gibt es nie „eingereicht“ und zugleich andere Tagestypen
+// auf dem Schirm — die Tagestypen liegen bewusst NICHT im planungsAbdruck().
+var TAGESTYPEN_STAND = { geladen: false, fehler: null, laeuft: false };
+function tageskontextGrund(e) {   // Grund ohne Vorsatz „Tage konnten nicht geladen werden:“ (KC 12:34)
+  if (e && e.art === 'veraltet') return e.meldung;
+  var m = (e && (e.meldung || e.message)) || 'unbekannter Fehler';
+  return m + (e && e.original && e.original !== m ? ' (' + e.original + ')' : '');
+}
+function ladeTagesTypen(db) {
+  TAGESTYPEN_STAND.laeuft = true;
+  var K = window.BOS_KETTE;
+  if (!K.kann || !K.kann.tagesTypenStreng || typeof K.ermittleTagesTypenStreng !== 'function') {   // alte Kette = wie ein Lesefehler
+    TAGESTYPEN = {};
+    TAGESTYPEN_STAND = { geladen: false, fehler: 'Rechenkette veraltet — Seite neu laden', laeuft: false };
+    return Promise.resolve();
+  }
+  return K.ermittleTagesTypenStreng(db, heute, AUS_TAGE).then(function (tt) {
+    TAGESTYPEN = tt; TAGESTYPEN_STAND = { geladen: true, fehler: null, laeuft: false };
+  }, function (e) {
+    console.warn('[Stationsseite] Feiertage/Hamster nicht gelesen:', e);
+    TAGESTYPEN = {};
+    TAGESTYPEN_STAND = { geladen: false, fehler: tageskontextGrund(e), laeuft: false };
+  });
+}
+function tagesTypenNochmal() {
+  if (TAGESTYPEN_STAND.laeuft || TAGESTYPEN_STAND.geladen) return;   // Riegel (siehe oben)
+  TAGESTYPEN_STAND.laeuft = true; renderSeitenHinweise();
+  ladeTagesTypen(window.db).then(function () { recalcAll(); renderSeitenHinweise(); });
+}
+// Beides gescheitert → ein Kasten, ein Knopf (Ulf 13.12., 12:34). Lädt nur, was fehlt, parallel; danach EIN recalcAll().
+function allesNochmal() {
+  var jobs = [];
+  if (!TAGESTYPEN_STAND.geladen && !TAGESTYPEN_STAND.laeuft) jobs.push(ladeTagesTypen(window.db));
+  if (!AUS_STAND.bereich && !AUS_STAND.laeuft) jobs.push(ladeSperren(window.db));
+  if (!jobs.length) return;
+  renderSeitenHinweise();
+  Promise.all(jobs).then(function () { recalcAll(); renderSeitenHinweise(); });
+}
+// 13.12.2026 (Nachtrag A): geplant = Ziel + mindestens ein Produktionstag. Nur geplante Produkte werden
+// eingereicht und brauchen einen Bestand. Eine Mechanik für planungEinreichen(), updateExportBar(), einreichSperre().
+function istGeplant(s) { return !!s && s.zielOff !== null && Object.keys(s.prodTage).some(function (k) { return s.prodTage[k]; }); }
 // { offset: true } für die Kette; ohne geladene Sperren {} (Hinweis oben sagt das).
 function ausTageVon(bosId) {
   return AUS_STAND.bereich ? window.BOS_PRODUKTE_AUS.ausTageFuer(AUS_STAND.bereich, bosId, heute, AUS_TAGE) : {};
@@ -825,9 +872,8 @@ window.addEventListener('load', async function() {
         state[prod.bosId].startBestand = automatisch;
       });
     });
-    ladeVorgaenge.push(
-      window.BOS_KETTE.ermittleTagesTypen(db, heute, 17).then(function(tt){ TAGESTYPEN = tt; })
-    );
+    // ~~window.BOS_KETTE.ermittleTagesTypen(db, heute, 17).then(function(tt){ TAGESTYPEN = tt; })~~ — 13.12.2026 (#210)
+    ladeVorgaenge.push(ladeTagesTypen(db));   // 13.12.2026: streng, fängt seinen Fehler selbst, Hinweis oben
     ladeVorgaenge.push(ladeSperren(db));   // 10.12.2026: fängt seinen Fehler selbst, Hinweis oben
     // 08.11.2026: Bestellungen (live) und die eigenen Einreichungen für die Kennzeichen.
     // Beide fangen ihre Fehler selbst und zeigen sie an — kein Abbruch der Seite.
@@ -935,9 +981,19 @@ function renderSeitenHinweise() {
     teile.push('<div class="seiten-hinweis fehler" id="hinweis-einreichungen">⚠ Letzte Einreichungen nicht gelesen — Einreichen gesperrt, der letzte Stand ist nicht geladen, die Kennzeichen „eingeplant / noch nicht eingeplant“ fehlen: ' + fehlertextMitLink(escText(EINREICHUNGEN_FEHLER))
       + '<div class="sh-knoepfe"><button class="sh-btn" id="einreichungen-nochmal" ' + (EINREICHUNGEN_LAEUFT ? 'disabled ' : '') + 'onclick="einreichungenNochmal()">' + (EINREICHUNGEN_LAEUFT ? 'Wird gelesen …' : 'Nochmal versuchen') + '</button></div></div>');
   }
-  if (AUS_STAND.fehler) {   // 10.12.2026
+  var tkFehlt = !!TAGESTYPEN_STAND.fehler;   // 13.12.2026 (#210)
+  if (AUS_STAND.fehler && tkFehlt) {   // 13.12.2026: beides → ein Kasten, ein Knopf (Ulf 12:34)
+    var beideLaufen = AUS_STAND.laeuft || TAGESTYPEN_STAND.laeuft;
+    teile.push('<div class="seiten-hinweis fehler" id="hinweis-neu-laden">⚠ Nicht gelesen — gerechnet wie normale Tage und ohne „gibt\'s nicht“, das Ergebnis kann falsch sein. Einreichen gesperrt.'
+      + '<div>· Feiertage/Hamster: ' + escText(TAGESTYPEN_STAND.fehler) + '</div><div>· ' + escText(AUS_STAND.fehler) + '</div>'
+      + '<div class="sh-knoepfe"><button class="sh-btn" id="alles-nochmal" ' + (beideLaufen ? 'disabled ' : '') + 'onclick="allesNochmal()">' + (beideLaufen ? 'Wird gelesen …' : '↻ Neu laden') + '</button></div></div>');
+  } else if (AUS_STAND.fehler) {   // 10.12.2026
     teile.push('<div class="seiten-hinweis fehler" id="hinweis-sperren">⚠ ' + escText(AUS_STAND.fehler) + ' — gerechnet ohne „gibt\'s nicht“, das Ergebnis kann zu hoch sein. Einreichen gesperrt, bis die Sperren gelesen sind.'
       + '<div class="sh-knoepfe"><button class="sh-btn" id="sperren-nochmal" ' + (AUS_STAND.laeuft ? 'disabled ' : '') + 'onclick="sperrenNochmal()">' + (AUS_STAND.laeuft ? 'Wird gelesen …' : 'Neu laden') + '</button></div></div>');
+  }
+  else if (tkFehlt) {   // 13.12.2026: nur Feiertage/Hamster
+    teile.push('<div class="seiten-hinweis fehler" id="hinweis-tageskontext">⚠ Feiertage/Hamster nicht gelesen: ' + escText(TAGESTYPEN_STAND.fehler) + ' — gerechnet wie normale Tage. Einreichen gesperrt, bis sie gelesen sind.'
+      + '<div class="sh-knoepfe"><button class="sh-btn" id="tageskontext-nochmal" ' + (TAGESTYPEN_STAND.laeuft ? 'disabled ' : '') + 'onclick="tagesTypenNochmal()">' + (TAGESTYPEN_STAND.laeuft ? 'Wird gelesen …' : '↻ Neu laden') + '</button></div></div>');
   }
   if (SEITEN_FEHLER) {
     teile.push('<div class="seiten-hinweis fehler" id="hinweis-fehler">⚠ Unerwarteter Fehler: ' + escText(SEITEN_FEHLER) + ' — Seite neu laden. Hilft das nicht: Ulf Bescheid sagen.</div>');
@@ -1353,7 +1409,9 @@ function buildCard(bosId) {
 
   var statusTxt = 'Produktionstage und Ziel wählen', statusCls = '';
   var bestandFehlt = (s.startBestand === null);   // 08.11.2026
-  if (bestandFehlt) { statusTxt = '✕ Bestand fehlt — bitte zählen oder eintragen'; statusCls = ' err'; card.className = 'prod-card warn'; }
+  var bestandRuhig = bestandFehlt && !istGeplant(s);   // 13.12.2026 (Nachtrag A): nicht geplant → braucht keinen Bestand, nicht rot
+  if (bestandRuhig) { statusTxt = 'Kein aktueller Bestand — wird nicht geplant. Zum Planen zählen oder eintragen.'; statusCls = ' knapp'; }
+  else if (bestandFehlt) { statusTxt = '✕ Bestand fehlt — bitte zählen oder eintragen'; statusCls = ' err'; card.className = 'prod-card warn'; }
   else if (s.zielOff !== null && !prodCount) statusTxt = 'Produktionstage wählen';
   else if (prodCount && s.zielOff === null) statusTxt = 'Zieldatum wählen';
   else if (isOk)      { statusTxt = '✓ Kette vollständig gedeckt · Bestand: ' + startBest + ' ' + eh; statusCls = ' ok'; }
@@ -1399,7 +1457,7 @@ function buildCard(bosId) {
 
   // ── BESTAND (editierbar, Warnung bei veraltet/nie gezählt) ──
   // 08.11.2026: leer, wenn keine Zählung unter 24 Std. (startBestand null)
-  html += '<div class="bestand-row' + (bestandVeraltet ? ' warn' : '') + (bestandFehlt ? ' fehlt' : '') + '">'
+  html += '<div class="bestand-row' + (bestandVeraltet && !bestandRuhig ? ' warn' : '') + (bestandFehlt && !bestandRuhig ? ' fehlt' : '') + '">'   // 13.12.2026: ruhig ohne rote Umrandung
         + '<span class="bestand-label">❄️ Bestand</span>'
         + '<input class="bestand-input" type="number" min="0" inputmode="numeric" placeholder="—" value="' + (bestandFehlt ? '' : startBest) + '"'
         + ' data-bestand="' + bosId + '" oninput="onBestandInput(\'' + bosId + '\', this)">'
@@ -1719,19 +1777,19 @@ function einreichSperre() {
   // 08.11.2026 (Schritt 2, E6): ohne die letzten Einreichungen kein Einreichen
   if (!EINREICHUNGEN_GELADEN) return '⚠ Letzte Einreichungen nicht gelesen — Einreichen gesperrt' + (EINREICHUNGEN_FEHLER ? ': ' + EINREICHUNGEN_FEHLER : '.');
   if (!AUS_STAND.bereich) return '⚠ ' + (AUS_STAND.fehler || 'Sperren („gibt\'s nicht“) nicht geladen') + ' — Einreichen gesperrt.';   // 10.12.2026
-  var fehlen = PRODUKTE.filter(function (p) { return state[p.bosId] && state[p.bosId].startBestand === null; }).map(function (p) { return p.name; });
+  if (!TAGESTYPEN_STAND.geladen) return '⚠ Feiertage/Hamster nicht gelesen: ' + (TAGESTYPEN_STAND.fehler || 'noch nicht gelesen') + ' — Einreichen gesperrt.';   // 13.12.2026 (#210)
+  // 13.12.2026 (Nachtrag A): nur GEPLANTE Produkte brauchen einen Bestand — ~~jedes Produkt mit startBestand === null~~
+  var fehlen = PRODUKTE.filter(function (p) { return state[p.bosId] && state[p.bosId].startBestand === null && istGeplant(state[p.bosId]); }).map(function (p) { return p.name; });
   if (fehlen.length) {
     var txt = fehlen.slice(0, 3).join(', ') + (fehlen.length > 3 ? ' und ' + (fehlen.length - 3) + ' weitere' : '');
-    return '✕ Bestand fehlt: ' + txt + ' — Einreichen gesperrt';
+    return '✕ Bestand fehlt bei geplanten Produkten: ' + txt + ' — zählen oder dort die Tage abwählen. Einreichen gesperrt';
   }
   return null;
 }
 function updateExportBar() {
   var fertig = 0, gesamt = PRODUKTE.length;
   PRODUKTE.forEach(function(prod) {
-    var s = state[prod.bosId];
-    var prodCount = Object.keys(s.prodTage).filter(function(k){ return s.prodTage[k]; }).length;
-    if (s.zielOff !== null && prodCount > 0) fertig++;
+    if (istGeplant(state[prod.bosId])) fertig++;   // 13.12.2026 (Nachtrag A): dieselbe Bedingung wie planungEinreichen()
   });
   var btn = document.getElementById('btn-export');
   var cnt = document.getElementById('export-count');
@@ -1747,7 +1805,7 @@ function updateExportBar() {
     btn.disabled = (z === 'eingereicht');
     btn.textContent = z === 'eingereicht' ? '✓ Eingereicht' : z === 'fehler' ? knopfFehler.knopf : z === 'geaendert' ? 'Neu einreichen' : 'Einreichen';
   }
-  var zeile = sperre || (fertig + ' / ' + gesamt + ' Produkte mit Vorschlag'), farbe = sperre ? 'var(--bos-red)' : '';
+  var zeile = sperre || (fertig + ' / ' + gesamt + ' Produkte geplant — nur diese werden eingereicht'), farbe = sperre ? 'var(--bos-red)' : '';
   if (z === 'laeuft' && laufLangsam) { zeile = LAUF_LANGSAM_TEXT; farbe = 'var(--bos-warn, var(--bos-amber))'; }
   else if (z === 'fehler') { zeile = knopfFehler.grund; farbe = 'var(--bos-red)'; }
   else if (z !== 'laeuft' && eingereichtOhneTage) { zeile = OHNE_TAGE_TEXT; farbe = 'var(--bos-warn, var(--bos-amber))'; }
@@ -1861,7 +1919,7 @@ async function planungEinreichen(opt) {
   PRODUKTE.forEach(function(prod) {
     var s = state[prod.bosId];
     var prodOffsets = Object.keys(s.prodTage).filter(function(k){ return s.prodTage[k]; });
-    if (s.zielOff === null || !prodOffsets.length) return;
+    if (!istGeplant(s)) return;   // 13.12.2026 (Nachtrag A): ~~s.zielOff === null || !prodOffsets.length~~ — gleiche Bedingung, eine Stelle
     mind1 = true;
     var result = getResult(prod.bosId);
     var bstAnteil = bestellAnteil(prod.bosId);   // 08.11.2026
@@ -2112,9 +2170,9 @@ const PP_HILFE_SCHRITTE = [
   ['Wofür ist der Produktionsplaner?', 'Er sagt dir für jedes Produkt dieser Station, wie viel du an welchem Tag produzieren musst — damit bis zu deinem gewählten Ziel-Tag kein Engpass entsteht. Am Ende reichst du die Planung für die Station ein.'],
   ['Zuerst: Froster fertig?', 'Beim Öffnen fragt die Seite: "Vorbereitung für (morgen) schon fertig?" — also ob die Ware für morgen schon aus dem Froster geholt und vorbereitet ist. Es ist nichts vorgewählt, du musst aktiv "Ja" oder "Nein" tippen und bestätigen. Vorher kannst du nichts eintragen und nicht einreichen. Bei "Ja" zählt der Verbrauch von morgen nicht mehr, er ist ja schon vorbereitet. Bei "Ja" erscheint der Hinweis, Fehlmengen für morgen zu beachten. Oben in der Leiste siehst du deine Antwort und kannst sie später noch umstellen.'],
   ['Der letzte Stand', 'Hat die Station diese Woche schon eingereicht, holt die Seite beim Öffnen den letzten eingereichten Stand zurück: Produktionstage, Ziel, deine eingetippten Werte, die Schlösser und "Gleichmäßige Belastung". Oben steht dann "Geladen: eingereicht von …" mit Tag und Uhrzeit. Tage, die inzwischen vorbei sind oder heute nicht mehr gehen, werden nicht übernommen — das steht dann an der Karte. Unter dem Produktnamen siehst du zum Vergleich, was eingereicht war ("eingereicht: Mi 46 · Fr 25"). Bestand, Fehlmenge und die Froster-Frage kommen nicht aus der alten Einreichung, die gelten jeden Tag neu. Willst du ganz von vorne planen, tippe oben "Leer neu anfangen" und bestätige — Bestand, Fehlmenge, Bestellungen und deine Froster-Antwort bleiben dabei stehen. Kann die Seite die letzten Einreichungen nicht lesen (kein Netz), steht oben der Grund mit "Nochmal versuchen", und Einreichen ist so lange gesperrt.'],
-  ['Bestand', '"Bestand" ist, was gerade tatsächlich im Froster liegt: die letzte Froster-Zählung plus das, was seit der Zählung in der Froster-Produktion eingetragen wurde. Die Karte zeigt das dann so: "12 gezählt (Di 03:00) + 20 produziert seit der Zählung = 32". Was nicht in der Froster-Produktion eingetragen ist, kann die Seite nicht wissen — darum Produktion immer eintragen. Einträge in einer anderen Einheit als das Produkt werden nicht mitgezählt, das steht dann an der Karte. Die Zählung muss jünger als 24 Stunden sein. Ist sie älter, fehlt sie oder konnte sie (oder die Produktion) nicht gelesen werden, bleibt das Feld leer, die Karte zeigt "Bestand fehlt", und für dieses Produkt wird nichts gerechnet. Dann zählst du im Froster nach (am besten in der Froster-Inventur) oder trägst den Bestand von Hand ein. Von Hand heißt: so viel liegt jetzt im Froster — die Zahl ersetzt Zählung und Produktion, die Karte sagt "von Hand eingetragen". Steht an der Karte "Gezählt …, da war die Vorbereitung … noch nicht fertig", enthält die Zählung vielleicht noch Ware, die inzwischen für die Vorbereitung herausgenommen wurde: Dann neu zählen oder den Bestand von Hand eintragen. Solange bei einem Produkt der Bestand fehlt, kann die Station nicht einreichen — der Knopf unten sagt, welche Produkte fehlen. Es gehen nur Zahlen ab 0, ein Minus wird abgewiesen.'],
+  ['Bestand', '"Bestand" ist, was gerade tatsächlich im Froster liegt: die letzte Froster-Zählung plus das, was seit der Zählung in der Froster-Produktion eingetragen wurde. Die Karte zeigt das dann so: "12 gezählt (Di 03:00) + 20 produziert seit der Zählung = 32". Was nicht in der Froster-Produktion eingetragen ist, kann die Seite nicht wissen — darum Produktion immer eintragen. Einträge in einer anderen Einheit als das Produkt werden nicht mitgezählt, das steht dann an der Karte. Die Zählung muss jünger als 24 Stunden sein. Ist sie älter, fehlt sie oder konnte sie (oder die Produktion) nicht gelesen werden, bleibt das Feld leer, die Karte zeigt "Bestand fehlt" (bei einem Produkt ohne Tage und Ziel ruhig: "Kein aktueller Bestand — wird nicht geplant"), und für dieses Produkt wird nichts gerechnet. Dann zählst du im Froster nach (am besten in der Froster-Inventur) oder trägst den Bestand von Hand ein. Von Hand heißt: so viel liegt jetzt im Froster — die Zahl ersetzt Zählung und Produktion, die Karte sagt "von Hand eingetragen". Steht an der Karte "Gezählt …, da war die Vorbereitung … noch nicht fertig", enthält die Zählung vielleicht noch Ware, die inzwischen für die Vorbereitung herausgenommen wurde: Dann neu zählen oder den Bestand von Hand eintragen. Solange bei einem geplanten Produkt der Bestand fehlt, kann die Station nicht einreichen — der Knopf unten sagt, welche Produkte fehlen. Produkte ohne Tage und Ziel brauchen keinen Bestand und werden nicht eingereicht. Es gehen nur Zahlen ab 0, ein Minus wird abgewiesen.'],
   ['Fehlmenge (nur bei "Froster fertig: Ja")', 'Hast du "Ja" gesagt, steht bei jedem Produkt eine farbig umrandete Zeile "⚠ Fehlt für (morgen)?". Dort trägst du ein, was für morgen fehlt — zum Beispiel weil beim Vorbereiten nicht genug da war, oder weil eine Bestellung für morgen nicht mit vorbereitet wurde. Die Menge wird in der Planung gleich am Anfang mitgerechnet, die Karte zeigt dann "+3 Bl. Fehlmenge eingerechnet". Bei "Nein" ist die Zeile weg und zählt nicht; was du eingetragen hattest, ist aber nicht verloren und kommt bei "Ja" wieder.'],
-  ['„Gibt\'s nicht“ (🚫)', 'Im Tageskontext (global) kann für einen Tag eingestellt werden, dass es ein Produkt an diesem Tag nicht gibt — zum Beispiel an Heiligabend. Dann steht auf der Karte eine rote Zeile "🚫 Gibt\'s nicht: Do 24.12.", in "Kette prüfen" steht an dem Tag "🚫 gibt\'s nicht", und der Produktionstag hat ein kleines 🚫. Der Bedarf an diesem Tag ist 0: Es wird nichts dafür vorproduziert, nichts wird auf andere Tage verschoben, die anderen Tage und Produkte rechnen wie immer. An dem Tag selbst darfst du trotzdem für die Folgetage produzieren. Eine eingetragene Bestellung für so einen Tag zählt weiter und ist rot markiert — dann steht auch auf der Karte "außer Bestellungen". Gibt es das Produkt morgen nicht, entfällt die Zeile "Fehlt für morgen?". Konnten die Sperren nicht gelesen werden, steht oben ein roter Hinweis mit dem Grund und "Neu laden": Bis dahin rechnet die Seite ohne Sperren, und Einreichen ist gesperrt.'],
+  ['„Gibt\'s nicht“ (🚫)', 'Im Tageskontext (global) kann für einen Tag eingestellt werden, dass es ein Produkt an diesem Tag nicht gibt — zum Beispiel an Heiligabend. Dann steht auf der Karte eine rote Zeile "🚫 Gibt\'s nicht: Do 24.12.", in "Kette prüfen" steht an dem Tag "🚫 gibt\'s nicht", und der Produktionstag hat ein kleines 🚫. Der Bedarf an diesem Tag ist 0: Es wird nichts dafür vorproduziert, nichts wird auf andere Tage verschoben, die anderen Tage und Produkte rechnen wie immer. An dem Tag selbst darfst du trotzdem für die Folgetage produzieren. Eine eingetragene Bestellung für so einen Tag zählt weiter und ist rot markiert — dann steht auch auf der Karte "außer Bestellungen". Gibt es das Produkt morgen nicht, entfällt die Zeile "Fehlt für morgen?". Konnten die Sperren nicht gelesen werden, steht oben ein roter Hinweis mit dem Grund und "Neu laden": Bis dahin rechnet die Seite ohne Sperren, und Einreichen ist gesperrt. Dasselbe gilt für Feiertage und Hamster: Konnten sie nicht gelesen werden, rechnet die Seite wie an normalen Tagen, und Einreichen ist gesperrt.'],
   ['Bestellungen', 'Jede Karte hat einen Block "📋 Bestellungen". Mit "+ Bestellung" trägst du eine Bestellung ein: Tag (morgen bis zum letzten möglichen Zieltag), Menge und auf Wunsch eine kurze Notiz, z. B. den Kunden. Sie wird sofort gespeichert und ist für alle Kollegen da, auch beim nächsten Öffnen. Die Bestellung wird an ihrem Tag mitgerechnet, die Planung sorgt also dafür, dass sie bis dahin da ist. Liegt sie nach deinem Zieltag (oder heute), steht "liegt außerhalb der Planung, nicht eingerechnet" dabei — sie kommt dann in eine spätere Planung. Bei "Froster fertig: Ja" zählt eine Bestellung für morgen nicht noch einmal: Sie ist vorbereitet, oder sie gehört ins Fehlmenge-Feld. Auch an geschlossenen Tagen zählt eine Bestellung, dann steht ein Hinweis dabei. "Neu seit Einreichung — noch nicht eingeplant" heißt: Die Station hat schon eingereicht, und diese Bestellung steckt noch nicht drin — dann nochmal einreichen. Löschen geht über "Löschen" und eine Rückfrage. "Alle Bestellungen →" öffnet die Liste aller Stationen. Gehört eine Bestellung zu einem Auftrag mit mehreren Positionen (eingetragen auf der Seite Bestellungen, z. B. 30 Bl. hier und eine Torte als „Sonstiges“), steht darunter "aus Auftrag Kunde Meyer (3 Positionen)". Hier wird nur diese eine Position gerechnet und gelöscht; den ganzen Auftrag siehst und änderst du auf der Seite Bestellungen.'],
   ['Schritt 1: Produktionstage wählen', 'Oben unter "Produktionstage" wählst du, an welchen Tagen der kommenden Planungswoche produziert wird. Bereits vergangene Tage sind grau und nicht wählbar, geschlossene Tage ebenso.'],
   ['Schritt 2: Ziel setzen', 'Darunter unter "Bis wann reicht der Bestand?" wählst du dein Zieldatum in der Woche danach — der Tag, für den die ganze Rechnung aufgeht. Je weiter er entfernt ist, desto mehr muss vorher produziert werden.'],

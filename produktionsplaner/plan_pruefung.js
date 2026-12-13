@@ -3,6 +3,17 @@
    (Produktionsplaner Schritt 3)
 
    ÄNDERUNGSPROTOKOLL
+     2026-12-13 · 13:18 · Feiertage/Hamster-Lesefehler sichtbar (#210 Teil Rechner,
+     Anweisung Nr. 2 KC 12:12, Prüfung L1 KC 12:34 „Weg A, laut“): pruefe() liest die
+     Tagestypen über BOS_KETTE.ermittleTagesTypenStreng (wirft bei jedem Lesefehler) und
+     fängt den Fehler wie ausFehler daneben. Dann ist jedes Produkt „nicht prüfbar —
+     Feiertage/Hamster nicht gelesen: ⟨Grund⟩“ (nie still „normal“), und das Ergebnis trägt
+     tagesTypenFehler (Grund) für die laute Zeile in Übersicht und Inventur. Alte Kette ohne
+     kann.tagesTypenStreng = derselbe Fehler „Rechenkette veraltet — Seite neu laden“.
+     pruefeProdukt(): neuer optionaler Eingang tagesTypenFehler, Prüfung direkt nach
+     ausFehler. Ohne den Eingang und ohne Lesefehler rechnet alles wie vorher (das
+     Ergebnis von pruefe() bekommt das Feld nur bei Fehler).
+     produktionsplaner/_protokolle/SESSION_2026-12-13_TAGESKONTEXT_LESEFEHLER_RECHNER_BAU.md
      2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1, Freigabe allgemeiner
      KC 10.12. 00:35): pruefe() liest die Sperren einmal (bos_produkte_aus.js,
      heute … heute+Horizont) und gibt sie als ausBereich an pruefeProdukt().
@@ -75,6 +86,12 @@
   function tagText(d) { return WT_LANG[d.getDay()] + ' ' + pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.'; }
   function zahl(n) { var x = Math.round(Number(n) * 100) / 100; return String(x).replace('.', ','); }
   function grund(e) { var t = (e && e.message) ? e.message : String(e); if (e && e.code && t.indexOf(e.code) < 0) t += ' (' + e.code + ')'; return t; }
+  // 13.12.2026 (#210): Grund eines Fehlers aus statusBereich() ohne Vorsatz (wie an der Station)
+  function tkGrund(e) {
+    if (e && e.art === 'veraltet') return e.meldung || e.message;
+    var m = (e && (e.meldung || e.message)) || String(e);
+    return m + (e && e.original && e.original !== m ? ' (' + e.original + ')' : '');
+  }
   function montag(heute) { var d = mitternacht(heute); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
 
   // ── Bedarf: KOPIE aus station_*.html (Stand Schritt 2, Z. 469–473 und
@@ -129,6 +146,7 @@
        ausBereich   (optional, 10.12.2026) Ergebnis von BOS_PRODUKTE_AUS.ladeBereich ab heute;
                     fehlt es, rechnet alles wie vorher
        ausFehler    (optional) Text: Sperren nicht lesbar → nicht prüfbar
+       tagesTypenFehler (optional, 13.12.2026) Grund: Feiertage/Hamster nicht lesbar → nicht prüfbar
      Ergebnis: { status: 'passt'|'knapp'|'luecke'|'nicht_pruefbar', grund?, luecken: [...], knapp: [...], details } */
   function pruefeProdukt(e) {
     var p = e.produkt || {}, lk = p.legacyKey, heute = mitternacht(e.heute);
@@ -149,6 +167,7 @@
     if (e.bestellungenFehler) return nichtPruefbar('Bestellungen nicht lesbar: ' + e.bestellungenFehler);
     if (e.bedarfFehler) return nichtPruefbar('Bedarf nicht ladbar: ' + e.bedarfFehler);
     if (e.ausFehler) return nichtPruefbar(e.ausFehler);   // 10.12.2026: nie still ohne Sperren
+    if (e.tagesTypenFehler) return nichtPruefbar('Feiertage/Hamster nicht gelesen: ' + e.tagesTypenFehler);   // 13.12.2026 (#210): nie still „normal“
     if (e.ausBereich && !(KETTE().kann && KETTE().kann.ausTage)) return nichtPruefbar('Rechen-Modul veraltet (bos_produktionskette.js kennt „gibt\'s nicht“ noch nicht) — Seite neu laden');
     if (!e.needs) return nichtPruefbar('Bedarf nicht geladen');
 
@@ -252,7 +271,8 @@
   // ── Laden und prüfen ──────────────────────────────────────────────
   /* opt: { heute?: Date, legacyKeys?: [..] (nur diese), zaehlDok?: {id, data} (die eben
      gesendete Zählung; dann gilt sie für ihre Produkte) }
-     Ergebnis: { heute, ergebnisse: [{ produkt, ergebnis, zaehlung }], ohneStation: Zahl }
+     Ergebnis: { heute, ergebnisse: [{ produkt, ergebnis, zaehlung }], ohneStation: Zahl
+                 [, tagesTypenFehler: Grund — nur wenn Feiertage/Hamster nicht gelesen (13.12.2026)] }
      Wirft nur, wenn gar nichts geprüft werden kann (Produktliste, Einreichungen). */
   async function pruefe(db, opt) {
     opt = opt || {};
@@ -303,7 +323,13 @@
     var maxH = 1;
     einreichungen.forEach(function (x) { var v = PL().verschiebung(x, heute); if (v === null) return;
       Object.keys(x.produkte || {}).forEach(function (k) { var zo = x.produkte[k].zielOff; if (typeof zo === 'number' && zo - v > maxH) maxH = zo - v; }); });
-    var tagesTypen = await KETTE().ermittleTagesTypen(db, heute, Math.min(maxH, 30));
+    // ~~var tagesTypen = await KETTE().ermittleTagesTypen(db, heute, Math.min(maxH, 30));~~ — 13.12.2026 (#210): fing jeden Lesefehler still ab
+    var tagesTypen = {}, tagesTypenFehler = null;
+    try {
+      var KT = KETTE();
+      if (!KT.kann.tagesTypenStreng || typeof KT.ermittleTagesTypenStreng !== 'function') { var ve = new Error('Rechenkette veraltet — Seite neu laden'); ve.art = 'veraltet'; ve.meldung = ve.message; throw ve; }
+      tagesTypen = await KT.ermittleTagesTypenStreng(db, heute, Math.min(maxH, 30));
+    } catch (err) { tagesTypenFehler = tkGrund(err); }
     // 10.12.2026: Sperren „gibt's nicht“ für denselben Zeitraum, eine Abfrage
     var ausBereich = null, ausFehler = null;
     try { ausBereich = await AUS().ladeBereich(db, heute, BR().plusTage(heute, Math.min(maxH, 30))); }
@@ -314,7 +340,7 @@
       var c = planbar[i], z = zaehlungen[c.legacyKey];
       var basis = { produkt: c, heute: heute, zaehlung: z, eintraege: eintraege, produktionFehler: produktionFehler, bestellungenFehler: bestellungenFehler,
         einheitGleich: gleich, einreichungen: einreichungen, bestellungen: bestellungen, tagesTypen: tagesTypen,
-        ausBereich: ausBereich, ausFehler: ausFehler };
+        ausBereich: ausBereich, ausFehler: ausFehler, tagesTypenFehler: tagesTypenFehler };
       // Bedarf nur, wo er gebraucht wird (E9): Einreichung + frische Zählung
       var vorab = pruefeProdukt(Object.assign({}, basis, { needs: null, bedarfFehler: null }));
       if (vorab.status === 'nicht_pruefbar' && vorab.grund !== 'Bedarf nicht geladen') { ergebnisse.push({ produkt: c, ergebnis: vorab, zaehlung: z }); continue; }
@@ -322,7 +348,9 @@
       try { needs = (await ladeBedarf(db, c)).needs; } catch (err) { bedarfFehler = grund(err); }
       ergebnisse.push({ produkt: c, ergebnis: pruefeProdukt(Object.assign({}, basis, { needs: needs, bedarfFehler: bedarfFehler })), zaehlung: z });
     }
-    return { heute: heute, ergebnisse: ergebnisse, ohneStation: ohneStation };
+    var erg = { heute: heute, ergebnisse: ergebnisse, ohneStation: ohneStation };
+    if (tagesTypenFehler) erg.tagesTypenFehler = tagesTypenFehler;   // 13.12.2026: nur bei Fehler (sonst Ergebnis wie vorher)
+    return erg;
   }
 
   // ── Hinweis an der Station (4.4, E10) ────────────────────────────

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
+<!-- 2026-12-13 · 13:18 · Feiertage/Hamster nicht gelesen (#210 Teil Rechner, Anweisung Nr. 2, Prüfung L1 KC 12:34 „Weg A, laut“ — nur diese Zeile freigegeben): „Planung gegen Bestand“ zeigt bei erg.tagesTypenFehler (plan_pruefung.js) oben eine laute Zeile „⚠ Feiertage/Hamster nicht gelesen — Planung nicht geprüft: ⟨Grund⟩“; die Produkte sind dann „nicht prüfbar“. Wochenplan, Druck, WhatsApp unberührt. produktionsplaner/_protokolle/SESSION_2026-12-13_TAGESKONTEXT_LESEFEHLER_RECHNER_BAU.md -->
 <!-- 2026-12-13 · 10:00 · Wochenplan per WhatsApp (#253, Anweisung Nr. 1 KC 08:32, GO Bauplan KC 09:02, Weg B): Knopf „💬 Wochenplan per WhatsApp“ unter dem Druck-Knopf, eigenes Auswahlblatt mit derselben Auswahl. Inhalt wie der Wochenzettel, gebaut von ./plan_text.js (BOS_PLAN_TEXT.wochenplan), geöffnet synchron im Tipp über ../bos_teilen.js. Frei erst, wenn Produktliste und Stand geladen sind und kein Ladefehler vorliegt (Stand, sonstige Bestellungen, Produktliste — Merker PRODUKTLISTE_FEHLER, KC 09:02); sonst grau mit Grund. baueWochenzettel(), druckWoche() und ppOeffneDruckwahl() unverändert. SESSION_2026-12-13_PRODUKTIONSPLANER_WHATSAPP_BAU.md -->
 <!-- 2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1, Freigabe allgemeiner KC 10.12. 00:35): bindet ../bos_produkte_aus.js ein; die Prüfung „Planung gegen Bestand“ (plan_pruefung.js) rechnet gesperrte Tage mit Bedarf 0, Sperren nicht lesbar → Produkt „nicht prüfbar“ mit Grund. Sonst unverändert. zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md -->
 <!-- 2026-11-09 · 06:45 · Sonstige Bestellungen (Produktionsplaner Schritt 4, Go Kontroll-Chat 09.11., 06:32): Lädt zusätzlich produktionsplan_bestellung_sonstiges (nur type ==). Bestell-Zeile hängt „· k sonstige Bestellungen diese Woche“ an (Mo–So der Planungswoche). Wochenzettel: je Tag ein Abschnitt „Sonstige Bestellungen“ mit Text und Notiz; Tage mit nur Sonstigem bekommen einen Block. Zettel einer Station: Sonstiges nur, wenn sein Auftrag eine Position dieser Station hat, sonst je Tag „+ n weitere sonstige Bestellungen (Zettel „Alle“)“. Sonstiges rechnet nirgends mit. Ladefehler der sonstigen: Hinweis mit Grund und „Neu laden“, Druck gesperrt mit Grund, bis „Neu laden“ sie liest. -->
@@ -888,6 +889,7 @@ async function ladePruefung() {
 function pgLink(html) { return html.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">Index anlegen</a>'); }
 function pgHtml(erg) {
   var PP = window.BOS_PLAN_PRUEFUNG, html = '';
+  if (erg.tagesTypenFehler) html += '<div class="pg-laut" id="pg-tk-fehler">⚠ Feiertage/Hamster nicht gelesen — Planung nicht geprüft: ' + pgLink(esc(erg.tagesTypenFehler)) + '</div>';   // 13.12.2026 (#210)
   STATIONEN.forEach(function (st) {
     var eigene = erg.ergebnisse.filter(function (x) { return x.produkt.station === st.station; });
     if (!eigene.length) return;

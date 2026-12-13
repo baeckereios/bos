@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" data-theme="dark">
+<!-- 2026-12-13 · 13:18 · Feiertage/Hamster nicht gelesen (#210 Teil Rechner, Anweisung Nr. 2, Prüfung L1 KC 12:34 „Weg A, laut“ — nur diese Zeile freigegeben): „Planung mit dieser Zählung“ zeigt bei erg.tagesTypenFehler (plan_pruefung.js) oben eine laute Zeile „⚠ Feiertage/Hamster nicht gelesen — Planung nicht geprüft: ⟨Grund⟩“ statt „Nichts zu prüfen …“; die Produkte sind dann „nicht prüfbar“. Zählung und Speichern unberührt. produktionsplaner/_protokolle/SESSION_2026-12-13_TAGESKONTEXT_LESEFEHLER_RECHNER_BAU.md -->
 <!-- 2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1, Freigabe allgemeiner KC 10.12. 00:35): bindet ../bos_produkte_aus.js ein; die Prüfung „Planung gegen Bestand“ (plan_pruefung.js) rechnet gesperrte Tage mit Bedarf 0, Sperren nicht lesbar → Produkt „nicht prüfbar“ mit Grund. Sonst unverändert. zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md -->
 <head>
 <meta charset="UTF-8">
@@ -1006,9 +1007,10 @@ function pzZeichne(erg){
     leise.push.apply(leise, z.leise); if (z.nicht) nicht.push(z.nicht);
   });
   let html = '';
+  if (erg.tagesTypenFehler) html += '<div class="pz-laut" id="pz-tk-fehler">⚠ Feiertage/Hamster nicht gelesen — Planung nicht geprüft: ' + pzLink(pzEsc(erg.tagesTypenFehler)) + '</div>';   // 13.12.2026 (#210)
   if (laut.length) html += laut.join('');
   else if (geprueft) html += '<div class="pz-ok">✓ Die eingereichte Planung passt mit dem aktuellen Bestand.</div>';
-  else html += '<div class="pz-leise">Nichts zu prüfen — keines der gezählten Produkte hat eine prüfbare eingereichte Planung.</div>';
+  else if (!erg.tagesTypenFehler) html += '<div class="pz-leise">Nichts zu prüfen — keines der gezählten Produkte hat eine prüfbare eingereichte Planung.</div>';
   if (leise.length) html += '<details><summary>' + leise.length + ' × knapp</summary>' + leise.map(function(t){ return '<div class="pz-leise">' + pzEsc(t) + '</div>'; }).join('') + '</details>';
   html += nicht.map(function(t){ return '<div class="pz-leise">' + pzLink(pzEsc(t)) + '</div>'; }).join('');
   if (erg.ohneStation) html += '<div class="pz-leise">' + erg.ohneStation + ' weitere gezählte ' + (erg.ohneStation === 1 ? 'Produkt wird' : 'Produkte werden') + ' nicht im Produktionsplaner geplant.</div>';

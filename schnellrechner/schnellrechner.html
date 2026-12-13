@@ -1,6 +1,15 @@
 <!--
   schnellrechner.html — BäckereiOS V2
   ------------------------------------------------------------
+  2026-12-13 · 13:18 · v0.32 · Feiertage/Hamster-Lesefehler sichtbar (#210 Teil Rechner; Anweisung Nr. 2 KC 12:12,
+    GO Bauplan KC 12:34, Ulf 12:34). Tagestypen über BOS_KETTE.ermittleTagesTypenStreng (wirft bei jedem Lesefehler,
+    auch Zwischenspeicher); das try/catch rechnet weiter wie normale Tage, zeigt aber in der Ergebnis-Karte eine rote
+    Zeile „⚠ Feiertage/Hamster nicht gelesen — gerechnet wie normale Tage: ⟨Grund⟩“ mit „↻ Neu laden“ (~~still
+    console.warn~~). Alte Kette ohne kann.tagesTypenStreng = derselbe Fehler „Rechenkette veraltet — Seite neu laden“.
+    Die 30-Minuten-Overrides legen sich unverändert darüber. „Auf die Liste“ ist gesperrt (Knopf weg, Sperrbox mit
+    Text, ohne Neu-laden-Knopf — der steht oben), solange Feiertage/Hamster ODER die Sperren („gibt's nicht“) nicht
+    gelesen sind (Ulf 12:34; ändert v0.31: dort kam das Ergebnis ohne Sperren still auf die Liste). Inhalt der Liste
+    unverändert. Hilfe +1 Satz. produktionsplaner/_protokolle/SESSION_2026-12-13_TAGESKONTEXT_LESEFEHLER_RECHNER_BAU.md
   2026-12-10 · v0.31 · Produkte je Tag „gibt's nicht“ (Stufe 1; Freigabe allgemeiner KC 10.12. 00:35, Auflagen A/B/E)
     Sperren über ../bos_produkte_aus.js (heute … Zieltag, eine Abfrage) gehen als ausTage an die Kette
     (Versionsschutz BOS_KETTE.kann.ausTage). Tageszeile „🚫 gibt's nicht“ (rot) mit der Zahl der Kette (0).
@@ -870,6 +879,7 @@
     <div id="sr-ergebnis-leer" class="sr-empty-hint">Produkt wählen und Froster-Frage beantworten,<br>dann erscheint hier die Berechnung.</div>
     <div id="sr-ergebnis-inhalt" style="display:none;">
       <div id="sr-aus-fehler" class="sr-aus-fehler" role="alert" style="display:none;"><span id="sr-aus-fehler-text"></span><br><button type="button" id="sr-aus-neu-laden" onclick="srBerechne()">↻ Neu laden</button></div>
+      <div id="sr-tk-fehler" class="sr-aus-fehler" role="alert" style="display:none;"><span id="sr-tk-fehler-text"></span><br><button type="button" id="sr-tk-neu-laden" onclick="srBerechne()">↻ Neu laden</button></div>
       <div id="sr-verlaesslich-warnung" style="display:none; border-radius:var(--bos-radius-sm); padding:10px 14px; margin-bottom:16px; font-weight:800; font-size:0.82rem; text-align:center; border:1.5px solid;"></div>
       <div class="sr-label" style="text-align:center;">Produktion nötig</div>
       <div class="sr-res-val" id="sr-res-val">0</div>
@@ -1846,11 +1856,17 @@ async function srBerechne() {
       ausFehler = window.BOS_PRODUKTE_AUS.fehlerText(fehler);
     }
 
-    let tagesTypen = {};
+    // v0.32 (#210): streng — ~~ermittleTagesTypen() fing jeden Lesefehler selbst ab; das catch hier war toter Code~~
+    let tagesTypen = {}, tkFehler = null;
     try {
-      tagesTypen = await window.BOS_KETTE.ermittleTagesTypen(window.db, heute, zielOffset);
+      const K = window.BOS_KETTE;
+      if (!K.kann.tagesTypenStreng || typeof K.ermittleTagesTypenStreng !== 'function') { const ve = new Error('Rechenkette veraltet — Seite neu laden'); ve.art = 'veraltet'; ve.meldung = ve.message; throw ve; }
+      tagesTypen = await K.ermittleTagesTypenStreng(window.db, heute, zielOffset);
     } catch (fehler) {
-      console.warn('Schnellrechner: Zeitkontext nicht ladbar, rechne ohne Sondertage.', fehler);
+      console.warn('Schnellrechner: Feiertage/Hamster nicht gelesen, rechne wie normale Tage.', fehler);
+      tagesTypen = {};
+      const m = (fehler && (fehler.meldung || fehler.message)) || String(fehler);
+      tkFehler = m + (fehler && fehler.art !== 'veraltet' && fehler.original && fehler.original !== m ? ' (' + fehler.original + ')' : '');
     }
     // Lokale 30-Min-Overrides (Hamster/geschlossen) legen sich über die
     // Firestore-Zeitkontext-Antwort — Session-Simulation, kein Schreiben.
@@ -1898,9 +1914,12 @@ async function srBerechne() {
     const ausLeiste = document.getElementById('sr-aus-fehler');
     ausLeiste.style.display = ausFehler ? 'block' : 'none';
     document.getElementById('sr-aus-fehler-text').textContent = ausFehler ? '⚠ ' + ausFehler + ' — gerechnet ohne „gibt\'s nicht“, das Ergebnis kann zu hoch sein.' : '';
+    document.getElementById('sr-tk-fehler').style.display = tkFehler ? 'block' : 'none';   // v0.32
+    document.getElementById('sr-tk-fehler-text').textContent = tkFehler ? '⚠ Feiertage/Hamster nicht gelesen — gerechnet wie normale Tage: ' + tkFehler : '';
     srRenderErgebnis(ergebnis, bestandEingabe, (frosterFertig && fehlmengeEingabe > 0) ? fehlmengeEingabe : 0, wochenbedarf.verlaesslich, {
       produkt: fuerProdukt,
       zieltag: srlKeyPlus(heuteKey, genutztZiel),
+      listenSperre: srListenSperreText(!!tkFehler, !!ausFehler),   // v0.32: nicht auf die Liste
       grundlage: {
         bestand: bestandEingabe,
         fehlmengeHaken: !!(genutztFroster && fehlmengeHaken && fehlmengeGenutzt > 0),
@@ -2013,7 +2032,8 @@ function srRenderErgebnis(ergebnis, anfangsbestandBleche, fehlmengeBleche, verla
     einheit: srEinheitLabel(),
     zieltag: basis.zieltag,
     verlaesslichkeit: verl,
-    grundlage: basis.grundlage
+    grundlage: basis.grundlage,
+    listenSperre: basis.listenSperre || null   // v0.32 — geht nicht in den Listeneintrag (srlEintragAusStand liest es nicht)
   } : null;
   srListeKnopfAktualisieren();
 }
@@ -2047,7 +2067,7 @@ const SR_HILFE_SCHRITTE = [
   ['Schritt 5: Sondertage markieren (optional)', 'Der Bereich ist standardmäßig eingeklappt — ein Tipp auf die Überschrift öffnet ihn. Eine kleine Zahl neben „Sondertage" zeigt an, wie viele Tage aktuell markiert sind, auch wenn der Bereich zu ist. Aufgeklappt zeigt die Liste immer die nächsten zwei Wochen, unabhängig vom gewählten Zieldatum (der Zieltag ist mit 🎯 markiert) — die Box ist auf ein paar Zeilen begrenzt, restliche Tage per Scroll erreichbar. Über die Knöpfe "zu" und 🐹 kannst du einzelne Tage als geschlossen markieren oder eine Hamster-Stufe (erhöhter Bedarf, z. B. vor Feiertagen) setzen — gilt nur 30 Minuten auf diesem Gerät und ist unabhängig von der echten Hamster-Verwaltung im System. Ist dein Fenster breit genug (z. B. maximiertes Launcher-Fenster auf einem großen Bildschirm), erscheint diese Liste als eigenes Feld neben statt unter der Eingabe, dort immer ausgeklappt.'],
   ['Ergebnis lesen', 'Rechts erscheint die benötigte Produktionsmenge groß, darunter die Aufschlüsselung: Gesamtverbrauch minus Anfangsbestand, sowie pro Tag der tatsächliche Verbrauch dieses Tages. "Lücke" bedeutet: der Bedarf dieses Tages ist nicht gedeckt. "Knapp" bedeutet: es reicht heute noch, aber morgen nicht mehr. Der Schnellrechner plant keine einzelnen Produktionstage — er sagt dir nur, wie viel insgesamt nötig ist. Wann genau produziert wird, entscheidest du selbst oder mit einem separaten Planer.'],
   // 09.12.2026 (v0.25): wörtlich aus ANWEISUNG_2026-12-09_SCHNELLRECHNER_SAMMELLISTE.md §6; Teile 2–4 seit v0.27 aus NACHBESSERUNG_KC …_F3 (08:55); identisch in SCHNELLRECHNER_DOKU.md §7
-  ['„Gibt\'s nicht“ (🚫)', 'Im Tageskontext (global) kann eingestellt sein, dass es ein Produkt an einem bestimmten Tag nicht gibt — zum Beispiel an Heiligabend. Dann steht in der Aufschlüsselung an dem Tag rot „🚫 gibt\'s nicht“ mit 0, und die Menge oben enthält diesen Tag nicht. Die anderen Tage rechnen wie immer, nichts wird verschoben. Auf der Liste zeigt der Tag im Feld „Produktionstage“ ein 🚫, und unter „Nach Tagen“ steht beim Produkt „(gibt\'s an dem Tag nicht)“ — an so einem Tag darfst du trotzdem für die Folgetage produzieren. Konnten die Sperren nicht gelesen werden, steht über der Rechnung ein roter Kasten mit dem Grund: Dann ist ohne „gibt\'s nicht“ gerechnet und das Ergebnis kann zu hoch sein. „↻ Neu laden“ rechnet noch einmal.'],
+  ['„Gibt\'s nicht“ (🚫)', 'Im Tageskontext (global) kann eingestellt sein, dass es ein Produkt an einem bestimmten Tag nicht gibt — zum Beispiel an Heiligabend. Dann steht in der Aufschlüsselung an dem Tag rot „🚫 gibt\'s nicht“ mit 0, und die Menge oben enthält diesen Tag nicht. Die anderen Tage rechnen wie immer, nichts wird verschoben. Auf der Liste zeigt der Tag im Feld „Produktionstage“ ein 🚫, und unter „Nach Tagen“ steht beim Produkt „(gibt\'s an dem Tag nicht)“ — an so einem Tag darfst du trotzdem für die Folgetage produzieren. Konnten die Sperren nicht gelesen werden, steht über der Rechnung ein roter Kasten mit dem Grund: Dann ist ohne „gibt\'s nicht“ gerechnet und das Ergebnis kann zu hoch sein. „↻ Neu laden“ rechnet noch einmal. Dasselbe gilt für Feiertage und Hamster: Konnten sie nicht gelesen werden, steht dort ein roter Kasten, gerechnet ist wie an normalen Tagen. In beiden Fällen kann das Ergebnis nicht auf die Liste, bis „↻ Neu laden“ geklappt hat.'],
   ['Mehrere Produkte sammeln', 'Mit „➕ Auf die Liste“ landet das Ergebnis unten in der Liste. So rechnest du ein Produkt nach dem anderen durch. Unter jedem Posten steht, womit gerechnet wurde (Bestand, Fehlmenge, Uhrzeit). So siehst du auch Tage später noch, warum die Zahl so ist.<br><br>Neben jedem Posten gibt es zwei Knöpfe. ✏️ <b>Ändern</b> lädt den Posten zurück in den Rechner: Du passt etwas an und tippst auf „Eintrag aktualisieren“. Der Froster-Status wird dabei nicht übernommen, es gilt der aktuelle. 🗑 <b>Löschen</b> zweimal antippen.<br><br>Unter <b>Rechnerisch benötigt</b> steht, was der Rechner ausgerechnet hat. Ins Feld <b>Eigenes Produktionsziel</b> kannst du eine eigene Zahl schreiben, z. B. 72 statt 63, als Reserve oder weil es glatter ist. Beide Zahlen stehen immer nebeneinander. Liegt dein Ziel unter der Rechnung, erscheint eine rote Warnung. Feld leeren = kein eigenes Ziel.<br><br>Bei <b>Produktionstage</b> tippst du die Tage an, an denen du produzieren willst. Das ist nur eine Notiz für dich: Es wird nichts verteilt und nichts nachgerechnet. Wie viel an welchem Tag, planst du selbst oder im Produktionsplaner. Beim Drucken und bei WhatsApp kommt unten zusätzlich „Nach Tagen“: Für jeden markierten Tag stehen die Produkte dort, mit „Tag 1 von 2“, wenn ein Produkt an zwei Tagen geplant ist. Die Gesamtmenge steht oben. Auf dem Ausdruck hat jede Zeile ein Feld, in das du schreibst, wie viel du an dem Tag produziert hast.<br><br>Die Liste kannst du ausdrucken oder per WhatsApp verschicken. Sie liegt nur auf diesem Gerät und ist 12 Stunden nach der letzten Änderung wieder leer, außer du tippst auf 📌 <b>Behalten</b>. Dann bleibt sie, bis du sie leerst.']
 ];
 
@@ -2122,9 +2142,17 @@ function srSeiteVeraltet() { return srlDatumKey(heute) !== srlDatumKey(new Date(
 function srSperreText() {
   return 'Die Seite ist seit ' + srlTagDatum(srlDatumKey(heute)) + ' offen und rechnet noch ab diesem Tag — bitte neu laden. Deine Liste bleibt erhalten.';
 }
-function srSperreZeigen(el, an) {
+function srSperreZeigen(el, an, text) {
   el.style.display = an ? 'flex' : 'none';
-  if (an) el.querySelector('.sr-liste-sperre-text').textContent = srSperreText();
+  if (an) el.querySelector('.sr-liste-sperre-text').textContent = text || srSperreText();
+  const k = el.querySelector('button'); if (k) k.style.display = text ? 'none' : '';   // v0.32: bei eigenem Text kein Seiten-Neuladen (Eingaben gingen verloren) — „↻ Neu laden“ steht oben
+}
+// v0.32 (Ulf 13.12., 12:34): ohne Feiertage/Hamster oder ohne Sperren nicht auf die Liste. null = frei.
+function srListenSperreText(tk, aus) {
+  if (tk && aus) return 'Feiertage/Hamster und „gibt\'s nicht“ nicht gelesen — so nicht auf die Liste. Oben „↻ Neu laden“.';
+  if (tk) return 'Feiertage/Hamster nicht gelesen — so nicht auf die Liste. Oben „↻ Neu laden“.';
+  if (aus) return '„Gibt\'s nicht“ nicht gelesen — so nicht auf die Liste. Oben „↻ Neu laden“.';
+  return null;
 }
 
 // ── Lesen / Speichern ───────────────────────────────────────────────────
@@ -2174,8 +2202,9 @@ function srListeKnopfAktualisieren() {
   box.style.display = srAktuellerStand ? 'block' : 'none';
   const knopf = document.getElementById('sr-liste-knopf');
   const veraltet = srSeiteVeraltet();
-  srSperreZeigen(document.getElementById('sr-liste-sperre'), !!srAktuellerStand && veraltet);
-  knopf.style.display = veraltet ? 'none' : '';
+  const unsicher = !veraltet && srAktuellerStand ? srAktuellerStand.listenSperre : null;   // v0.32
+  srSperreZeigen(document.getElementById('sr-liste-sperre'), !!srAktuellerStand && (veraltet || !!unsicher), unsicher);
+  knopf.style.display = (veraltet || unsicher) ? 'none' : '';
   document.getElementById('sr-liste-abbrechen').style.display = srBearbeitung ? '' : 'none';
   if (srKnopfMeldung) { knopf.textContent = srKnopfMeldung.text; knopf.classList.add('sr-liste-ok'); return; }
   knopf.classList.remove('sr-liste-ok');
@@ -2184,6 +2213,7 @@ function srListeKnopfAktualisieren() {
 function srListeKnopfTipp() {
   if (!srAktuellerStand) return;
   if (srSeiteVeraltet()) { srListeKnopfAktualisieren(); return; }   // K3
+  if (srAktuellerStand.listenSperre) { srListeKnopfAktualisieren(); return; }   // v0.32: nie unsicher auf die Liste
   const stand = srAktuellerStand;
   let art = null;
   const ok = srListeAktion(srBearbeitung ? 'Eintrag nicht aktualisiert' : 'Nicht auf die Liste gesetzt', (l, jetzt) => {
