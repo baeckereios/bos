@@ -2,15 +2,16 @@
    sr_liste_logik.js — BäckereiOS V2 · Schnellrechner
    Zweck: Sammelliste, reine Logik: kein DOM, kein Firestore, keine Uhr (früher <script id="sr-liste-logik">).
    Ausgezogen aus schnellrechner.html v0.32, Zeilen 935–1383 (zeichengleich).
-   Version: 0.35 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.36 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 08:02 · v0.36 · Sammelliste: Posten verfallen nach 8 Std., Behalten entfällt
      2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
      2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
    ═══════════════════════════════════════════════════════════════════ */
 window.SR_TEILE = window.SR_TEILE || {};
-window.SR_TEILE['sr_liste_logik.js'] = '0.35';   // Anmeldung beim Wächter (Ende schnellrechner.html)
+window.SR_TEILE['sr_liste_logik.js'] = '0.36';   // Anmeldung beim Wächter (Ende schnellrechner.html)
 /* ═══ ENDE KOPF ═══ */
 // ═══ Sammelliste — reine Logik (kein DOM, kein Firestore, keine Uhr) ═══
 // v0.25, 09.12.2026. Anweisung ANWEISUNG_2026-12-09_SCHNELLRECHNER_SAMMELLISTE.md,
@@ -22,8 +23,10 @@ window.SR_TEILE['sr_liste_logik.js'] = '0.35';   // Anmeldung beim Wächter (End
 // es den Produktionsplaner. Nichts aus diesem Block geht an die Kette.
 const SR_LISTE_LS = 'bos_schnellrechner_liste_lokal';
 const SR_LISTE_VERSION = 1;
-const SR_LISTE_HALTBAR_MS = 12 * 60 * 60 * 1000;     // 12 Std. nach letzter Änderung (Ulf, 01:39)
-const SR_LISTE_ALT_MS = 24 * 60 * 60 * 1000;         // ⚠︎ ab hier bei behaltener Liste
+// v0.36 (Ulf, 14.12.2026, 06:52): jeder Posten bleibt 8 Std. ab seiner Berechnung (`verfaelltUm`), dann fällt er
+// weg. 📌 Behalten entfällt. `ts`, `behalten`, `behaltenSeit` werden weiter geschrieben — nur damit v0.35 eine
+// Liste von v0.36 nach einem Zurückspielen ohne Meldung liest (Bau-Doku §2); sie entscheiden über nichts mehr.
+const SR_LISTE_FRIST_MS = 8 * 60 * 60 * 1000;
 const SR_LISTE_WA_GRENZE = 3500;                     // Zeichen; darüber sichtbarer Hinweis, trotzdem senden
 const SRL_WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
@@ -61,8 +64,6 @@ function srlPruefeForm(o) {
   if (!o || typeof o !== 'object') throw new Error('kein Listen-Objekt');
   if (o.version !== SR_LISTE_VERSION) throw new Error('unbekannte Fassung ' + JSON.stringify(o.version) + ' (erwartet ' + SR_LISTE_VERSION + ')');
   if (!istZahl(o.ts)) throw new Error('Zeitstempel fehlt');
-  if (typeof o.behalten !== 'boolean') throw new Error('Feld „behalten“ fehlt');
-  if (o.behalten && !istZahl(o.behaltenSeit)) throw new Error('„behalten seit“ fehlt');
   if (!Array.isArray(o.eintraege)) throw new Error('Einträge sind keine Liste');
   o.eintraege.forEach((e, i) => {
     const wo = 'Eintrag ' + (i + 1) + ': ';
@@ -77,6 +78,7 @@ function srlPruefeForm(o) {
     const g = e.grundlage;
     if (!g || typeof g !== 'object') throw new Error(wo + 'Rechengrundlage fehlt');
     if (!istZahl(g.bestand) || !istZahl(g.fehlmenge) || !istZahl(g.berechnetUm)) throw new Error(wo + 'Rechengrundlage unvollständig');
+    if (e.verfaelltUm !== undefined && !istZahl(e.verfaelltUm)) throw new Error(wo + 'Verfallszeit ungültig');   // v0.36, optional
     if (typeof g.fehlmengeHaken !== 'boolean' || typeof g.frosterFertig !== 'boolean') throw new Error(wo + 'Rechengrundlage unvollständig');
     if (!Array.isArray(g.zuTage) || !g.zuTage.every(srlIstKey)) throw new Error(wo + '„zu“-Tage ungültig');
     if (g.ausTage !== undefined && !(Array.isArray(g.ausTage) && g.ausTage.every(srlIstKey))) throw new Error(wo + '„gibt\'s nicht“-Tage ungültig');   // v0.31, optional
@@ -87,19 +89,82 @@ function srlPruefeForm(o) {
   return o;
 }
 
-// Liest den rohen localStorage-Text. → { liste, meldung, abgelaufen }
-// meldung = Klartext für den roten Kasten (nur bei kaputter Liste).
+// Liest den rohen localStorage-Text. → { liste, meldung, entfernt, geaendert }
+// meldung = Klartext für den roten Kasten (nur bei kaputter Liste). entfernt/geaendert wie srlBereinigen.
 function srlLeseListe(roh, jetzt) {
-  if (roh === null || roh === undefined || roh === '') return { liste: srlLeereListe(jetzt), meldung: null, abgelaufen: false };
+  if (roh === null || roh === undefined || roh === '') return { liste: srlLeereListe(jetzt), meldung: null, entfernt: [], geaendert: false };
   let o;
   try {
     o = JSON.parse(roh);
     srlPruefeForm(o);
   } catch (fehler) {
-    return { liste: srlLeereListe(jetzt), meldung: 'Gespeicherte Liste nicht lesbar (' + (fehler && fehler.message ? fehler.message : String(fehler)) + ') — neu angefangen.', abgelaufen: false };
+    return { liste: srlLeereListe(jetzt), meldung: 'Gespeicherte Liste nicht lesbar (' + (fehler && fehler.message ? fehler.message : String(fehler)) + ') — neu angefangen.', entfernt: [], geaendert: false };
   }
-  if (!o.behalten && (jetzt - o.ts) >= SR_LISTE_HALTBAR_MS) return { liste: srlLeereListe(jetzt), meldung: null, abgelaufen: true };
-  return { liste: o, meldung: null, abgelaufen: false };
+  const b = srlBereinigen(o, jetzt);
+  return { liste: b.liste, meldung: null, entfernt: b.entfernt, geaendert: b.geaendert };
+}
+
+// ── v0.36: Verfall je Posten ────────────────────────────────────────────
+// Ende der 8 Stunden. Fehlt `verfaelltUm` (Liste von v0.35), gilt berechnetUm + 8 Std. Gekappt auf jetzt + 8 Std.:
+// Wurde die Geräteuhr zurückgestellt, lebt kein Posten länger als 8 Std. ab dem Moment, in dem das bemerkt wird.
+function srlVerfallUm(e, jetzt) {
+  const basis = (typeof e.verfaelltUm === 'number' && isFinite(e.verfaelltUm)) ? e.verfaelltUm : e.grundlage.berechnetUm + SR_LISTE_FRIST_MS;
+  return Math.min(basis, jetzt + SR_LISTE_FRIST_MS);
+}
+// → { liste, entfernt: [{ id, produktName, berechnetUm }], geaendert }. Fällt, wer jetzt ≥ Verfallszeit
+// (7:59 bleibt, 8:00 fällt). Schreibt Verfallszeit (ergänzt/gekappt) und Behalten = aus in die Kopie.
+function srlBereinigen(liste, jetzt) {
+  const l = srlKopie(liste), entfernt = [];
+  let geaendert = false;
+  if (l.behalten !== false || l.behaltenSeit !== null) { l.behalten = false; l.behaltenSeit = null; geaendert = true; }
+  l.eintraege = l.eintraege.filter(e => {
+    const v = srlVerfallUm(e, jetzt);
+    if (jetzt >= v) { entfernt.push({ id: e.id, produktName: e.produktName, berechnetUm: e.grundlage.berechnetUm }); geaendert = true; return false; }
+    if (e.verfaelltUm !== v) { e.verfaelltUm = v; geaendert = true; }
+    return true;
+  });
+  return { liste: l, entfernt: entfernt, geaendert: geaendert };
+}
+// Uhrzeit, Wochentag nur wenn nicht heute: „12:05“ bzw. „Di 06:05“
+function srlUhrMitTag(ms, jetzt) {
+  const d = new Date(ms), hm = srlPad2(d.getHours()) + ':' + srlPad2(d.getMinutes());
+  return srlDatumKey(d) === srlDatumKey(new Date(jetzt)) ? hm : SRL_WT[d.getDay()] + ' ' + hm;
+}
+// Restzeit als Differenz der Uhrminuten — so passen „bis 12:05“ und „noch 3 Std 20 Min“ immer zusammen
+function srlRestMinuten(ms, jetzt) { return Math.floor(ms / 60000) - Math.floor(jetzt / 60000); }
+function srlRestText(min) {
+  if (min < 1) return 'unter 1 Min';
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? (m ? h + ' Std ' + m + ' Min' : h + ' Std') : m + ' Min';
+}
+// Zu alte Rechnung (≥ 8 Std.) darf nicht auf die Liste. → null oder Klartext
+function srlZuAltText(stand, jetzt) {
+  const b = stand && stand.grundlage ? stand.grundlage.berechnetUm : null;
+  if (typeof b !== 'number' || jetzt - b < SR_LISTE_FRIST_MS) return null;
+  return 'Diese Rechnung ist von ' + srlUhrMitTag(b, jetzt) + ' und älter als 8 Stunden. Bitte neu rechnen.';
+}
+// Kopfzeile der Liste. → null (leer) oder { text, warn, naechsterUm }
+function srlFristText(liste, jetzt) {
+  if (!liste.eintraege.length) return null;
+  const naechster = Math.min.apply(null, liste.eintraege.map(e => srlVerfallUm(e, jetzt)));
+  const min = srlRestMinuten(naechster, jetzt), warn = min < 60;
+  const d = new Date(naechster), hm = srlPad2(d.getHours()) + ':' + srlPad2(d.getMinutes());
+  const heute = srlDatumKey(d) === srlDatumKey(new Date(jetzt));
+  const rest = ' (noch ' + srlRestText(min) + ').';
+  const text = (warn ? '⚠︎ ' : '🕒 ') + (liste.eintraege.length === 1
+    ? 'Bleibt bis ' + (heute ? hm : SRL_WT[d.getDay()] + ' ' + hm) + rest
+    : 'Posten bleiben 8 Stunden. Der nächste verfällt ' + (heute ? 'um ' + hm : SRL_WT[d.getDay()] + ' um ' + hm) + rest)
+    + (warn ? ' Aufheben: WhatsApp oder Drucken.' : '');
+  return { text: text, warn: warn, naechsterUm: naechster };
+}
+// Je Posten, am Ende der Grundlage-Zeile (nur Bildschirm, nie Druck/WhatsApp)
+function srlBleibtText(e, jetzt) {
+  const v = srlVerfallUm(e, jetzt), warn = srlRestMinuten(v, jetzt) < 60;
+  return { text: (warn ? '⚠︎ ' : '') + 'bleibt bis ' + srlUhrMitTag(v, jetzt), warn: warn };
+}
+function srlEntferntText(entfernt, jetzt) {
+  // Tag bezogen auf den Moment des Entfernens (gemeldetUm), damit sich der Text um Mitternacht nicht ändert
+  return '🧹 Nach 8 Stunden entfernt: ' + entfernt.map(x => x.produktName + ' (gerechnet ' + srlUhrMitTag(x.berechnetUm, x.gemeldetUm || jetzt) + ')').join(', ') + '.';
 }
 
 // ── Einträge ────────────────────────────────────────────────────────────
@@ -162,8 +227,11 @@ function srlEinfuegen(liste, stand, jetzt, neueId) {
   const l = srlKopie(liste);
   const i = l.eintraege.findIndex(e => e.legacyKey === stand.legacyKey);
   let art, id;
+  const zuAlt = srlZuAltText(stand, jetzt);
+  if (zuAlt) throw new Error(zuAlt);
   if (i >= 0) { l.eintraege[i] = srlUeberschreiben(l.eintraege[i], stand); art = 'ersetzt'; id = l.eintraege[i].id; }
   else { id = neueId; l.eintraege.push(srlEintragAusStand(stand, id)); art = 'hinzugefuegt'; }
+  srlVerfallSetzen(l, id, stand, jetzt);   // v0.36: neu gerechnet = neue 8 Std.
   l.ts = jetzt;
   return { liste: l, art: art, id: id };
 }
@@ -172,13 +240,21 @@ function srlEinfuegen(liste, stand, jetzt, neueId) {
 function srlAktualisieren(liste, id, stand, jetzt) {
   const l = srlKopie(liste);
   const i = l.eintraege.findIndex(e => e.id === id);
-  if (i < 0) throw new Error('Der Posten, der bearbeitet wurde, steht nicht mehr auf der Liste (gelöscht oder Liste abgelaufen).');
+  if (i < 0) throw new Error('Der Posten, der bearbeitet wurde, steht nicht mehr auf der Liste (gelöscht oder nach 8 Stunden entfernt).');
   if (l.eintraege[i].legacyKey !== stand.legacyKey) throw new Error('Produkt passt nicht zum bearbeiteten Posten (' + l.eintraege[i].produktName + ').');
+  const zuAlt = srlZuAltText(stand, jetzt);
+  if (zuAlt) throw new Error(zuAlt);
   l.eintraege[i] = srlUeberschreiben(l.eintraege[i], stand);
+  srlVerfallSetzen(l, id, stand, jetzt);   // v0.36: neu gerechnet = neue 8 Std.
   l.ts = jetzt;
   return { liste: l, art: 'aktualisiert', id: id };
 }
 
+// v0.36: Verfallszeit eines (neu) gerechneten Postens — min(berechnetUm, jetzt) + 8 Std. (Uhr zurückgestellt)
+function srlVerfallSetzen(l, id, stand, jetzt) {
+  const e = l.eintraege.find(x => x.id === id);
+  e.verfaelltUm = Math.min(stand.grundlage.berechnetUm, jetzt) + SR_LISTE_FRIST_MS;
+}
 function srlFinde(liste, id) {
   const e = liste.eintraege.find(x => x.id === id);
   if (!e) throw new Error('Posten nicht gefunden (Liste inzwischen geändert?)');
@@ -258,24 +334,10 @@ function srlChips(e, heuteKey) {
   });
 }
 
-// ── 📌 Behalten ─────────────────────────────────────────────────────────
-function srlBehaltenUmschalten(liste, jetzt) {
-  const l = srlKopie(liste);
-  if (l.behalten) { l.behalten = false; l.behaltenSeit = null; l.ts = jetzt; }   // ab jetzt wieder 12 Std.
-  else { l.behalten = true; l.behaltenSeit = jetzt; }
-  return l;
-}
+// ── Kopf (v0.36: nur noch „ab …“; 📌 Behalten und „⚠︎ Zahlen von …“ sind entfallen) ──
 function srlKopf(liste, jetzt) {
   const heute = srlDatumKey(new Date(jetzt));
-  const r = { ab: 'ab ' + srlTagDatum(heute), behalten: null, alt: null };
-  if (liste.behalten) {
-    r.behalten = '📌 behalten seit ' + srlZeitpunktLang(liste.behaltenSeit);
-    if (liste.eintraege.length) {
-      const aelteste = Math.min.apply(null, liste.eintraege.map(e => e.grundlage.berechnetUm));
-      if (jetzt - aelteste > SR_LISTE_ALT_MS) r.alt = '⚠︎ Zahlen von ' + srlTagDatum(srlDatumKey(new Date(aelteste))) + ' — Bestand inzwischen geprüft?';
-    }
-  }
-  return r;
+  return { ab: 'ab ' + srlTagDatum(heute) };
 }
 
 // ── Texte je Posten ─────────────────────────────────────────────────────
@@ -409,7 +471,6 @@ const SRL_DRUCK_CSS = [
   '.srl-d-ziel { display: inline-block; border: 1.5px dashed #000; border-radius: 3px; padding: 0.5mm 1.5mm; }',
   '.srl-d-kasten { display: inline-block; width: 20mm; height: 7mm; border: 1.2px solid #000; border-radius: 1mm; }',
   '.srl-d-klein { display: block; margin-top: 1mm; font-size: 8.5pt; font-weight: 700; }',
-  '.srl-d-warn { font-weight: 700; }',
   '.srl-d-kopf { margin-bottom: 4mm; font-size: 10pt; }',
   '.srl-d-fuss { margin-top: 5mm; font-size: 8.5pt; color: #333; border-top: 1px solid #888; padding-top: 2mm; }',
   '.srl-d-zahl { white-space: nowrap; }',
@@ -427,7 +488,7 @@ const SRL_DRUCK_CSS = [
 
 function srlDruckHTML(liste, jetzt) {
   const kopf = srlKopf(liste, jetzt);
-  let h = '<div class="srl-d-kopf">' + srlEsc(kopf.ab) + (kopf.behalten ? ' · ' + srlEsc(kopf.behalten) : '') + (kopf.alt ? '<br><span class="srl-d-warn">' + srlEsc(kopf.alt) + '</span>' : '') + '</div>';
+  let h = '<div class="srl-d-kopf">' + srlEsc(kopf.ab) + '</div>';
   h += '<table class="srl-d-tab"><colgroup><col style="width:25%"><col style="width:19%"><col style="width:20%"><col style="width:23%"><col style="width:13%"></colgroup>'
     + '<thead><tr><th>Produkt</th><th>Rechnerisch benötigt</th><th>Eigenes Produktionsziel</th><th>Produktionstage</th><th>bis</th></tr></thead>';
   liste.eintraege.forEach(e => {

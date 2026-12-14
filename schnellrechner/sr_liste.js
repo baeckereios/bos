@@ -2,15 +2,16 @@
    sr_liste.js — BäckereiOS V2 · Schnellrechner
    Zweck: Sammelliste: Oberfläche, Drucken und WhatsApp (früher der dritte Skriptblock).
    Ausgezogen aus schnellrechner.html v0.32, Zeilen 2110–2524 (zeichengleich).
-   Version: 0.35 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.36 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 08:02 · v0.36 · Sammelliste: Posten verfallen nach 8 Std., Behalten entfällt
      2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
      2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
    ═══════════════════════════════════════════════════════════════════ */
 window.SR_TEILE = window.SR_TEILE || {};
-window.SR_TEILE['sr_liste.js'] = '0.35';   // Anmeldung beim Wächter (Ende schnellrechner.html)
+window.SR_TEILE['sr_liste.js'] = '0.36';   // Anmeldung beim Wächter (Ende schnellrechner.html)
 /* ═══ ENDE KOPF ═══ */
 // ═══ Sammelliste — Oberfläche (09.12.2026, v0.25) ═══════════════════════
 // Reine Logik steht oben im Block „sr-liste-logik“ (srl…-Funktionen). Hier nur
@@ -27,6 +28,8 @@ let srRenderAusstehend = false;      // v0.27 (N4): Neuzeichnen zurückgestellt 
 let srZeigerUnten = false;
 let srKnopfMeldung = null;           // { text, zeit }
 let srKarteSperre = false;           // K3-Hinweis in der Karte (nach ✏️ auf veralteter Seite)
+let srEntferntHinweis = null;        // v0.36: { posten: [...], bearbeitung: Name|null, nochmal: bool } — nie gespeichert
+let srListeUhrZeit = null;           // v0.36: Minutentakt (setTimeout-Kette)
 
 function srListeFehler(text, fehler) {
   if (fehler) console.error('Schnellrechner-Liste: ' + text, fehler);
@@ -68,16 +71,93 @@ function srListeLaden() {
   const r = srlLeseListe(roh, Date.now());
   srListe = r.liste;
   if (r.meldung) srListeFehler(r.meldung, new Error(r.meldung));
-  if ((r.abgelaufen || r.meldung) && srBearbeitung) srListeBearbeitungBeenden();
-  srListeRendern();
+  if (r.meldung && srBearbeitung) srListeBearbeitungBeenden();
+  // v0.36: frisches Laden räumt still auf (kein Hinweis „entfernt“); Bereinigtes sofort speichern
+  if (!r.meldung && r.geaendert) srListeSpeichern(srListe);
+  else srListeRendern();
 }
-// Vor jeder Aktion: ist die Liste inzwischen abgelaufen?
+// ── v0.36: Aufräumen nach 8 Stunden (Takt, Rückkehr aus dem Hintergrund, vor jeder Aktion) ──
+// → Liste der entfernten Posten. Mit Hinweis „entfernt“; endet die Bearbeitung, wenn ihr Posten fällt.
+function srListeBereinigenJetzt() {
+  const r = srlBereinigen(srListe, Date.now());
+  if (!r.geaendert) return [];
+  if (r.entfernt.length) {
+    const bearb = srBearbeitung ? r.entfernt.find(x => x.id === srBearbeitung.id) : null;
+    srEntferntMelden(r.entfernt, bearb ? bearb.produktName : null);
+    if (bearb) srListeBearbeitungBeenden();
+    r.entfernt.forEach(x => { delete srZielFehler[x.id]; if (srLoeschBereit && srLoeschBereit.id === x.id) { clearTimeout(srLoeschBereit.zeit); srLoeschBereit = null; } });
+  }
+  srListeSpeichern(r.liste);
+  return r.entfernt;
+}
+// Vor jeder Aktion: Abgelaufenes ist weg (mit Hinweis)
 function srListeFrisch() {
-  const r = srlLeseListe(JSON.stringify(srListe), Date.now());
-  if (r.abgelaufen) { srListe = r.liste; if (srBearbeitung) srListeBearbeitungBeenden(); }
+  srListeBereinigenJetzt();
   return srListe;
 }
+function srEntferntMelden(entfernt, bearbeitet) {
+  if (!srEntferntHinweis) srEntferntHinweis = { posten: [], bearbeitung: null, nochmal: false };
+  const jetzt = Date.now();
+  srEntferntHinweis.posten = srEntferntHinweis.posten.concat(entfernt.map(x => Object.assign({ gemeldetUm: jetzt }, x)));
+  if (bearbeitet) srEntferntHinweis.bearbeitung = bearbeitet;
+  srEntferntZeichnen();
+}
+function srEntferntWeg() { if (srEntferntHinweis) { srEntferntHinweis = null; srEntferntZeichnen(); } }
+function srEntferntSchliessen() { srEntferntWeg(); srListeRendern(); }
+// Nur das Hinweis-Element (und die Sichtbarkeit der Karte) — fasst nie ein Ziel-Feld an
+function srEntferntZeichnen() {
+  const el = document.getElementById('sr-liste-entfernt');
+  const h = srEntferntHinweis;
+  if (!h) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  const jetzt = Date.now();
+  let t = '<div>' + srlEsc(srlEntferntText(h.posten, jetzt)) + '</div>';
+  if (h.bearbeitung) t += '<div>✏️ Bearbeitung beendet — ' + srlEsc(h.bearbeitung) + ' wurde nach 8 Stunden entfernt. Deine Eingaben stehen noch im Rechner: neu rechnen und „➕ Auf die Liste“.</div>';
+  if (h.nochmal) t += '<div>Die Liste hat sich eben geändert — bitte prüfen und noch einmal tippen.</div>';
+  el.innerHTML = '<div class="srl-entfernt-text">' + t + '</div><button type="button" class="sr-liste-btn" onclick="srEntferntSchliessen()" aria-label="Hinweis schließen">✕ Schließen</button>';
+  el.style.display = 'flex';
+  document.getElementById('sr-liste-karte').style.display = 'block';
+}
+// Minutentakt: läuft, solange Posten auf der Liste stehen oder ein Ergebnis im Rechner steht (KC V1).
+// Nächstes Ziel: volle Minute, nächster Verfall oder 8 Std. des offenen Ergebnisses — was zuerst kommt.
+function srListeUhrStellen() {
+  if (srListeUhrZeit) { clearTimeout(srListeUhrZeit); srListeUhrZeit = null; }
+  const jetzt = Date.now();
+  const ziele = srListe.eintraege.map(e => srlVerfallUm(e, jetzt));
+  if (srAktuellerStand && srAktuellerStand.grundlage) ziele.push(srAktuellerStand.grundlage.berechnetUm + SR_LISTE_FRIST_MS);
+  if (!ziele.length) return;
+  let ziel = (Math.floor(jetzt / 60000) + 1) * 60000;
+  ziele.forEach(z => { if (z > jetzt && z < ziel) ziel = z; });
+  srListeUhrZeit = setTimeout(srListeUhr, Math.max(1000, ziel - jetzt + 50));
+}
+// Je Takt: aufräumen (auch bei Tageswechsel-Sperre und im Vorschau-Tab, KC V2), sonst nur Text auffrischen
+function srListeUhr() {
+  srListeUhrZeit = null;
+  try {
+    srListeBereinigenJetzt();
+    srListeUhrZeichnen();
+    srListeKnopfAktualisieren();   // zeigt auch K3 und „zu alte Rechnung“ ohne Tippen
+  } catch (fehler) {
+    srListeFehler('Liste: Aufräumen nach 8 Stunden fehlgeschlagen: ' + srFehlerText(fehler), fehler);
+  }
+  srListeUhrStellen();
+}
+// Kopfzeile und „bleibt bis“ je Posten per textContent — kein Neuzeichnen, Fokus und Eingabe bleiben unberührt
+function srListeUhrZeichnen() {
+  const jetzt = Date.now();
+  const f = srlFristText(srListe, jetzt);
+  const kz = document.getElementById('sr-liste-frist');
+  if (kz && f) { kz.textContent = f.text; kz.classList.toggle('warn', f.warn); }
+  document.querySelectorAll('#sr-liste-posten .srl-bleibt').forEach(sp => {
+    const e = srListe.eintraege.find(x => x.id === sp.getAttribute('data-bleibt-id'));
+    if (!e) return;
+    const b = srlBleibtText(e, jetzt);
+    sp.textContent = ' · ' + b.text; sp.classList.toggle('warn', b.warn);
+  });
+}
 function srListeSpeichern(neu) {
+  const r = srlBereinigen(neu, Date.now());   // v0.36: nie einen abgelaufenen Posten schreiben (zwei Tabs)
+  if (r.entfernt.length) srEntferntMelden(r.entfernt, null);
+  neu = r.liste;
   srListe = neu;
   try {
     localStorage.setItem(SR_LISTE_LS, JSON.stringify(neu));
@@ -88,6 +168,7 @@ function srListeSpeichern(neu) {
   srListeRendern();
 }
 function srListeAktion(beschreibung, fn) {
+  srEntferntWeg();   // v0.36: Änderung an der Liste schließt den alten Hinweis; ein neuer kann beim Bereinigen kommen
   try { srListeSpeichern(fn(srListeFrisch(), Date.now())); return true; }
   catch (fehler) { srListeFehler(beschreibung + ': ' + srFehlerText(fehler), fehler); srListeRendern(); return false; }
 }
@@ -107,18 +188,20 @@ function srListeKnopfAktualisieren() {
   box.style.display = srAktuellerStand ? 'block' : 'none';
   const knopf = document.getElementById('sr-liste-knopf');
   const veraltet = srSeiteVeraltet();
-  const unsicher = !veraltet && srAktuellerStand ? srAktuellerStand.listenSperre : null;   // v0.32
+  const unsicher = !veraltet && srAktuellerStand ? (srAktuellerStand.listenSperre || srlZuAltText(srAktuellerStand, Date.now())) : null;   // v0.32; v0.36: zu alte Rechnung
   srSperreZeigen(document.getElementById('sr-liste-sperre'), !!srAktuellerStand && (veraltet || !!unsicher), unsicher);
   knopf.style.display = (veraltet || unsicher) ? 'none' : '';
   document.getElementById('sr-liste-abbrechen').style.display = srBearbeitung ? '' : 'none';
   if (srKnopfMeldung) { knopf.textContent = srKnopfMeldung.text; knopf.classList.add('sr-liste-ok'); return; }
   knopf.classList.remove('sr-liste-ok');
   knopf.textContent = srBearbeitung ? '✓ Eintrag aktualisieren' : '➕ Auf die Liste';
+  srListeUhrStellen();   // v0.36: Ergebnis da oder weg → Takt neu stellen
 }
 function srListeKnopfTipp() {
   if (!srAktuellerStand) return;
   if (srSeiteVeraltet()) { srListeKnopfAktualisieren(); return; }   // K3
   if (srAktuellerStand.listenSperre) { srListeKnopfAktualisieren(); return; }   // v0.32: nie unsicher auf die Liste
+  if (srlZuAltText(srAktuellerStand, Date.now())) { srListeKnopfAktualisieren(); return; }   // v0.36: Rechnung ≥ 8 Std.
   const stand = srAktuellerStand;
   let art = null;
   const ok = srListeAktion(srBearbeitung ? 'Eintrag nicht aktualisiert' : 'Nicht auf die Liste gesetzt', (l, jetzt) => {
@@ -176,7 +259,7 @@ async function srListeAendern(id) {
   srListeFrisch();
   if (srSeiteVeraltet()) { srKarteSperre = true; srListeRendern(); return; }   // K3: auch ✏️ gesperrt
   const e = srListe.eintraege.find(x => x.id === id);
-  if (!e) { srListeFehler('Posten nicht mehr auf der Liste (gelöscht oder abgelaufen).'); srListeRendern(); return; }
+  if (!e) { srListeFehler('Posten nicht mehr auf der Liste (gelöscht oder nach 8 Stunden entfernt).'); srListeRendern(); return; }
   try {
     const produkt = produktConfig.find(p => p.legacyKey === e.legacyKey);
     if (!produkt) throw new Error('„' + e.produktName + '“ steht nicht mehr in der Produktauswahl (Saison-Pause oder nicht mehr für den Schnellrechner freigegeben). Der Posten bleibt unverändert.');
@@ -265,7 +348,6 @@ function srListeLoeschenTipp(id) {
 }
 
 // ── Fußleiste ───────────────────────────────────────────────────────────
-function srListeBehalten() { srListeAktion('📌 nicht umgeschaltet', (l, jetzt) => srlBehaltenUmschalten(l, jetzt)); }
 function srListeLeerenTipp() {
   if (srLeerenBereit) clearTimeout(srLeerenBereit);
   srLeerenBereit = setTimeout(() => { srLeerenBereit = null; srListeRendern(); }, 3000);
@@ -288,7 +370,8 @@ function srListeLeerenNein() {
 // WhatsApp: MUSS synchron im Klick öffnen (kein await, kein setTimeout davor)
 function srListeWhatsapp() {
   try {
-    const l = srListeFrisch();
+    if (srListeBereinigenJetzt().length) { srEntferntHinweis.nochmal = true; srEntferntZeichnen(); srListeRendern(); return; }   // v0.36 (F6)
+    const l = srListe;
     if (!l.eintraege.length) throw new Error('Die Liste ist leer — nichts zu senden.');
     if (!window.BOS_TEILEN) throw new Error('bos_teilen.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?). Hilft das nicht: Ulf Bescheid sagen.');
     const w = srlWhatsappText(l, Date.now());
@@ -301,7 +384,8 @@ function srListeWhatsapp() {
 }
 function srListeDrucken() {
   try {
-    const l = srListeFrisch();
+    if (srListeBereinigenJetzt().length) { srEntferntHinweis.nochmal = true; srEntferntZeichnen(); srListeRendern(); return; }   // v0.36 (F6)
+    const l = srListe;
     if (!l.eintraege.length) throw new Error('Die Liste ist leer — nichts zu drucken.');
     if (!window.BOS_DRUCK || typeof window.BOS_DRUCK.drucken !== 'function') throw new Error('bos_druck.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?).');
     const d = srlDruckHTML(l, Date.now());
@@ -350,7 +434,8 @@ function srPostenHTML(e, heuteKey) {
     h += '</div>';
   }
   if (e.hinweis) h += '<div class="srl-hinweis">ℹ︎ ' + srlEsc(e.hinweis) + '</div>';
-  h += '<div class="srl-z2">' + srlEsc(srlGrundlageText(e)) + '</div>';
+  const bleibt = srlBleibtText(e, Date.now());   // v0.36: nur hier, nie in srlGrundlageText (die speist auch den Druck)
+  h += '<div class="srl-z2">' + srlEsc(srlGrundlageText(e)) + '<span class="srl-bleibt' + (bleibt.warn ? ' warn' : '') + '" data-bleibt-id="' + srlEsc(e.id) + '"> · ' + srlEsc(bleibt.text) + '</span></div>';
   const loeschen = srLoeschBereit && srLoeschBereit.id === e.id;
   h += '</div><div class="srl-knoepfe">'
     + '<button type="button" class="sr-liste-btn srl-kn" data-aktion="aendern" title="Ändern" aria-label="Ändern"><span class="srl-kn-zeichen">✏️</span><span class="srl-kn-wort">Ändern</span></button>'
@@ -365,27 +450,26 @@ function srListeRendern() {
   const l = srListe;
   const fehlerSichtbar = document.getElementById('sr-liste-fehler').style.display !== 'none';
   srSperreZeigen(document.getElementById('sr-liste-sperre-karte'), srKarteSperre && srSeiteVeraltet());
+  srEntferntZeichnen();
   if (!l.eintraege.length) {
     document.getElementById('sr-liste-posten').innerHTML = '';
-    karte.style.display = fehlerSichtbar ? 'block' : 'none';
-    document.getElementById('sr-liste-kopf').innerHTML = '';
+    karte.style.display = (fehlerSichtbar || srEntferntHinweis) ? 'block' : 'none';   // v0.36: Hinweis „entfernt“ hält die Karte offen
+    document.getElementById('sr-liste-kopf').innerHTML = srEntferntHinweis ? '<div class="srl-k-titel">Gesamtmengen</div>' : '';
+    karte.querySelector('.sr-liste-fuss').style.display = 'none';   // v0.36: leere Karte (nur Hinweis/Fehler) ohne Drucken/WhatsApp
     document.getElementById('sr-liste-leeren').innerHTML = '';
     srListeKnopfAktualisieren();
     return;
   }
   karte.style.display = 'block';
+  karte.querySelector('.sr-liste-fuss').style.display = '';
   const jetzt = Date.now();
   const kopf = srlKopf(l, jetzt);
+  const frist = srlFristText(l, jetzt);   // v0.36
   document.getElementById('sr-liste-kopf').innerHTML =
     '<div class="srl-k-titel">Gesamtmengen <span>· ' + srlEsc(kopf.ab) + '</span></div>'
-    + (kopf.behalten ? '<div class="srl-k-behalten">' + srlEsc(kopf.behalten) + '</div>' : '')
-    + (kopf.alt ? '<div class="srl-k-alt">' + srlEsc(kopf.alt) + '</div>' : '');
+    + '<div class="srl-k-frist' + (frist.warn ? ' warn' : '') + '" id="sr-liste-frist">' + srlEsc(frist.text) + '</div>';
   const heuteKey = srlDatumKey(new Date(jetzt));
   document.getElementById('sr-liste-posten').innerHTML = l.eintraege.map(e => srPostenHTML(e, heuteKey)).join('');
-  const behalten = document.getElementById('sr-liste-behalten');
-  behalten.classList.toggle('an', !!l.behalten);
-  behalten.setAttribute('aria-pressed', String(!!l.behalten));
-  behalten.textContent = l.behalten ? '📌 Behalten: an' : '📌 Behalten';
   document.getElementById('sr-liste-leeren').innerHTML = srLeerenBereit
     ? '<span class="srl-frage">Wirklich leeren?</span><button type="button" class="sr-liste-btn sr-liste-btn-rot" onclick="srListeLeerenJa()">Ja</button><button type="button" class="sr-liste-btn" onclick="srListeLeerenNein()">Nein</button>'
     : '<button type="button" class="sr-liste-btn" onclick="srListeLeerenTipp()">Liste leeren</button>';
@@ -418,12 +502,14 @@ document.addEventListener('pointerdown', function () { srZeigerUnten = true; }, 
 function srZeigerHoch() { srZeigerUnten = false; setTimeout(srListeNachholen, 0); }   // erst nach dem Klick
 document.addEventListener('pointerup', srZeigerHoch, true);
 document.addEventListener('pointercancel', srZeigerHoch, true);
-// Liste läuft ab, während die Seite im Hintergrund liegt; Tageswechsel (K3)
-document.addEventListener('visibilitychange', function () {
-  if (document.visibilityState !== 'visible') return;
+// Posten verfallen, während die Seite im Hintergrund liegt (Zeitgeber werden dort gebremst); Tageswechsel (K3)
+function srListeZurueck() {
   srZeigerUnten = false;  // ein Loslassen außerhalb der Seite ginge sonst verloren
-  srListeFrisch();      // nur Ablauf prüfen — nicht neu aus dem Speicher lesen (sonst ginge eine
-  srListeRendern();     // nicht speicherbare Liste verloren)
-});
+  srListeBereinigenJetzt();   // nur Ablauf prüfen — nicht neu aus dem Speicher lesen (sonst ginge eine
+  srListeRendern();           // nicht speicherbare Liste verloren); mit Hinweis „entfernt“
+  srListeUhrStellen();
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') srListeZurueck(); });
+window.addEventListener('pageshow', function (ev) { if (ev.persisted) srListeZurueck(); });   // v0.36: aus dem Zwischenspeicher des Browsers
 
 srListeLaden();

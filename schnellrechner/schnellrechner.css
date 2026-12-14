@@ -2,14 +2,15 @@
    schnellrechner.css — BäckereiOS V2 · Schnellrechner
    Zweck: Aussehen des Schnellrechners (früher der <style>-Block der Seite).
    Ausgezogen aus schnellrechner.html v0.32, Zeilen 385–752 (zeichengleich).
-   Version: 0.35 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.36 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 08:02 · v0.36 · Sammelliste: Posten verfallen nach 8 Std., Behalten entfällt
      2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
      2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
    ═══════════════════════════════════════════════════════════════════ */
-:root { --sr-css-version: "0.35"; }   /* Anmeldung beim Wächter */
+:root { --sr-css-version: "0.36"; }   /* Anmeldung beim Wächter */
 /* ═══ ENDE KOPF ═══ */
   * { box-sizing: border-box; }
   body {
@@ -297,11 +298,23 @@
   .sr-liste-kopf { margin-bottom: var(--bos-space-sm, 14px); }
   .sr-liste-kopf .srl-k-titel { font-family: var(--bos-font-display, 'Fraunces'); font-weight: 900; font-size: var(--bos-font-lg, 1.15rem); }
   .sr-liste-kopf .srl-k-titel span { color: var(--bos-text-dim); font-weight: 700; font-size: var(--bos-font-md, 0.95rem); }
-  .sr-liste-kopf .srl-k-behalten { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-xs, 0.75rem); font-weight: 800; color: var(--bos-text-dim); }
-  .sr-liste-kopf .srl-k-alt {
+  /* v0.36: Kopfzeile „🕒 Bleibt bis …“; letzte Stunde Warnung — Schrift --bos-text (--bos-warn als Schrift hell nur 3,5 : 1),
+     Farbe über Rahmen und Grund, immer mit ⚠︎ und Wort */
+  .sr-liste-kopf .srl-k-frist { margin-top: var(--bos-space-3xs, 4px); font-size: var(--bos-font-sm, 0.8rem); font-weight: 700; color: var(--bos-text-dim); }
+  .sr-liste-kopf .srl-k-frist.warn {
     margin-top: var(--bos-space-2xs, 8px); padding: var(--bos-space-2xs, 8px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
-    border: 1.5px solid var(--bos-warn); color: var(--bos-warn); background: var(--bos-warn-glow-soft); font-weight: 800; font-size: var(--bos-font-sm, 0.8rem);
+    border: 1.5px solid var(--bos-warn); color: var(--bos-text); background: var(--bos-warn-glow-soft); font-weight: 800;
   }
+  .srl-bleibt.warn { color: var(--bos-text); font-weight: 800; }
+  /* v0.36: Hinweis „🧹 Nach 8 Stunden entfernt …“ — Status, kein Fehler: neutral grau, nicht rot */
+  .sr-liste-entfernt {
+    display: flex; gap: var(--bos-space-xs, 10px); align-items: flex-start; justify-content: space-between;
+    margin-bottom: var(--bos-space-sm, 12px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
+    border: 1.5px solid var(--bos-text-faint); background: color-mix(in srgb, var(--bos-text-faint) 12%, transparent);
+    color: var(--bos-text); font-weight: 700; font-size: var(--bos-font-sm, 0.8rem);
+  }
+  .sr-liste-entfernt .srl-entfernt-text > div + div { margin-top: var(--bos-space-3xs, 4px); }
+  .sr-liste-entfernt > .sr-liste-btn { flex: 0 0 auto; }
   .sr-liste-fehler {
     margin-bottom: var(--bos-space-sm, 12px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 12px); border-radius: var(--bos-radius-sm);
     border: 1.5px solid var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 10%, transparent);
@@ -375,7 +388,6 @@
   .srl-ziel-fehler { flex-basis: 100%; color: var(--bos-red); font-size: var(--bos-font-xs, 0.75rem); font-weight: 700; }
   .sr-liste-fuss { display: flex; flex-wrap: wrap; gap: var(--bos-space-xs, 10px); margin-top: var(--bos-space-md, 18px); padding-top: var(--bos-space-sm, 14px); border-top: 1px solid var(--bos-border); }
   .sr-liste-fuss > .sr-liste-btn { flex: 1 1 auto; }
-  #sr-liste-behalten.an { border-color: var(--bos-amber); color: var(--bos-amber); background: var(--bos-amber-glow-soft); }
   .sr-liste-leeren { display: inline-flex; flex-wrap: wrap; gap: var(--bos-space-2xs, 8px); align-items: center; flex: 1 1 auto; }
   .sr-liste-leeren > .sr-liste-btn { flex: 1 1 auto; }
   .sr-liste-leeren .srl-frage { font-weight: 800; color: var(--bos-red); font-size: var(--bos-font-sm, 0.85rem); }

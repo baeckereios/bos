@@ -4,14 +4,15 @@
    Produkt und einen frei gewählten Zeitraum (heute bis heute + 41 Tage), mit
    Feiertagen, Hamster-Tagen und „gibt's nicht“. Kennt keinen Bestand, nennt keine
    Produktionszahl (SCHNELLRECHNER_DOKU.md §2a). Neu in v0.34 (#237).
-   Version: 0.35 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.36 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 08:02 · v0.36 · Sammelliste: Posten verfallen nach 8 Std., Behalten entfällt
      2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
    ═══════════════════════════════════════════════════════════════════ */
 window.SR_TEILE = window.SR_TEILE || {};
-window.SR_TEILE['sr_vorschau.js'] = '0.35';   // Anmeldung beim Wächter (Ende schnellrechner.html)
+window.SR_TEILE['sr_vorschau.js'] = '0.36';   // Anmeldung beim Wächter (Ende schnellrechner.html)
 /* ═══ ENDE KOPF ═══ */
 
 // Rechenweg (SCHNELLRECHNER_DOKU.md „Vorschau“): dieselbe Kette wie der Rechner, aber mit
