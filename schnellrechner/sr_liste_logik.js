@@ -2,14 +2,15 @@
    sr_liste_logik.js — BäckereiOS V2 · Schnellrechner
    Zweck: Sammelliste, reine Logik: kein DOM, kein Firestore, keine Uhr (früher <script id="sr-liste-logik">).
    Ausgezogen aus schnellrechner.html v0.32, Zeilen 935–1383 (zeichengleich).
-   Version: 0.34 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.35 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
      2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
    ═══════════════════════════════════════════════════════════════════ */
 window.SR_TEILE = window.SR_TEILE || {};
-window.SR_TEILE['sr_liste_logik.js'] = '0.34';   // Anmeldung beim Wächter (Ende schnellrechner.html)
+window.SR_TEILE['sr_liste_logik.js'] = '0.35';   // Anmeldung beim Wächter (Ende schnellrechner.html)
 /* ═══ ENDE KOPF ═══ */
 // ═══ Sammelliste — reine Logik (kein DOM, kein Firestore, keine Uhr) ═══
 // v0.25, 09.12.2026. Anweisung ANWEISUNG_2026-12-09_SCHNELLRECHNER_SAMMELLISTE.md,

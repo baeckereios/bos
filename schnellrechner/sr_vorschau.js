@@ -4,13 +4,14 @@
    Produkt und einen frei gewählten Zeitraum (heute bis heute + 41 Tage), mit
    Feiertagen, Hamster-Tagen und „gibt's nicht“. Kennt keinen Bestand, nennt keine
    Produktionszahl (SCHNELLRECHNER_DOKU.md §2a). Neu in v0.34 (#237).
-   Version: 0.34 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.35 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
    ═══════════════════════════════════════════════════════════════════ */
 window.SR_TEILE = window.SR_TEILE || {};
-window.SR_TEILE['sr_vorschau.js'] = '0.34';   // Anmeldung beim Wächter (Ende schnellrechner.html)
+window.SR_TEILE['sr_vorschau.js'] = '0.35';   // Anmeldung beim Wächter (Ende schnellrechner.html)
 /* ═══ ENDE KOPF ═══ */
 
 // Rechenweg (SCHNELLRECHNER_DOKU.md „Vorschau“): dieselbe Kette wie der Rechner, aber mit
@@ -86,6 +87,11 @@ function srvBesonderheit(z) {
   if (hamster) return '🐹 Hamster Stufe ' + hamster;
   return '';
 }
+// v0.35 (_F2, N3.6): Art der Marke — „zu“ und „gibt's nicht“ neutral, sonst Hamster; '' ohne Besonderheit
+function srvMarkeArt(z) {
+  if (!srvBesonderheit(z)) return '';
+  return (z.tagTyp === 'zu' || z.istAus) ? 'neutral' : 'hamster';
+}
 function srvSumme(zeilen, gesamt) {
   const s = zeilen.reduce((a, z) => a + z.verbrauch, 0);
   if (Math.abs(s - gesamt) > 1e-9) throw new Error('Summe der Tage (' + s + ') passt nicht zur Rechenkette (' + gesamt + ').');
@@ -136,7 +142,8 @@ function srvDruckHTML(d) {
     '.srv-d-kopf { padding: 2.5mm 2mm 1.5mm; font-size: 11pt; font-weight: 700; text-align: left; color: #000; }',
     '.srv-d-spalten th { text-align: left; font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.3px; border-bottom: 1.5px solid #000; padding: 1.5mm 2mm; color: #000; }',
     '.srv-d-tab td { padding: 1.6mm 2mm; border-bottom: 0.3mm solid #000; vertical-align: top; color: #000; }',
-    '.srv-d-tab .srv-d-zahl { text-align: right; white-space: nowrap; }',
+    '.srv-d-tab .srv-d-zahl { text-align: right; white-space: nowrap; padding-right: 5mm; }',
+    '.srv-d-tab td:nth-child(3), .srv-d-spalten th:nth-child(3) { padding-left: 5mm; border-left: 0.3mm solid #000; }',
     '.srv-d-summe { margin-top: 4mm; font-size: 13pt; font-weight: 900; color: #000; break-inside: avoid; page-break-inside: avoid; }',
     '.srv-d-grund { margin-top: 2mm; font-size: 8.5pt; color: #000; break-inside: avoid; page-break-inside: avoid; }'
   ].join('\n');
@@ -318,7 +325,7 @@ function srVorschauZeichnen(e) {
   const fh = srvEl('srv-feiertage-hinweis'); fh.textContent = e.feiertagsHinweis; fh.hidden = !e.feiertagsHinweis;
   srvEl('srv-spalte-verbrauch').textContent = 'Verbrauch (' + e.einheit + ')';
   srvEl('srv-zeilen').innerHTML = e.zeilen.map(z =>
-    '<tr class="' + (z.besonderheit ? 'srv-besonders' : '') + '"><td class="srv-tag">' + srlEsc(z.tagText) + '</td><td class="srv-zahl">' + srlEsc(String(srvRund1(z.verbrauch))) + '</td><td class="srv-art">' + srlEsc(z.besonderheit) + '</td></tr>'
+    '<tr class="' + (z.besonderheit ? 'srv-besonders srv-besonders-' + srvMarkeArt(z) : '') + '"><td class="srv-tag">' + srlEsc(z.tagText) + '</td><td class="srv-zahl">' + srlEsc(String(srvRund1(z.verbrauch))) + '</td><td class="srv-art">' + (z.besonderheit ? '<span class="srv-marke srv-marke-' + srvMarkeArt(z) + '">' + srlEsc(z.besonderheit) + '</span>' : '') + '</td></tr>'
   ).join('');
   srvEl('srv-summe').textContent = 'Verbrauch gesamt: ' + srvRund1(e.summe) + ' ' + e.einheit;
   const q = srvEl('srv-quelle'); q.textContent = e.quellzeile; q.title = e.quelleTitel || '';

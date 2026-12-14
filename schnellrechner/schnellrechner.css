@@ -2,13 +2,14 @@
    schnellrechner.css — BäckereiOS V2 · Schnellrechner
    Zweck: Aussehen des Schnellrechners (früher der <style>-Block der Seite).
    Ausgezogen aus schnellrechner.html v0.32, Zeilen 385–752 (zeichengleich).
-   Version: 0.34 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.35 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
      2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
    ═══════════════════════════════════════════════════════════════════ */
-:root { --sr-css-version: "0.34"; }   /* Anmeldung beim Wächter */
+:root { --sr-css-version: "0.35"; }   /* Anmeldung beim Wächter */
 /* ═══ ENDE KOPF ═══ */
   * { box-sizing: border-box; }
   body {
@@ -382,20 +383,26 @@
   /* ═══ v0.34 Bedarfsvorschau (#237) — nur angehängt, kein bestehender Selektor geändert ═══
      Labor-Farbe (Türkis) nur über --bos-labor, --bos-labor-soft, --bos-labor-text
      (bos_design_tokens.css): „hier wird etwas durchgespielt“. Nie allein — immer mit
-     Band „🔮 VORSCHAU …“ (Wort und Zeichen). Tab-Zustand: html[data-sr-tab="vorschau"]. */
+     Band „🔮 VORSCHAU …“ (Wort und Zeichen). Tab-Zustand: html[data-sr-tab="vorschau"].
+     v0.35 (14.12.2026, Nachbesserung _F2 nach Ulfs Gerätetest): N1 Reiter mittig, N2 Tabelle mit
+     festen Spalten und Trennlinie, N3 mehr Türkis (gefüllte Flächen über --bos-labor-flaeche /
+     --bos-labor-auf, getönter Grund, Kopfzeile, Summe, Marken für Besonderheiten). */
   .sr-tabs {
-    display: flex; gap: var(--bos-space-2xs, 6px); padding: var(--bos-space-xs, 8px) var(--bos-space-sm, 14px) 0;
+    display: flex; justify-content: center; gap: var(--bos-space-2xs, 6px); padding: var(--bos-space-xs, 8px) var(--bos-space-sm, 14px) 0;
     background: var(--bos-surface); border-bottom: 1px solid var(--bos-border-strong);
   }
   .sr-tabs [role="tab"] {
-    flex: 1 1 0; max-width: 220px; min-height: var(--bos-tap-min, 44px); position: relative; top: 1px;
+    flex: 1 1 0; max-width: 240px; min-height: var(--bos-tap-min, 44px); position: relative; top: 1px;
     padding: 0 var(--bos-space-sm, 12px); border: 1.5px solid var(--bos-border-strong); border-bottom: none;
     border-radius: var(--bos-radius-sm) var(--bos-radius-sm) 0 0; background: var(--bos-bg-soft);
     color: var(--bos-text-dim); font-family: inherit; font-weight: 800; font-size: var(--bos-font-sm, 0.9rem); cursor: pointer;
   }
   .sr-tabs [role="tab"][aria-selected="true"] { background: var(--bos-bg); color: var(--bos-text); }
   .sr-tabs #sr-tab-vorschau { color: var(--bos-labor-text); }
-  .sr-tabs #sr-tab-vorschau[aria-selected="true"] { border-color: var(--bos-labor); box-shadow: inset 0 -4px 0 var(--bos-labor); }
+  .sr-tabs #sr-tab-vorschau[aria-selected="true"] {
+    border-color: var(--bos-labor-flaeche); background: var(--bos-labor-flaeche); color: var(--bos-labor-auf);
+    box-shadow: inset 0 -4px 0 var(--bos-labor-text);
+  }
   .sr-tabs [role="tab"]:focus-visible { outline: 2px solid var(--bos-amber); outline-offset: 2px; }
   /* Vorschau aktiv: Rechner und Liste ausgeblendet (die Liste setzt ihr display inline, daher !important),
      6 px Labor-Streifen oben über die ganze Seite (Freigabe F13) */
@@ -406,13 +413,13 @@
   .srv-bereich {
     width: calc(100% - 2 * var(--bos-space-sm, 16px)); max-width: 900px; margin: var(--bos-space-lg, 20px) auto;
     padding: var(--bos-space-md, 16px); border: 2px solid var(--bos-labor); border-radius: var(--bos-radius-lg);
+    background: color-mix(in srgb, var(--bos-labor) 18%, var(--bos-bg));   /* N3.3: Grund sichtbar türkis, Karten bleiben hell */
   }
   .srv-bereich[hidden] { display: none; }
   .srv-band {
     position: sticky; top: 0; z-index: 2; margin-bottom: var(--bos-space-md, 16px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 14px);
-    border: 2px solid var(--bos-labor); border-radius: var(--bos-radius-sm);
-    background: linear-gradient(var(--bos-labor-soft), var(--bos-labor-soft)), var(--bos-surface);
-    color: var(--bos-text); font-weight: 900; font-size: var(--bos-font-sm, 0.9rem); letter-spacing: 0.4px; text-align: center;
+    border: 2px solid var(--bos-labor-flaeche); border-radius: var(--bos-radius-sm);
+    background: var(--bos-labor-flaeche); color: var(--bos-labor-auf); font-weight: 900; font-size: var(--bos-font-sm, 0.9rem); letter-spacing: 0.4px; text-align: center;
   }
   .srv-raster { display: grid; grid-template-columns: 1fr 1fr; gap: var(--bos-space-md, 18px); align-items: start; }
   @media (max-width: 860px) { .srv-raster { grid-template-columns: 1fr; } }
@@ -434,21 +441,41 @@
   .srv-hinweis[hidden], .srv-verl[hidden], .srv-fehler[hidden], #srv-inhalt[hidden], .srv-leer[hidden] { display: none; }
   .srv-leer { color: var(--bos-text-faint); text-align: center; padding: var(--bos-space-xl, 40px) var(--bos-space-2xs, 10px); font-size: var(--bos-font-md, 0.9rem); }
   .srv-kopf { font-weight: 800; margin-bottom: var(--bos-space-xs, 10px); overflow-wrap: anywhere; }
-  table.srv-tabelle { width: 100%; border-collapse: collapse; font-size: var(--bos-font-sm, 0.88rem); }
+  /* N2: drei feste Spalten (Tag 30 %, Verbrauch 26 %, Besonderheit 44 %), zwischen Zahl und Besonderheit
+     je 12 px Innenabstand und eine durchgehende Linie (Kopf bis letzte Zeile) */
+  table.srv-tabelle { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--bos-font-sm, 0.88rem); }
+  table.srv-tabelle th:nth-child(1) { width: 30%; }
+  table.srv-tabelle th:nth-child(2) { width: 26%; }
+  table.srv-tabelle th:nth-child(3) { width: 44%; }
   table.srv-tabelle th {
-    text-align: left; padding: var(--bos-space-3xs, 4px); border-bottom: 1.5px solid var(--bos-border-strong);
+    text-align: left; padding: var(--bos-space-2xs, 8px) var(--bos-space-3xs, 4px); border-bottom: 1.5px solid var(--bos-labor);
     font-family: var(--bos-font-label, 'Barlow Condensed'); font-weight: 800; font-size: var(--bos-font-xs, 0.72rem);
-    letter-spacing: 1px; text-transform: uppercase; color: var(--bos-text-dim);
+    letter-spacing: 1px; text-transform: uppercase; color: var(--bos-labor-text);
+    background: var(--bos-labor-soft);   /* N3.4: Kopfzeile türkis getönt */
   }
   table.srv-tabelle td { padding: var(--bos-space-2xs, 8px) var(--bos-space-3xs, 4px); border-bottom: 1px solid var(--bos-border); vertical-align: top; }
-  table.srv-tabelle .srv-zahl { text-align: right; }
+  table.srv-tabelle .srv-zahl { text-align: right; padding-right: 12px; }
+  table.srv-tabelle th:nth-child(3), table.srv-tabelle td.srv-art { padding-left: 12px; border-left: 1px solid var(--bos-border-strong); }
   table.srv-tabelle td.srv-zahl { white-space: nowrap; }
   table.srv-tabelle td.srv-zahl { color: var(--bos-labor-text); font-weight: 800; font-variant-numeric: tabular-nums; }
   table.srv-tabelle td.srv-tag { white-space: nowrap; font-weight: 700; }
   table.srv-tabelle td.srv-art { font-weight: 700; color: var(--bos-text-dim); overflow-wrap: anywhere; }
+  /* N3.6: Besonderheit als Marke — Hamster im Akzent wie .sr-mini-btn.aktiv-hamster (Rahmen + Tönung,
+     Schrift in --bos-text für den Kontrast), „zu“ und „🚫 gibt's nicht“ neutral grau, KEIN Rot
+     (Rot = Fehler/Lücke, Checkliste §3a). Zeile eines besonderen Tages ganz leicht getönt. */
+  .srv-marke {
+    display: inline-block; max-width: 100%; padding: 2px 8px; border: 1.5px solid; border-radius: var(--bos-radius-sm);
+    line-height: 1.35; font-weight: 800; overflow-wrap: anywhere;
+  }
+  .srv-marke-hamster { border-color: var(--bos-amber); background: var(--bos-amber-glow-soft); color: var(--bos-text); }
+  .srv-marke-neutral { border-color: var(--bos-text-faint); background: color-mix(in srgb, var(--bos-text-faint) 14%, transparent); color: var(--bos-text-dim); }
+  table.srv-tabelle tr.srv-besonders-hamster td { background: color-mix(in srgb, var(--bos-amber) 6%, transparent); }
+  table.srv-tabelle tr.srv-besonders-neutral td { background: color-mix(in srgb, var(--bos-text-faint) 8%, transparent); }
+  /* N3.5: Summe als gefüllter türkiser Kasten */
   .srv-summe {
-    margin-top: var(--bos-space-md, 16px); font-family: var(--bos-font-display, 'Fraunces'); font-weight: 900;
-    font-size: var(--bos-font-xl, 1.3rem); color: var(--bos-labor-text);
+    margin-top: var(--bos-space-md, 16px); padding: var(--bos-space-xs, 10px) var(--bos-space-sm, 14px);
+    border-radius: var(--bos-radius-sm); background: var(--bos-labor-flaeche); color: var(--bos-labor-auf);
+    font-family: var(--bos-font-display, 'Fraunces'); font-weight: 900; font-size: var(--bos-font-xl, 1.3rem);
   }
   .srv-verl { margin-top: var(--bos-space-sm, 12px); border: 1.5px solid; border-radius: var(--bos-radius-sm); padding: 10px 14px; font-weight: 800; font-size: 0.82rem; }
   .srv-verl.nicht { border-color: var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 12%, transparent); }
@@ -456,3 +483,15 @@
   .srv-fehler { border: 1.5px solid var(--bos-red); color: var(--bos-red); background: color-mix(in srgb, var(--bos-red) 10%, transparent); border-radius: var(--bos-radius-sm); padding: 10px 14px; margin-bottom: 16px; font-weight: 800; font-size: 0.82rem; overflow-wrap: anywhere; }
   .srv-fehler button { margin-top: 6px; font: inherit; font-size: 0.78rem; color: var(--bos-red); background: none; border: 1.5px solid var(--bos-red); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
   .srv-druck-knopf { width: 100%; margin-top: var(--bos-space-md, 16px); border-color: var(--bos-labor); color: var(--bos-labor-text); }
+  /* v0.35: schmale Geräte — dieser Block steht hinter den Tabellenregeln, damit er auch greift
+     (der Block weiter oben wurde für letter-spacing von der späteren th-Regel überstimmt) */
+  @media (max-width: 420px) {
+    table.srv-tabelle th { letter-spacing: 0; }
+    /* N2 feinjustiert an den Prüfbildern: „VERBRAUCH“ passt bei 360 px sonst nicht über die Zahlen */
+    table.srv-tabelle th:nth-child(1) { width: 28%; }
+    table.srv-tabelle th:nth-child(2) { width: 30%; }
+    table.srv-tabelle th:nth-child(3) { width: 42%; }
+    table.srv-tabelle .srv-zahl { padding-right: 10px; }
+    table.srv-tabelle th:nth-child(3), table.srv-tabelle td.srv-art { padding-left: 10px; }
+    table.srv-tabelle td.srv-tag { white-space: normal; }   /* „Fr 01.01.2027“ darf umbrechen statt überzulaufen */
+  }
