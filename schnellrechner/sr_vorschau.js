@@ -4,15 +4,16 @@
    Produkt und einen frei gewählten Zeitraum (heute bis heute + 41 Tage), mit
    Feiertagen, Hamster-Tagen und „gibt's nicht“. Kennt keinen Bestand, nennt keine
    Produktionszahl (SCHNELLRECHNER_DOKU.md §2a). Neu in v0.34 (#237).
-   Version: 0.36 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.37 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 16:41 · v0.37 · Gesamtmengen auf zwei feste Seiten, Rand, Hamster-Datei (#271/#239/#265)
      2026-12-14 · 08:02 · v0.36 · Sammelliste: Posten verfallen nach 8 Std., Behalten entfällt
      2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
    ═══════════════════════════════════════════════════════════════════ */
 window.SR_TEILE = window.SR_TEILE || {};
-window.SR_TEILE['sr_vorschau.js'] = '0.36';   // Anmeldung beim Wächter (Ende schnellrechner.html)
+window.SR_TEILE['sr_vorschau.js'] = '0.37';   // Anmeldung beim Wächter (Ende schnellrechner.html)
 /* ═══ ENDE KOPF ═══ */
 
 // Rechenweg (SCHNELLRECHNER_DOKU.md „Vorschau“): dieselbe Kette wie der Rechner, aber mit
@@ -280,6 +281,7 @@ async function srVorschauRechnen() {
     // F5: ohne Feiertagsdatei gälten Feiertage still als offen
     if (typeof window.BOS_IST_BESONDERER_TAG !== 'function' || !window.BOS_FEIERTAGE) throw srvFehler('seite', SRV_TXT_FEIERTAGE_FEHLEN);
     await window.BOS_AUTH_READY;
+    const hamsterQuelle = await srHamsterWarten();   // v0.37 (#265): Datei vor der ersten Rechnung
     const quelle = P.bedarfsQuelle(produkt);
     const quelleText = P.quelleText(quelle);
     const einstellungen = await srEinstellungenFuer(quelle);
@@ -310,7 +312,9 @@ async function srVorschauRechnen() {
       quelleTitel: herkunft && herkunft.warnung ? herkunft.text : '',
       verl: verl,
       verlSatz: srvVerlaesslichSatz(verl, quelleText),
-      feiertagsHinweis: srvFeiertagsHinweis(bisKey, srvFeiertagsEnde(window.BOS_FEIERTAGE))
+      feiertagsHinweis: srvFeiertagsHinweis(bisKey, srvFeiertagsEnde(window.BOS_FEIERTAGE)),
+      // v0.37 (#265, H3): nur bei Ersatz UND Hamster-Tag im gewählten Zeitraum
+      hamsterHinweis: srHamsterHinweisFuer(hamsterQuelle, zeilen.some(z => String(z.tagTyp || '').indexOf('hamster_') === 0))
     };
     srVorschauZeichnen(srvLetztes);
   } catch (fehler) {
@@ -324,6 +328,7 @@ function srVorschauZeichnen(e) {
   srvEl('srv-fehler').hidden = true;
   srvEl('srv-kopf').textContent = e.produktName + ' · ' + e.zeitraum;
   const fh = srvEl('srv-feiertage-hinweis'); fh.textContent = e.feiertagsHinweis; fh.hidden = !e.feiertagsHinweis;
+  srHamsterHinweisZeigen('srv-hamster-hinweis', e.hamsterHinweis || '');   // v0.37
   srvEl('srv-spalte-verbrauch').textContent = 'Verbrauch (' + e.einheit + ')';
   srvEl('srv-zeilen').innerHTML = e.zeilen.map(z =>
     '<tr class="' + (z.besonderheit ? 'srv-besonders srv-besonders-' + srvMarkeArt(z) : '') + '"><td class="srv-tag">' + srlEsc(z.tagText) + '</td><td class="srv-zahl">' + srlEsc(String(srvRund1(z.verbrauch))) + '</td><td class="srv-art">' + (z.besonderheit ? '<span class="srv-marke srv-marke-' + srvMarkeArt(z) + '">' + srlEsc(z.besonderheit) + '</span>' : '') + '</td></tr>'
@@ -346,7 +351,8 @@ function srVorschauDrucken() {
     const d = srvDruckHTML(Object.assign({}, srvLetztes, { erstelltMs: Date.now(), laborFarbe: labor }));
     const p = window.BOS_DRUCK.drucken({
       inhaltHTML: d.html, appName: 'Schnellrechner', titel: 'Bedarfsvorschau',
-      dateiname: 'Schnellrechner Bedarfsvorschau', ausrichtung: 'portrait', extraCSS: d.css
+      dateiname: 'Schnellrechner Bedarfsvorschau', ausrichtung: 'portrait', extraCSS: d.css,
+      rand: true   // v0.37 (B2): Rand oben/unten auf jeder Seite (bos_druck.js v0.5, #239)
     });
     if (p && typeof p.catch === 'function') p.catch(f => zeige('Drucken: ' + String(f && f.message || f), f));
   } catch (fehler) {

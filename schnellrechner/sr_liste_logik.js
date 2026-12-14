@@ -2,16 +2,17 @@
    sr_liste_logik.js — BäckereiOS V2 · Schnellrechner
    Zweck: Sammelliste, reine Logik: kein DOM, kein Firestore, keine Uhr (früher <script id="sr-liste-logik">).
    Ausgezogen aus schnellrechner.html v0.32, Zeilen 935–1383 (zeichengleich).
-   Version: 0.36 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.37 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 16:41 · v0.37 · Gesamtmengen auf zwei feste Seiten, Rand, Hamster-Datei (#271/#239/#265)
      2026-12-14 · 08:02 · v0.36 · Sammelliste: Posten verfallen nach 8 Std., Behalten entfällt
      2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
      2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
    ═══════════════════════════════════════════════════════════════════ */
 window.SR_TEILE = window.SR_TEILE || {};
-window.SR_TEILE['sr_liste_logik.js'] = '0.36';   // Anmeldung beim Wächter (Ende schnellrechner.html)
+window.SR_TEILE['sr_liste_logik.js'] = '0.37';   // Anmeldung beim Wächter (Ende schnellrechner.html)
 /* ═══ ENDE KOPF ═══ */
 // ═══ Sammelliste — reine Logik (kein DOM, kein Firestore, keine Uhr) ═══
 // v0.25, 09.12.2026. Anweisung ANWEISUNG_2026-12-09_SCHNELLRECHNER_SAMMELLISTE.md,
@@ -473,6 +474,8 @@ const SRL_DRUCK_CSS = [
   '.srl-d-klein { display: block; margin-top: 1mm; font-size: 8.5pt; font-weight: 700; }',
   '.srl-d-kopf { margin-bottom: 4mm; font-size: 10pt; }',
   '.srl-d-fuss { margin-top: 5mm; font-size: 8.5pt; color: #333; border-top: 1px solid #888; padding-top: 2mm; }',
+  // v0.37 (#271): eigene Kopfzeile oben auf Seite 2 („Nach Tagen“ beginnt immer auf neuer Seite)
+  '.srl-d-s2kopf { margin-bottom: 4mm; font-size: 10pt; border-bottom: 1px solid #888; padding-bottom: 1.5mm; }',
   '.srl-d-zahl { white-space: nowrap; }',
   // v0.29 (N9) / v0.30 (N11): Teil 2 „Nach Tagen“ — je Zeile Name — Tag x von n, rechts ein
   // Schreibfeld „produziert:“ (48 × 9 mm, alle Felder bündig untereinander). Tagesblock nicht zerreißen.
@@ -503,12 +506,17 @@ function srlDruckHTML(liste, jetzt) {
     h += '<tr class="srl-d-z2"><td colspan="5">' + srlEsc(srlGrundlageText(e)) + '</td></tr></tbody>';
   });
   h += '</table>';
-  // v0.29 (N9) / v0.30 (N11): Teil 2 „Nach Tagen“ — nur wenn mindestens ein Tag markiert ist, kein erzwungener Umbruch
+  // v0.37 (#271): Satz 1 erklärt die Tabelle und bleibt auf Seite 1 (Fassung Bau-Chat, KC Nr. 23 §3)
+  h += '<div class="srl-d-fuss">Eigenes Produktionsziel und Produktionstage sind von Hand festgelegt und werden nicht gerechnet.</div>';
+  const bloecke = [h];
+  // v0.29 (N9) / v0.30 (N11): Teil 2 „Nach Tagen“ — nur wenn mindestens ein Tag markiert ist.
+  // v0.37 (#271): eigener Block = immer neue Seite (bos_druck.js v0.5 bloecke), mit eigener Kopfzeile
   const nt = srlNachTagen(liste, jetzt);
   const zeile = p => { const t = srlNachTagenTag(p);
     return '<div class="srl-d-zeile"><span class="srl-d-name"><b>' + srlEsc(p.produktName) + '</b>' + (t ? ' — ' + srlEsc(t) : '') + srlEsc(srlNachTagenAus(p)) + '</span>'
       + '<span class="srl-d-prod">produziert:</span><span class="srl-d-feld"></span></div>'; };
   if (nt.hatTage) {
+    h = '<div class="srl-d-s2kopf">' + srlEsc('Gesamtmengen · ' + kopf.ab + ' · gedruckt ' + srlZeitpunktLang(jetzt)) + '</div>';
     h += '<div class="srl-d-h2">Nach Tagen</div>';
     nt.tage.forEach(t => {
       h += '<div class="srl-d-tag"><div class="srl-d-tagkopf">' + srlEsc(t.titel)
@@ -517,8 +525,9 @@ function srlDruckHTML(liste, jetzt) {
         + t.posten.map(zeile).join('') + '</div>';
     });
     if (nt.ohneTag.length) h += '<div class="srl-d-tag"><div class="srl-d-tagkopf">Ohne Tag</div>' + nt.ohneTag.map(zeile).join('') + '</div>';
+    h += '<div class="srl-d-fuss">Nach Tagen: „Tag x von n“ heißt, das Produkt ist an n Tagen geplant. Die Gesamtmenge steht auf Seite 1. Ins Feld schreibst du, wie viel du an dem Tag produziert hast.</div>';
+    bloecke.push(h);
   }
-  h += '<div class="srl-d-fuss">Eigenes Produktionsziel und Produktionstage sind von Hand festgelegt und werden nicht gerechnet.'
-    + (nt.hatTage ? '<br>Nach Tagen: „Tag x von n“ heißt, das Produkt ist an n Tagen geplant. Die Gesamtmenge steht oben. Ins Feld schreibst du, wie viel du an dem Tag produziert hast.' : '') + '</div>';
-  return { html: h, css: SRL_DRUCK_CSS };
+  // v0.37: bloecke für BOS_DRUCK.drucken; html = alles hintereinander (nur für Prüfungen/Text)
+  return { bloecke: bloecke, html: bloecke.join(''), css: SRL_DRUCK_CSS };
 }

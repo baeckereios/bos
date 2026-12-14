@@ -9,7 +9,7 @@
    Einbindung (Satellit, eine Ebene unter Root):
      <script src="../bos_druck.js"></script>
 
-   ── API (seit v0.4) ─────────────────────────────────────────
+   ── API (seit v0.4, ergänzt v0.5) ─────────────────────────────────────────
    BOS_DRUCK.drucken(optionen)            → Promise (bisherige Aufrufer ignorieren es)
      BOS_DRUCK.drucken({
        inhaltHTML: '<p>...</p>',    // Pflicht — Druckinhalt als HTML-String
@@ -19,7 +19,9 @@
        farbig:     true,            // optional, Default true
        ausrichtung: 'portrait',     // optional, 'portrait'|'landscape', Default 'portrait'
        extraCSS:   '.foo{...}',     // optional — Satelliten-eigenes Druck-CSS (z. B. Checklisten-Layout)
-       dateiname:  'Frühschicht'    // optional (v0.4) — Name der PDF-Datei ohne Datum, siehe unten
+       dateiname:  'Frühschicht',   // optional (v0.4) — Name der PDF-Datei ohne Datum, siehe unten
+       rand:       true,            // optional (v0.5), Default false — Rand oben/unten auf JEDER Seite, siehe unten
+       bloecke:    ['…', '…']       // optional (v0.5), statt inhaltHTML — jeder weitere Block auf neuer Seite
      });
      Fehler beim Bauen (Iframe anlegen/beschreiben) wirft drucken()
      wie bisher SOFORT (synchron) — Aufrufer wie Lager anfordern
@@ -65,6 +67,57 @@
        dazu der Fehlerkasten. Ließ sich keiner bauen: abgewiesen.
        datenStand ruft drucke() nicht auf — das Ausgrauen „Keine
        Daten vorhanden“ macht die Sammeldruck-Seite.
+
+   ── Rand und feste Seiten (v0.5, #239 Rand, #271 fester Umbruch) ──
+   Ohne rand und ohne bloecke ist das Druckdokument zeichengleich mit
+   v0.4 (maschinell geprüft an allen 21 Stellen). Einschalten ist eine
+   Entscheidung je Ausdruck, kein Schalter für alle.
+
+   rand: true
+     Seite 1 und die letzte Seite hatten schon immer 12 mm oben/unten
+     (Polster des Druckbereichs). NEU: Bricht der Inhalt von selbst auf
+     eine Folgeseite um, beginnt und endet auch jede Folgeseite mit
+     diesem Rand (sonst bis 0 mm an der Papierkante). Technik:
+     box-decoration-break: clone am Druckbereich; @page bleibt bei
+     margin: 0, damit Chrome keinen eigenen Kopf/Fuß (Datum, URL) in
+     den Rand druckt. Einseitige Ausdrucke sehen gleich aus.
+     Folge: Ein Ausdruck, der heute knapp auf eine Seite passt, weil er
+     unten fast bis an die Kante läuft, kann eine Seite mehr bekommen.
+     Feste Formulare/Raster (Frühschicht, Absetzen, Schichtpläne quer)
+     darum nicht ohne Probedruck einschalten.
+
+   bloecke: ['<…Seite 1…>', '<…Seite 2…>', …]
+     Statt inhaltHTML (beides zugleich = Fehler bos-druck/bloecke-und-
+     inhalt). Jeder Block nach dem ersten beginnt auf einer NEUEN Seite.
+     Schaltet rand automatisch mit ein (die neue Seite hat denselben
+     Rand oben). Leere Blöcke (null, '', nur Leerraum) fallen weg, es
+     entsteht nie eine leere Seite; bleibt einer übrig: kein Umbruch.
+     Ist bloecke keine Liste, ein Eintrag kein Text oder bleibt keiner
+     übrig: Fehler bos-druck/bloecke-leer (Kasten, wie alle Fehler).
+     Ein Block länger als eine Seite bricht normal um (mit Rand); der
+     nächste Block beginnt trotzdem auf neuer Seite.
+     Aufbau im Druck:
+       Kopf (mitKopf) · Titel · <div class="bos-pa-body">
+         <div class="bos-druck-block">Block 1</div>
+         <div class="bos-druck-block">Block 2</div> …
+       </div> · Fuß
+     Kopf und Titel stehen also NUR vor Block 1 auf Seite 1, der Fuß
+     NUR nach dem letzten Block. Es gibt keine laufende Kopfzeile und
+     keine Seitenzahl (ohne @page-Ränder kennt das Dokument die
+     Seitenzahl nicht). Braucht eine spätere Seite eine eigene
+     Kopfzeile, gehört sie an den Anfang ihres Blocks (so macht es der
+     Schnellrechner v0.37: „Gesamtmengen · ab … · gedruckt …“).
+     Beispiel Wochenplan mit Umbruch vor der Wochensumme:
+       BOS_DRUCK.drucken({ appName: 'Produktionsplaner', titel: …,
+         bloecke: [tageHTML, wochensummeHTML + nachbestellungenHTML],
+         extraCSS: … });
+     Nur Rand ohne festen Umbruch: inhaltHTML wie bisher + rand: true.
+     Zettel-Form: baue() darf rand/bloecke genauso liefern; Rand und
+     Umbruch gelten dann nur in diesem Zettel (.bos-zettel-<id>), die
+     anderen Zettel im Sammeldruck bleiben unverändert.
+     Ältere Browser: box-decoration-break gibt es in Chrome ab 130
+     (davor nur die -webkit-Form, nicht geprüft). Unter Chrome 130 kann
+     der Rand auf Folgeseiten fehlen; der feste Umbruch geht trotzdem.
 
    ── Dateiname (#175) ────────────────────────────────────────
    Android/Chrome benennt die PDF nach dem Titel des OBERSTEN
@@ -139,11 +192,19 @@
      Einzeldruck: Druckdokument zeichengleich mit v0.3 bis auf <title>
      (maschinell geprüft). Kein Aufrufer geändert.
      SESSION_2026-11-17_DRUCKMODUL_BAU.md
+   2026-12-14 · 09:37 · v0.5 · Feature (Rand #239, feste Seiten #271)
+     Neue Optionen rand und bloecke (siehe oben), nur auf Wunsch des
+     Aufrufers. Ohne sie: Druckdokument zeichengleich mit v0.4 an allen
+     21 Stellen (maschinell geprüft, mit Gegenprobe). Neue Fehler
+     bos-druck/bloecke-und-inhalt, bos-druck/bloecke-leer. Iframe,
+     400 ms, Dateiname, Titel, Fehlerkasten, Promise, Ablehnung von
+     Hoch/Quer gemischt: unverändert. Erster Nutzer: Schnellrechner
+     v0.37. SESSION_2026-12-14_DRUCK_ZWEI_SEITEN_BAU.md
    ============================================================ */
 
 window.BOS_DRUCK = (function () {
 
-  var VERSION = '0.4';
+  var VERSION = '0.5';
   var RUECK_FRIST_MS = 60000;  // letzter Rückfall, wenn weder afterprint noch Rückkehr kommt
   var RUECK_MIN_MS = 1000;     // nie früher zurück (Titel soll beim Druckauftrag sicher drüben sein)
   var NAME_MAX = 80;
@@ -189,6 +250,14 @@ window.BOS_DRUCK = (function () {
       '.bos-pa-footer { margin-top: 12mm; border-top: 1px solid #ddd; padding-top: 3mm; display: flex; justify-content: space-between; font-family: "Barlow Condensed", sans-serif; font-size: 7.5pt; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #bbb; }'
     ].join('\n');
   }
+
+  /* ---------- Rand und feste Seiten (v0.5, #239/#271) ----------
+     Nur angehängt, wenn ein Aufrufer rand/bloecke einschaltet. Ohne
+     beides bleibt das Druckdokument zeichengleich mit v0.4. */
+  var RAND_CSS = [
+    '.bos-druck-rand { -webkit-box-decoration-break: clone; box-decoration-break: clone; }',
+    '.bos-druck-rand .bos-pa-body > .bos-druck-block + .bos-druck-block { break-before: page; page-break-before: always; }'
+  ].join('\n');
 
   function baueKopf() {
     var jetzt = new Date();
@@ -402,9 +471,29 @@ window.BOS_DRUCK = (function () {
 
   /* ---------- Bauen (v0.4: aus drucken() herausgelöst) ---------- */
 
+  // v0.5: bloecke prüfen und leere verwerfen. Liefert die übrigen HTML-Texte.
+  function pruefeBloecke(optionen) {
+    var bl = optionen.bloecke;
+    if (optionen.inhaltHTML != null) throw fehler('bloecke und inhaltHTML zugleich übergeben — nur eines von beiden', 'bos-druck/bloecke-und-inhalt');
+    if (!Array.isArray(bl)) throw fehler('bloecke ist keine Liste (erwartet: [\'<…Seite 1…>\', \'<…Seite 2…>\'])', 'bos-druck/bloecke-leer');
+    var uebrig = [];
+    for (var i = 0; i < bl.length; i++) {
+      if (bl[i] == null) continue;
+      if (typeof bl[i] !== 'string') throw fehler('Block ' + (i + 1) + ' ist kein HTML-Text', 'bos-druck/bloecke-leer');
+      if (bl[i].trim() !== '') uebrig.push(bl[i]);
+    }
+    if (!uebrig.length) throw fehler('bloecke enthält keinen Block mit Inhalt', 'bos-druck/bloecke-leer');
+    return uebrig;
+  }
+
   function baueSeite(optionen) {
     optionen = optionen || {};
-    var inhaltHTML = optionen.inhaltHTML || '';
+    var mitBloecken = optionen.bloecke !== undefined;
+    var bloecke = mitBloecken ? pruefeBloecke(optionen) : null;
+    var rand = mitBloecken || optionen.rand === true;   // v0.5: bloecke schaltet den Rand mit ein (A2)
+    var inhaltHTML = mitBloecken
+      ? bloecke.map(function (b) { return '<div class="bos-druck-block">' + b + '</div>'; }).join('')
+      : (optionen.inhaltHTML || '');
     var titel      = optionen.titel || '';
     var appName    = optionen.appName || 'BäckereiOS';
     var mitKopf    = optionen.mitKopf !== false;   // Default: an
@@ -421,18 +510,23 @@ window.BOS_DRUCK = (function () {
     teile.push('<div class="bos-pa-body">' + inhaltHTML + '</div>');
     if (mitKopf) teile.push(baueFuss(appName));
 
-    var rootAttr = !farbig ? ' class="bos-druck-sw"' : '';
+    var klassen = [];
+    if (!farbig) klassen.push('bos-druck-sw');
+    if (rand) klassen.push('bos-druck-rand');
+    var rootAttr = klassen.length ? ' class="' + klassen.join(' ') + '"' : '';
     var innen = teile.join('');
 
     return {
       art: 'bos-druck-seite',
       id: optionen.id ? String(optionen.id) : null,
       html: '<div id="bos-print-root"' + rootAttr + '>' + innen + '</div>',
-      css: grundCSS + (extraCSS ? '\n' + extraCSS : ''),
+      css: grundCSS + (rand ? '\n' + RAND_CSS : '') + (extraCSS ? '\n' + extraCSS : ''),
       innenHTML: innen,
       grundCSS: grundCSS,
       extraCSS: extraCSS,
       farbig: farbig,
+      rand: rand,
+      bloecke: bloecke ? bloecke.length : 0,
       ausrichtung: ausrichtung,
       dateiname: dateinameFuer(optionen)
     };
@@ -452,10 +546,11 @@ window.BOS_DRUCK = (function () {
     var grund = seiten[0].grundCSS.replace(/#bos-print-root/g, '.bos-print-root');
     var css = grund + '\n' +
       '.bos-zettel + .bos-zettel { break-before: page; page-break-before: always; }' +
+      (seiten.some(function (s) { return s.rand; }) ? '\n' + RAND_CSS : '') +
       seiten.map(function (s) { return s.extraCSS ? '\n' + s.extraCSS : ''; }).join('');
     var koerper = seiten.map(function (s) {
       return '<section class="bos-zettel bos-zettel-' + s.id + '">' +
-               '<div class="bos-print-root' + (s.farbig ? '' : ' bos-druck-sw') + '">' + s.innenHTML + '</div>' +
+               '<div class="bos-print-root' + (s.farbig ? '' : ' bos-druck-sw') + (s.rand ? ' bos-druck-rand' : '') + '">' + s.innenHTML + '</div>' +
              '</section>';
     }).join('');
     return '<!DOCTYPE html><html><head><meta charset="UTF-8">' +

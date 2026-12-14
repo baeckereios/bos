@@ -2,16 +2,17 @@
    sr_liste.js — BäckereiOS V2 · Schnellrechner
    Zweck: Sammelliste: Oberfläche, Drucken und WhatsApp (früher der dritte Skriptblock).
    Ausgezogen aus schnellrechner.html v0.32, Zeilen 2110–2524 (zeichengleich).
-   Version: 0.36 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.37 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 16:41 · v0.37 · Gesamtmengen auf zwei feste Seiten, Rand, Hamster-Datei (#271/#239/#265)
      2026-12-14 · 08:02 · v0.36 · Sammelliste: Posten verfallen nach 8 Std., Behalten entfällt
      2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
      2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
    ═══════════════════════════════════════════════════════════════════ */
 window.SR_TEILE = window.SR_TEILE || {};
-window.SR_TEILE['sr_liste.js'] = '0.36';   // Anmeldung beim Wächter (Ende schnellrechner.html)
+window.SR_TEILE['sr_liste.js'] = '0.37';   // Anmeldung beim Wächter (Ende schnellrechner.html)
 /* ═══ ENDE KOPF ═══ */
 // ═══ Sammelliste — Oberfläche (09.12.2026, v0.25) ═══════════════════════
 // Reine Logik steht oben im Block „sr-liste-logik“ (srl…-Funktionen). Hier nur
@@ -382,15 +383,32 @@ function srListeWhatsapp() {
     srListeFehler('WhatsApp: ' + srFehlerText(fehler), fehler);
   }
 }
+// v0.37 _F2 (KC Nr. 24 N1): reicht die Version von bos_druck.js für bloecke (ab 0.5)? Vergleich Teil für Teil als
+// ganze Zahlen (0.10 > 0.9), unabhängig von der Schreibweise. Fehlt die Angabe oder ist sie unlesbar: reicht nicht.
+function srDruckVersionPruefen(version) {
+  const text = version === undefined ? 'keine Angabe' : version === null ? 'null' : String(version);
+  const m = typeof version === 'string' ? /^\s*(\d+)\.(\d+)(?:\.(\d+))?\s*$/.exec(version) : null;
+  if (!m) return { reicht: false, lesbar: false, text: text };
+  const ist = [Number(m[1]), Number(m[2]), Number(m[3] || 0)], soll = [0, 5, 0];
+  let reicht = true;
+  for (let i = 0; i < 3; i++) if (ist[i] !== soll[i]) { reicht = ist[i] > soll[i]; break; }
+  return { reicht: reicht, lesbar: true, text: text };
+}
 function srListeDrucken() {
   try {
     if (srListeBereinigenJetzt().length) { srEntferntHinweis.nochmal = true; srEntferntZeichnen(); srListeRendern(); return; }   // v0.36 (F6)
     const l = srListe;
     if (!l.eintraege.length) throw new Error('Die Liste ist leer — nichts zu drucken.');
     if (!window.BOS_DRUCK || typeof window.BOS_DRUCK.drucken !== 'function') throw new Error('bos_druck.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?).');
+    // v0.37 (#271): feste zweite Seite braucht bos_druck.js ab v0.5 (bloecke) — eine alte Fassung druckte sonst leer
+    // _F2 (KC Nr. 24 N1): Teile der Version als ganze Zahlen vergleichen — parseFloat('0.10') wäre 0,1 < 0,5
+    const dv = srDruckVersionPruefen(window.BOS_DRUCK.version);
+    if (!dv.reicht) throw new Error(dv.lesbar
+      ? 'bos_druck.js ist veraltet (v' + dv.text + ', nötig ab v0.5) — Seite neu laden. Hilft das nicht: Ulf Bescheid sagen.'
+      : 'bos_druck.js meldet keine lesbare Version (' + dv.text + ', nötig ab v0.5) — Seite neu laden. Hilft das nicht: Ulf Bescheid sagen.');
     const d = srlDruckHTML(l, Date.now());
     const p = window.BOS_DRUCK.drucken({
-      inhaltHTML: d.html, appName: 'Schnellrechner', titel: 'Gesamtmengen',
+      bloecke: d.bloecke, appName: 'Schnellrechner', titel: 'Gesamtmengen',
       dateiname: 'Schnellrechner Gesamtmengen', ausrichtung: 'portrait', extraCSS: d.css
     });
     if (p && typeof p.catch === 'function') p.catch(fehler => srListeFehler('Drucken: ' + srFehlerText(fehler), fehler));

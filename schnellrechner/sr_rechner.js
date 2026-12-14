@@ -2,16 +2,17 @@
    sr_rechner.js — BäckereiOS V2 · Schnellrechner
    Zweck: Rechner, Froster-Frage, Sondertage und Hilfe des Schnellrechners (früher der zweite Skriptblock).
    Ausgezogen aus schnellrechner.html v0.32, Zeilen 1387–2106 (zeichengleich).
-   Version: 0.36 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.37 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-14 · 16:41 · v0.37 · Gesamtmengen auf zwei feste Seiten, Rand, Hamster-Datei (#271/#239/#265)
      2026-12-14 · 08:02 · v0.36 · Sammelliste: Posten verfallen nach 8 Std., Behalten entfällt
      2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
      2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
    ═══════════════════════════════════════════════════════════════════ */
 window.SR_TEILE = window.SR_TEILE || {};
-window.SR_TEILE['sr_rechner.js'] = '0.36';   // Anmeldung beim Wächter (Ende schnellrechner.html)
+window.SR_TEILE['sr_rechner.js'] = '0.37';   // Anmeldung beim Wächter (Ende schnellrechner.html)
 /* ═══ ENDE KOPF ═══ */
 // ── i18n-Hook (§6 Checkliste — Pflicht, auch wenn aktuell nur Deutsch) ──
 const I18N_DE = {};
@@ -442,6 +443,47 @@ function srProduktSetzen(key, optionen) {
   return Promise.resolve();
 }
 
+// ── Hamster-Datei (v0.37, #265, Freigabe KC Nr. 23 Weg b) ───────────
+// Läuft nebenher ab dem Laden dieser Datei (H1), vor der ersten Rechnung in
+// Rechner und Vorschau wird darauf gewartet. 8 s, dann gilt für diesen
+// Seitenaufruf der Ersatz (H2) — eine späte Antwort schaltet nicht um.
+const SR_HAMSTER_ZEITLIMIT_MS = 8000;
+const srHamsterBereit = (function () {
+  const H = window.BOS_HAMSTER;
+  if (!H || typeof H.init !== 'function') {
+    console.warn('Schnellrechner: bos_hamster.js nicht geladen — die Kette rechnet Hamster-Tage wie normale Tage.');
+    return Promise.resolve(null);
+  }
+  return Promise.resolve()
+    .then(function () { return H.init({ zeitlimitMs: SR_HAMSTER_ZEITLIMIT_MS }); })
+    .then(function (q) {
+      if (!q || !q.quelle) { console.warn('Schnellrechner: bos_hamster.js meldet keine Quelle (alte Fassung im Zwischenspeicher?) — kein Hinweis möglich.'); return null; }
+      return q;
+    }, function (f) { console.error('Schnellrechner: Hamster-Datei nicht geladen', f); return { quelle: 'ersatz', grund: String(f && f.message || f) }; });
+})();
+function srHamsterWarten() { return srHamsterBereit; }
+
+// H4: Wortlaut. Faktor aus dem Ersatz gelesen, nicht hart geschrieben.
+function srHamsterHinweisText(q, ersatz) {
+  if (!q || q.quelle !== 'ersatz') return '';
+  const s3 = ersatz && ersatz.stufen && ersatz.stufen.hamster_3;
+  const stufe3 = s3 && s3.modus === 'faktor_samstag' && Number(s3.faktor) > 0
+    ? ' (Stufe 3 = Samstag × ' + String(Number(s3.faktor)).replace('.', ',') + ')' : '';
+  return '⚠︎ Hamster-Einstellungen nicht geladen (' + (q.grund || 'Grund unbekannt') + '). Gerechnet wird mit den eingebauten Werten' + stufe3 + '. Seite neu laden.';
+}
+// H3: nur, wenn im gerechneten Zeitraum ein Hamster-Tag liegt.
+function srHamsterHinweisFuer(q, hatHamsterTag) {
+  if (!hatHamsterTag) return '';
+  const H = window.BOS_HAMSTER;
+  return srHamsterHinweisText(q, H && typeof H.ersatz === 'function' ? H.ersatz() : null);
+}
+function srHamsterHinweisZeigen(id, text) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  el.hidden = !text;
+}
+
 // ── Kette aufrufen und Ergebnis rendern ────────────────────────────
 async function srBerechne() {
   if (!aktuellesProdukt || frosterFertig === null) return;
@@ -460,6 +502,7 @@ async function srBerechne() {
 
   try {
     await window.BOS_AUTH_READY;
+    const hamsterQuelle = await srHamsterWarten();   // v0.37 (#265): Datei vor der ersten Rechnung
     // BOS_VERBRAUCH.holeWochenbedarf() kennt seit 31.08.2026 beide Datentöpfe
     // (holeOffizielleWerte() ergänzt, siehe dortiges Änderungsprotokoll) —
     // kein lokaler Nullstand mehr nötig, echte Daten für beide Fälle.
@@ -545,6 +588,9 @@ async function srBerechne() {
     document.getElementById('sr-aus-fehler-text').textContent = ausFehler ? '⚠ ' + ausFehler + ' — gerechnet ohne „gibt\'s nicht“, das Ergebnis kann zu hoch sein.' : '';
     document.getElementById('sr-tk-fehler').style.display = tkFehler ? 'block' : 'none';   // v0.32
     document.getElementById('sr-tk-fehler-text').textContent = tkFehler ? '⚠ Feiertage/Hamster nicht gelesen — gerechnet wie normale Tage: ' + tkFehler : '';
+    // v0.37 (#265, H3): Hinweis nur bei Ersatz UND Hamster-Tag bis zum Zieltag
+    const hatHamsterTag = Object.keys(tagesTypen).some(off => String(tagesTypen[off]).indexOf('hamster_') === 0 && Number(off) >= 0 && Number(off) <= genutztZiel);
+    srHamsterHinweisZeigen('sr-hamster-hinweis', srHamsterHinweisFuer(hamsterQuelle, hatHamsterTag));
     srRenderErgebnis(ergebnis, bestandEingabe, (frosterFertig && fehlmengeEingabe > 0) ? fehlmengeEingabe : 0, wochenbedarf.verlaesslich, {
       produkt: fuerProdukt,
       zieltag: srlKeyPlus(heuteKey, genutztZiel),
@@ -697,7 +743,7 @@ const SR_HILFE_SCHRITTE = [
   ['Ergebnis lesen', 'Rechts erscheint die benötigte Produktionsmenge groß, darunter die Aufschlüsselung: Gesamtverbrauch minus Anfangsbestand, sowie pro Tag der tatsächliche Verbrauch dieses Tages. "Lücke" bedeutet: der Bedarf dieses Tages ist nicht gedeckt. "Knapp" bedeutet: es reicht heute noch, aber morgen nicht mehr. Der Schnellrechner plant keine einzelnen Produktionstage — er sagt dir nur, wie viel insgesamt nötig ist. Wann genau produziert wird, entscheidest du selbst oder mit einem separaten Planer.'],
   // 09.12.2026 (v0.25): wörtlich aus ANWEISUNG_2026-12-09_SCHNELLRECHNER_SAMMELLISTE.md §6; Teile 2–4 seit v0.27 aus NACHBESSERUNG_KC …_F3 (08:55); identisch in SCHNELLRECHNER_DOKU.md §7
   ['„Gibt\'s nicht“ (🚫)', 'Im Tageskontext (global) kann eingestellt sein, dass es ein Produkt an einem bestimmten Tag nicht gibt — zum Beispiel an Heiligabend. Dann steht in der Aufschlüsselung an dem Tag rot „🚫 gibt\'s nicht“ mit 0, und die Menge oben enthält diesen Tag nicht. Die anderen Tage rechnen wie immer, nichts wird verschoben. Auf der Liste zeigt der Tag im Feld „Produktionstage“ ein 🚫, und unter „Nach Tagen“ steht beim Produkt „(gibt\'s an dem Tag nicht)“ — an so einem Tag darfst du trotzdem für die Folgetage produzieren. Konnten die Sperren nicht gelesen werden, steht über der Rechnung ein roter Kasten mit dem Grund: Dann ist ohne „gibt\'s nicht“ gerechnet und das Ergebnis kann zu hoch sein. „↻ Neu laden“ rechnet noch einmal. Dasselbe gilt für Feiertage und Hamster: Konnten sie nicht gelesen werden, steht dort ein roter Kasten, gerechnet ist wie an normalen Tagen. In beiden Fällen kann das Ergebnis nicht auf die Liste, bis „↻ Neu laden“ geklappt hat.'],
-  ['Mehrere Produkte sammeln', 'Mit „➕ Auf die Liste“ landet das Ergebnis unten in der Liste. So rechnest du ein Produkt nach dem anderen durch. Unter jedem Posten steht, womit gerechnet wurde (Bestand, Fehlmenge, Uhrzeit). So siehst du auch später noch, auf dem Ausdruck oder in WhatsApp, warum die Zahl so ist.<br><br>Neben jedem Posten gibt es zwei Knöpfe. ✏️ <b>Ändern</b> lädt den Posten zurück in den Rechner: Du passt etwas an und tippst auf „Eintrag aktualisieren“. Der Froster-Status wird dabei nicht übernommen, es gilt der aktuelle. 🗑 <b>Löschen</b> zweimal antippen.<br><br>Unter <b>Rechnerisch benötigt</b> steht, was der Rechner ausgerechnet hat. Ins Feld <b>Eigenes Produktionsziel</b> kannst du eine eigene Zahl schreiben, z. B. 72 statt 63, als Reserve oder weil es glatter ist. Beide Zahlen stehen immer nebeneinander. Liegt dein Ziel unter der Rechnung, erscheint eine rote Warnung. Feld leeren = kein eigenes Ziel.<br><br>Bei <b>Produktionstage</b> tippst du die Tage an, an denen du produzieren willst. Das ist nur eine Notiz für dich: Es wird nichts verteilt und nichts nachgerechnet. Wie viel an welchem Tag, planst du selbst oder im Produktionsplaner. Beim Drucken und bei WhatsApp kommt unten zusätzlich „Nach Tagen“: Für jeden markierten Tag stehen die Produkte dort, mit „Tag 1 von 2“, wenn ein Produkt an zwei Tagen geplant ist. Die Gesamtmenge steht oben. Auf dem Ausdruck hat jede Zeile ein Feld, in das du schreibst, wie viel du an dem Tag produziert hast.<br><br>Die Liste kannst du ausdrucken oder per WhatsApp verschicken. Sie liegt nur auf diesem Gerät. Jeder Posten bleibt <b>8 Stunden</b> ab seiner Rechnung und verschwindet dann von selbst; oben steht, wann der nächste geht. Wer die Liste länger braucht, schickt sie sich per WhatsApp oder druckt sie.'],
+  ['Mehrere Produkte sammeln', 'Mit „➕ Auf die Liste“ landet das Ergebnis unten in der Liste. So rechnest du ein Produkt nach dem anderen durch. Unter jedem Posten steht, womit gerechnet wurde (Bestand, Fehlmenge, Uhrzeit). So siehst du auch später noch, auf dem Ausdruck oder in WhatsApp, warum die Zahl so ist.<br><br>Neben jedem Posten gibt es zwei Knöpfe. ✏️ <b>Ändern</b> lädt den Posten zurück in den Rechner: Du passt etwas an und tippst auf „Eintrag aktualisieren“. Der Froster-Status wird dabei nicht übernommen, es gilt der aktuelle. 🗑 <b>Löschen</b> zweimal antippen.<br><br>Unter <b>Rechnerisch benötigt</b> steht, was der Rechner ausgerechnet hat. Ins Feld <b>Eigenes Produktionsziel</b> kannst du eine eigene Zahl schreiben, z. B. 72 statt 63, als Reserve oder weil es glatter ist. Beide Zahlen stehen immer nebeneinander. Liegt dein Ziel unter der Rechnung, erscheint eine rote Warnung. Feld leeren = kein eigenes Ziel.<br><br>Bei <b>Produktionstage</b> tippst du die Tage an, an denen du produzieren willst. Das ist nur eine Notiz für dich: Es wird nichts verteilt und nichts nachgerechnet. Wie viel an welchem Tag, planst du selbst oder im Produktionsplaner. Beim Drucken kommt „Nach Tagen“ auf eine eigene zweite Seite, bei WhatsApp steht es unten dazu: Für jeden markierten Tag stehen die Produkte dort, mit „Tag 1 von 2“, wenn ein Produkt an zwei Tagen geplant ist. Die Gesamtmenge steht auf dem Ausdruck auf Seite 1, bei WhatsApp oben. Auf dem Ausdruck hat jede Zeile ein Feld, in das du schreibst, wie viel du an dem Tag produziert hast.<br><br>Die Liste kannst du ausdrucken oder per WhatsApp verschicken. Sie liegt nur auf diesem Gerät. Jeder Posten bleibt <b>8 Stunden</b> ab seiner Rechnung und verschwindet dann von selbst; oben steht, wann der nächste geht. Wer die Liste länger braucht, schickt sie sich per WhatsApp oder druckt sie.'],
   // 13.12.2026 (v0.34, #237): wörtlich aus ANWEISUNG_2026-12-13_SCHNELLRECHNER_VORSCHAU.md §8; identisch in SCHNELLRECHNER_DOKU.md §7
   ['🔮 Vorschau: Verbrauch für einen Zeitraum ansehen', 'Oben wechselst du zwischen „🔢 Rechner“ und „🔮 Vorschau“. In der Vorschau wählst du ein Produkt und einen Zeitraum, auch in der Zukunft, bis zu sechs Wochen ab heute. Du siehst, wie viel an jedem Tag verbraucht wird, mit Feiertagen, Hamster-Tagen und Tagen, an denen es das Produkt nicht gibt, und die Summe. Die Vorschau kennt deinen Bestand nicht und sagt dir deshalb nicht, wie viel du produzieren musst. Dafür ist der Rechner da. Die Vorschau kannst du ausdrucken. Sie ist türkis, damit man sie nicht mit dem Rechner verwechselt.']
 ];

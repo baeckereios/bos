@@ -75,6 +75,24 @@
  *              exakt der echten Config), jetzt korrekt über eine beim
  *              eigenen Laden gemerkte Script-URL gelöst. Erster echter
  *              externer Aufruf: Produktionsplaner-Stationsseiten.
+ * 14.12.2026 · 09:37 — Quelle melden (#265, Weg b, Freigabe KC Nr. 23):
+ *              init() löst jetzt mit { quelle: 'datei'|'ersatz', grund }
+ *              auf statt mit undefined; neu quelle() und ersatz().
+ *              Gründe für Ersatz: 'HTTP <Status>' (neu: r.ok wird
+ *              geprüft), 'Datei ist kein gültiges JSON: …', 'Netzwerk: …',
+ *              'stufen fehlt in der Datei', 'Zeitüberschreitung'.
+ *              Neu optional init({ zeitlimitMs }): nach Ablauf gilt der
+ *              Ersatz für diesen Aufruf endgültig, eine spätere Antwort
+ *              schaltet NICHT still um. Ohne Angabe kein Zeitlimit (wie
+ *              bisher). Am Rechnen ändert sich nichts: berechne(),
+ *              icon(), FALLBACK unverändert, Ersatz bei jedem Fehler wie
+ *              bisher. Zwei Grenzfälle rechnen jetzt mit dem Ersatz statt
+ *              mit der Antwort: Status ≠ 2xx mit gültigem JSON, und eine
+ *              Datei ohne „stufen“ (vorher: jede Stufe = Normalbedarf).
+ *              Bisherige Aufrufer benutzen den Rückgabewert nicht.
+ *              Erster Nutzer: Schnellrechner v0.37 (wartet vor der ersten
+ *              Rechnung, zeigt bei Ersatz einen Hinweis).
+ *              SESSION_2026-12-14_DRUCK_ZWEI_SEITEN_BAU.md
  * ------------------------------------------------------------
  */
 
@@ -95,6 +113,8 @@ window.BOS_HAMSTER = (function () {
   const _eigeneScriptUrl = document.currentScript ? document.currentScript.src : location.href;
 
   let _config = null;
+  // 14.12.2026 (#265): woher die gerade gültigen Werte stammen
+  let _quelle = { quelle: 'ersatz', grund: 'init() nicht aufgerufen' };
 
   // Fallback, falls bos_hamster_config.json nicht geladen werden kann —
   // identisch zur echten, von Ulf bereitgestellten Config vom 29.08.2026.
@@ -106,18 +126,58 @@ window.BOS_HAMSTER = (function () {
     }
   };
 
+  function _kopie(q) { return { quelle: q.quelle, grund: q.grund }; }
+
   /**
    * Lädt bos_hamster_config.json. Sollte vor berechne()/icon()
    * abgeschlossen sein (await) — schlägt die Ladung fehl, greift der
    * Fallback automatisch, kein Absturz.
-   * @returns {Promise<void>}
+   * @param {{zeitlimitMs?: number}} [opt] optional: nach so vielen ms gilt
+   *        für DIESEN Aufruf endgültig der Ersatz (Grund 'Zeitüberschreitung')
+   * @returns {Promise<{quelle: 'datei'|'ersatz', grund: string}>} löst nie ab
    */
-  function init() {
-    return fetch(new URL('bos_hamster_config.json', _eigeneScriptUrl).href, { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (cfg) { _config = cfg; })
-      .catch(function () { _config = FALLBACK; });
+  function init(opt) {
+    const zeitlimit = opt && Number(opt.zeitlimitMs) > 0 ? Number(opt.zeitlimitMs) : 0;
+    let entschieden = false;
+    _quelle = { quelle: 'ersatz', grund: 'Datei wird noch geladen' };
+    function setze(cfg, grund) {
+      if (entschieden) return _kopie(_quelle);   // schon entschieden (Zeitlimit): späte Antwort zählt nicht
+      entschieden = true;
+      _config = cfg || FALLBACK;
+      _quelle = cfg ? { quelle: 'datei', grund: '' } : { quelle: 'ersatz', grund: grund };
+      return _kopie(_quelle);
+    }
+    const laden = Promise.resolve()
+      .then(function () { return fetch(new URL('bos_hamster_config.json', _eigeneScriptUrl).href, { cache: 'no-store' }); })
+      .then(function (r) {
+        if (!r.ok) throw { grund: 'HTTP ' + r.status };
+        return r.text();
+      })
+      .then(function (text) {
+        let cfg;
+        try { cfg = JSON.parse(text); } catch (e) { throw { grund: 'Datei ist kein gültiges JSON: ' + (e && e.message || e) }; }
+        if (!cfg || typeof cfg !== 'object' || !cfg.stufen || typeof cfg.stufen !== 'object') throw { grund: 'stufen fehlt in der Datei' };
+        return setze(cfg, '');
+      })
+      .catch(function (e) {
+        const grund = e && e.grund ? e.grund : 'Netzwerk: ' + (e && e.message || e);
+        if (!entschieden) console.warn('BOS_HAMSTER: bos_hamster_config.json nicht geladen (' + grund + ') — eingebaute Werte gelten.');
+        return setze(null, grund);
+      });
+    if (!zeitlimit) return laden;
+    return Promise.race([laden, new Promise(function (fertig) {
+      setTimeout(function () {
+        if (!entschieden) console.warn('BOS_HAMSTER: bos_hamster_config.json nach ' + zeitlimit + ' ms nicht da — eingebaute Werte gelten für diesen Seitenaufruf.');
+        fertig(setze(null, 'Zeitüberschreitung'));
+      }, zeitlimit);
+    })]);
   }
+
+  /** Woher die gerade gültigen Werte stammen (Kopie). */
+  function quelle() { return _kopie(_quelle); }
+
+  /** Die eingebauten Ersatzwerte (Kopie), z. B. für einen Hinweistext. */
+  function ersatz() { return JSON.parse(JSON.stringify(FALLBACK)); }
 
   /**
    * Gibt das Emoji für eine Hamster-Stufe zurück.
@@ -178,6 +238,6 @@ window.BOS_HAMSTER = (function () {
     }
   }
 
-  return { init: init, icon: icon, berechne: berechne };
+  return { init: init, icon: icon, berechne: berechne, quelle: quelle, ersatz: ersatz };
 
 }());
