@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="de">
+<!-- 2026-12-14 · 22:10 · Wochenplan immer auf zwei Seiten (#271, Anweisung Nr. 3 KC Produktionsplaner, GO Bauplan KC 22:01): baueWochenzettel() liefert zusätzlich bloecke — Seite 1 Hinweise + Tage, Seite 2 Kopfzeile (.pp-z-kopf2, aus demselben Titel) + Wochensumme, „Eingereicht von“, Nachbestellungen. inhaltHTML bleibt zeichengleich (Block 1 + Block 2 ohne Kopfzeile = inhaltHTML). Kein einziger Tagesblock → ein Block (der ganze Zettel), ein Blatt. druckWoche() druckt mit bloecke, wenn bos_druck.js ab v0.5 (Version Teil für Teil, ppDruckKannBloecke); ältere Fassung → Zettel vollständig in einem Stück wie bisher, Auswahlblatt bleibt offen mit Hinweis „Gedruckt ohne festen Seitenwechsel — Druck-Baustein veraltet“. Druck-CSS: Tabellenzeile nicht zerschneiden, Stations-Überschrift bei ihrer Tabelle, „Eingereicht von“ bei der Tabelle. Hilfetext „Drucken“ ein Satz. produktionsplaner/_protokolle/SESSION_2026-12-14_WOCHENPLAN_ZWEI_SEITEN_BAU.md -->
 <!-- 2026-12-13 · 13:18 · Feiertage/Hamster nicht gelesen (#210 Teil Rechner, Anweisung Nr. 2, Prüfung L1 KC 12:34 „Weg A, laut“ — nur diese Zeile freigegeben): „Planung gegen Bestand“ zeigt bei erg.tagesTypenFehler (plan_pruefung.js) oben eine laute Zeile „⚠ Feiertage/Hamster nicht gelesen — Planung nicht geprüft: ⟨Grund⟩“; die Produkte sind dann „nicht prüfbar“. Wochenplan, Druck, WhatsApp unberührt. produktionsplaner/_protokolle/SESSION_2026-12-13_TAGESKONTEXT_LESEFEHLER_RECHNER_BAU.md -->
 <!-- 2026-12-13 · 10:00 · Wochenplan per WhatsApp (#253, Anweisung Nr. 1 KC 08:32, GO Bauplan KC 09:02, Weg B): Knopf „💬 Wochenplan per WhatsApp“ unter dem Druck-Knopf, eigenes Auswahlblatt mit derselben Auswahl. Inhalt wie der Wochenzettel, gebaut von ./plan_text.js (BOS_PLAN_TEXT.wochenplan), geöffnet synchron im Tipp über ../bos_teilen.js. Frei erst, wenn Produktliste und Stand geladen sind und kein Ladefehler vorliegt (Stand, sonstige Bestellungen, Produktliste — Merker PRODUKTLISTE_FEHLER, KC 09:02); sonst grau mit Grund. baueWochenzettel(), druckWoche() und ppOeffneDruckwahl() unverändert. SESSION_2026-12-13_PRODUKTIONSPLANER_WHATSAPP_BAU.md -->
 <!-- 2026-12-10 · Produkte je Tag „gibt's nicht“ (Stufe 1, Freigabe allgemeiner KC 10.12. 00:35): bindet ../bos_produkte_aus.js ein; die Prüfung „Planung gegen Bestand“ (plan_pruefung.js) rechnet gesperrte Tage mit Bedarf 0, Sperren nicht lesbar → Produkt „nicht prüfbar“ mit Grund. Sonst unverändert. zeitkontext/_protokolle/SESSION_2026-12-09_PRODUKTE_JE_TAG_AUS_BAU.md -->
@@ -108,6 +109,7 @@
   .pp-druck-meldung.fehler { color:var(--bos-red); }
   .pp-druck-neu { margin-left:6px; padding:3px 10px; border-radius:10px; border:1.5px solid var(--bos-red); background:transparent; color:var(--bos-red); font-weight:800; cursor:pointer; }
   .pp-druck-meldung.info { color:var(--bos-text-dim); }
+  .pp-druck-meldung.warn { color:var(--bos-warn-bright); }   /* 14.12.2026 (#271): gedruckt, aber ohne festen Seitenwechsel */
 </style>
 </head>
 <body>
@@ -662,6 +664,7 @@ function baueWochenzettel(auswahl) {
     teile.push('</div>');
   });
 
+  var schnitt = teile.length;   // 14.12.2026 (#271): ab hier Seite 2 — dieselben Teile, kein zweiter Bau
   teile.push('<h2 class="pp-z-block">Wochensumme</h2>');
   teile.push(summenTeile.join(''));
 
@@ -689,7 +692,14 @@ function baueWochenzettel(auswahl) {
     teile.push('</tbody></table>');
   }
 
-  return { titel: 'Wochenplan · ' + titelName + ' · ' + spanne, inhaltHTML: teile.join('') };
+  var titel = 'Wochenplan · ' + titelName + ' · ' + spanne;
+  var inhaltHTML = teile.join('');
+  // 14.12.2026 (#271): zwei feste Seiten. Block 1 = Hinweise + Tage, Block 2 = Kopfzeile + Rest.
+  // Block 1 + Block 2 ohne Kopfzeile = inhaltHTML (geprüft). Kein Tagesblock → ein Block, ein Blatt (Ulf 14.12.).
+  var bloecke = tageSortiert.length
+    ? [teile.slice(0, schnitt).join(''), '<div class="pp-z-kopf2">' + titel + ' — Wochensumme und Nachbestellungen</div>' + teile.slice(schnitt).join('')]
+    : [inhaltHTML];
+  return { titel: titel, inhaltHTML: inhaltHTML, bloecke: bloecke };
 }
 
 var PP_ZETTEL_CSS = '.pp-druck-tabelle{width:100%;border-collapse:collapse;margin:4px 0 6px;} .pp-druck-tabelle th,.pp-druck-tabelle td{border:1px solid #ddd;padding:4px 8px;text-align:left;font-size:0.85rem;} .pp-druck-meta{font-size:0.75rem;color:#666;margin:0 0 14px;} .pp-druck-fehlt{color:#888;margin:0 0 14px;}'
@@ -698,8 +708,25 @@ var PP_ZETTEL_CSS = '.pp-druck-tabelle{width:100%;border-collapse:collapse;margi
   + ' .pp-z-st{font-weight:700;font-size:0.9rem;margin:4px 0 0 4mm;} .pp-z-zeile{display:flex;align-items:baseline;gap:6px;margin-left:10mm;font-size:0.95rem;line-height:1.5;}'
   + ' .pp-z-sonst{font-style:italic;} .pp-z-notiz{white-space:nowrap;font-style:italic;} .pp-z-weitere{font-style:italic;color:#444;}'
   + ' .pp-z-pkt{flex:1;border-bottom:1px dotted #888;transform:translateY(-3px);} .pp-z-menge{font-weight:700;white-space:nowrap;}'
-  + ' .pp-z-block{font-size:1.05rem;margin:16px 0 4px;padding-top:6px;border-top:1px solid #ddd;page-break-after:avoid;} .pp-z-station{font-size:0.95rem;margin:8px 0 2px;} .pp-z-abw{color:#000;font-weight:700;}';
+  + ' .pp-z-block{font-size:1.05rem;margin:16px 0 4px;padding-top:6px;border-top:1px solid #ddd;page-break-after:avoid;} .pp-z-station{font-size:0.95rem;margin:8px 0 2px;} .pp-z-abw{color:#000;font-weight:700;}'
+  // 14.12.2026 (#271): Kopfzeile Seite 2; die erste Überschrift darunter ohne eigenen Strich (sonst doppelt)
+  + ' .pp-z-kopf2{font-size:0.8rem;font-weight:700;color:#666;border-bottom:1px solid #ddd;padding-bottom:2mm;margin:0 0 2mm;}'
+  + ' .pp-z-kopf2 + .pp-z-block{margin-top:0;border-top:0;padding-top:0;}'
+  // 14.12.2026 (#271): läuft eine Seite über — Zeile nie zerschneiden, Überschrift und „Eingereicht von“ bei ihrer Tabelle
+  + ' .pp-druck-tabelle tr{page-break-inside:avoid;break-inside:avoid;} .pp-z-station{page-break-after:avoid;break-after:avoid;}'
+  + ' .pp-druck-meta{page-break-before:avoid;break-before:avoid;}';
 
+// 14.12.2026 (#271): kann bos_druck.js feste Seiten (bloecke, ab v0.5)? Eine ältere Fassung im Zwischenspeicher
+// überginge bloecke und druckte still ein leeres Blatt. Version Teil für Teil, nie parseFloat ('0.10' > '0.5').
+// Zweite Kopie neben srDruckVersionPruefen (schnellrechner/sr_liste.js) — fällt weg, sobald bos_druck.js selbst meldet, was es kann.
+function ppDruckKannBloecke(version) {
+  var text = version === undefined ? 'keine Angabe' : version === null ? 'null' : String(version);
+  var m = typeof version === 'string' ? /^\s*(\d+)\.(\d+)(?:\.(\d+))?\s*$/.exec(version) : null;
+  if (!m) return { kann: false, lesbar: false, text: text };
+  var ist = [Number(m[1]), Number(m[2]), Number(m[3] || 0)], soll = [0, 5, 0];
+  for (var i = 0; i < 3; i++) if (ist[i] !== soll[i]) return { kann: ist[i] > soll[i], lesbar: true, text: text };
+  return { kann: true, lesbar: true, text: text };
+}
 function ppDruckMeldung(text, art) {
   var el = document.getElementById('pp-druck-meldung');
   el.className = 'pp-druck-meldung' + (art ? ' ' + art : '');
@@ -748,15 +775,14 @@ async function druckWoche(auswahl) {
     }
     if (!window.BOS_DRUCK || typeof window.BOS_DRUCK.drucken !== 'function') throw new Error('bos_druck.js ist nicht geladen — Seite neu laden (neue Fassung noch nicht online?)');
     var zettel = baueWochenzettel(auswahl || 'alle');
-    window.BOS_DRUCK.drucken({
-      inhaltHTML: zettel.inhaltHTML,
-      appName: 'Produktionsplaner',
-      titel: zettel.titel,
-      mitKopf: true,
-      farbig: true,
-      extraCSS: PP_ZETTEL_CSS
-    });
-    ppSchliesseDruckwahl();
+    // 14.12.2026 (#271): zwei feste Seiten nur mit bos_druck.js ab v0.5. Ältere Fassung: Zettel trotzdem,
+    // vollständig in einem Stück wie bisher, Blatt bleibt offen mit Hinweis (lieber wie gestern als gar keiner).
+    var kb = ppDruckKannBloecke(window.BOS_DRUCK.version);
+    var opt = { appName: 'Produktionsplaner', titel: zettel.titel, mitKopf: true, farbig: true, extraCSS: PP_ZETTEL_CSS };
+    if (kb.kann) opt.bloecke = zettel.bloecke; else opt.inhaltHTML = zettel.inhaltHTML;
+    window.BOS_DRUCK.drucken(opt);
+    if (kb.kann) ppSchliesseDruckwahl();
+    else ppDruckMeldung('⚠ Gedruckt ohne festen Seitenwechsel — Druck-Baustein veraltet (' + (kb.lesbar ? 'v' + kb.text : 'Version: ' + kb.text) + ', nötig ab v0.5). Seite neu laden.', 'warn');
   } catch (e) {
     console.error('Produktionsplaner Übersicht: Drucken fehlgeschlagen', e);
     ppDruckMeldung('Drucken fehlgeschlagen: ' + fehlerText(e), 'fehler');
@@ -850,7 +876,7 @@ const PP_HILFE_SCHRITTE = [
   ['Zeitfenster', 'Die Planung ist nur Freitag bis Dienstag geöffnet. Die Karte oben zeigt entweder, wie viel Zeit noch bleibt, oder — außerhalb des Fensters — wann es wieder öffnet. Außerhalb des Fensters sind die Stationsseiten gesperrt, es gibt dann nichts mehr zu planen.'],
   ['Zur Station springen', 'Über "Zur Station →" bei jeder Zeile kommst du direkt zur jeweiligen Stationsseite.'],
   ['Bestellungen', 'Bestellungen trägst du auf der Seite „Bestellungen“ ein (Zeile „📋 …“ antippen) oder direkt an der Station beim Produkt. Die Zeile hier zählt, wie viele kommende Bestellungen noch in keiner eingereichten Planung stecken („noch nicht eingeplant“) und wie viele gelöscht wurden, obwohl sie schon eingeplant waren. Steht dort etwas, sollte die betroffene Station neu planen und einreichen. Dazu steht, wie viele „sonstige Bestellungen“ (freier Text ohne Produkt, z. B. eine Torte) in der Planungswoche liegen — die rechnen nirgends mit und stehen nur auf dem Zettel. Eine Bestellung ändert eine eingereichte Planung nie von selbst. Die früheren „Nachträge“ ohne Tag gibt es nicht mehr neu; alte stehen weiter auf der Seite Bestellungen und auf dem Zettel.'],
-  ['Drucken', 'Der Button unten („Wochenplan drucken“) fragt zuerst, was auf den Zettel soll: alle Stationen zusammen oder nur eine Station. Der Zettel ist nach Tagen gegliedert — Montag das, Dienstag das … — und zeigt je Tag, welche Station wie viel von welchem Produkt produziert. Tage ohne Produktion fehlen. Gibt es an einem Tag sonstige Bestellungen, stehen sie dort unter „Sonstige Bestellungen“ mit Text und Notiz — auch an einem Tag ohne Produktion. Auf dem Zettel einer Station erscheint Sonstiges nur, wenn derselbe Auftrag auch ein Produkt dieser Station hat; sonst steht dort „+ n weitere sonstige Bestellungen (Zettel „Alle“)“. Konnten die sonstigen Bestellungen nicht geladen werden, steht oben der Grund mit „Neu laden“, und gedruckt wird erst danach. Danach folgt die Wochensumme je Station (gesamt und Endlager) und am Ende die Nachbestellungen in einem eigenen Abschnitt (bei einer Station nur deren): Bestellungen, die noch nicht eingeplant sind, mit Tag und Notiz, und alte Nachträge ohne Tag. Gedruckt werden kann auch, wenn noch nicht jede Station eingereicht hat — oben auf dem Zettel steht dann, welche fehlt. Wurde eine Planung mit einer älteren Fassung der Station eingereicht, fehlt ihr die Aufteilung nach Tagen: Sie erscheint nur in der Wochensumme, und oben steht der Hinweis, neu einzureichen. Darunter steht „💬 Wochenplan per WhatsApp“ mit derselben Auswahl. Die Nachricht enthält dasselbe wie der Zettel: nach Tagen, Wochensumme je Station, Nachbestellungen und sonstige Bestellungen. Der Knopf ist erst frei, wenn alles geladen ist; sonst steht dort der Grund — wie beim Drucken. Konnte die Produktliste nicht geladen werden, geht nur WhatsApp nicht (die Einheiten wären sonst falsch) — der Zettel druckt wie bisher.']
+  ['Drucken', 'Der Button unten („Wochenplan drucken“) fragt zuerst, was auf den Zettel soll: alle Stationen zusammen oder nur eine Station. Der Zettel ist nach Tagen gegliedert — Montag das, Dienstag das … — und zeigt je Tag, welche Station wie viel von welchem Produkt produziert. Tage ohne Produktion fehlen. Der Zettel hat zwei Seiten: vorn die Tage, auf der zweiten Seite Wochensumme und Nachbestellungen. Gibt es an einem Tag sonstige Bestellungen, stehen sie dort unter „Sonstige Bestellungen“ mit Text und Notiz — auch an einem Tag ohne Produktion. Auf dem Zettel einer Station erscheint Sonstiges nur, wenn derselbe Auftrag auch ein Produkt dieser Station hat; sonst steht dort „+ n weitere sonstige Bestellungen (Zettel „Alle“)“. Konnten die sonstigen Bestellungen nicht geladen werden, steht oben der Grund mit „Neu laden“, und gedruckt wird erst danach. Danach folgt die Wochensumme je Station (gesamt und Endlager) und am Ende die Nachbestellungen in einem eigenen Abschnitt (bei einer Station nur deren): Bestellungen, die noch nicht eingeplant sind, mit Tag und Notiz, und alte Nachträge ohne Tag. Gedruckt werden kann auch, wenn noch nicht jede Station eingereicht hat — oben auf dem Zettel steht dann, welche fehlt. Wurde eine Planung mit einer älteren Fassung der Station eingereicht, fehlt ihr die Aufteilung nach Tagen: Sie erscheint nur in der Wochensumme, und oben steht der Hinweis, neu einzureichen. Darunter steht „💬 Wochenplan per WhatsApp“ mit derselben Auswahl. Die Nachricht enthält dasselbe wie der Zettel: nach Tagen, Wochensumme je Station, Nachbestellungen und sonstige Bestellungen. Der Knopf ist erst frei, wenn alles geladen ist; sonst steht dort der Grund — wie beim Drucken. Konnte die Produktliste nicht geladen werden, geht nur WhatsApp nicht (die Einheiten wären sonst falsch) — der Zettel druckt wie bisher.']
 ];
 function ppOeffneHilfe() {
   const inhalt = document.getElementById('pp-hilfe-inhalt');
