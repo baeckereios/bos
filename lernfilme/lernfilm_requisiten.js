@@ -1,0 +1,142 @@
+/*
+  BäckereiOS · Lernfilme
+  lernfilm_requisiten.js – Requisiten, die nur die Lernfilme brauchen.
+  Stand: 15.12.2026, 12:11 Uhr MEZ (Bau-Chat Tour)
+  ÄNDERUNGEN
+    2026-12-15 · 12:11 · Erstfassung (Anweisung Kontroll-Chat 15.12., 11:58, Teil B), Muster „Warum läuft mein Brot breit?“.
+      SESSION_2026-12-15_LERNFILM_BROT_BREIT_BAU.md
+
+  Wird NACH ../tour/tour_kulisse.js geladen und hängt seine Bausteine an dasselbe F (BOS_FIGUREN).
+  Die Dateien in ../tour/ bleiben unverändert. Wie dort gilt: Requisiten haben Crumbles braune Kontur (F.K),
+  der Boden eines Ortes liegt bei y = 212. Keine Schrift unter 11 Bühneneinheiten.
+
+  WAS ES GIBT (x = Mitte, y = Standfläche, wenn nichts anderes dabeisteht)
+    F.etikett(x,y,txt,d,o)        Einblendung: F.chip, erscheint nach d Sekunden. x,y = oben links (o.anker wie F.chip)
+                                  o.gross Maßstab (Vorgabe 1.3)
+    F.roggenbrot(x,y,art,o)       art 'breit' (flach, viele kleine Risse) | 'hoch' (rund, Mehlringe vom Gärkorb, glatte Kruste); o.gross
+    F.sackwagen(x,namen)          Rollwagen mit beschrifteten Säcken; x = links, je Sack 62 breit
+    F.sauerteigeimer(x,y)         Eimer mit reifem Sauerteig, Bläschen, Deckel schräg dahinter (Höhe 58)
+    F.backmitteltuete(x,y)        Papiertüte ohne Aufdruck (Höhe 58)
+    F.einstechthermometer(x,y,txt) x,y = Spitze im Teig; txt = Anzeige, z. B. '27 °C'
+    F.gaerkorb(x,y)               runder Gärkorb mit Rillen und Teigling, Schluss oben (Breite 58)
+    F.aehre(x,y,o)                Roggenähre, y = Halmfuß; o.h Höhe
+    F.backkurve(x,y)              Karte mit fallender Backkurve, 344 × 112, x,y = oben links. Für die Bühne neu gezeichnet
+                                  nach zeichnungen/roggenmischbrot-1.svg (gleicher Verlauf, größere Schrift, keine neuen Zahlen)
+    F.professor(x,y,d,breite)     Professor Crumble taucht aus dem Loch auf (Bild ../hamster_figur/bilder/professor.png)
+  Neue Requisite: Funktion schreiben, hier eintragen, unten in REQUISITEN aufnehmen. Gibt es den Namen in F schon,
+  meldet die Datei das beim Laden sichtbar, statt einen Tour-Baustein still zu überschreiben.
+
+  Bild für F.professor: BOS_FREUNDE.professorBild (Vorgabe siehe PROFESSOR), wie lochPfad in tour_freunde.js.
+*/
+(function(){
+'use strict';
+const F=window.BOS_FIGUREN;
+if(!F||!F.K||!F.ort)throw new Error('lernfilm_requisiten.js: tour_figuren.js, tour_freunde.js und tour_kulisse.js müssen vorher geladen sein');
+const K=F.K;
+const PROFESSOR='../hamster_figur/bilder/professor.png';
+const st=(f,w)=>`fill="${f}" stroke="${K}" stroke-width="${w||2}" stroke-linejoin="round" stroke-linecap="round"`;
+const schrift=(x,y,txt,gr,anker,fett)=>`<text x="${x}" y="${y}" text-anchor="${anker||'middle'}" style="fill:${K};font-size:${gr||11}px;${fett?'font-weight:600;':''}${F.FONT}">${txt}</text>`;
+let nr=0;
+
+function etikett(x,y,txt,d,o){
+  o=o||{};
+  return `<g transform="translate(${x} ${y}) scale(${o.gross||1.3})"><g class="pop" style="--d:${d==null?.5:d}s">${F.chip(0,0,txt,o.anker)}</g></g>`;
+}
+
+function roggenbrot(x,y,art,o){
+  o=o||{};
+  let s;
+  if(art==='breit'){
+    s=`<path d="M-54 -3 Q-55 -13 -34 -18 Q0 -25 34 -18 Q55 -13 54 -3 Q52 0 46 0 H-46 Q-52 0 -54 -3Z" ${st('#B97B45',2.2)}/>`
+      +`<path d="M-42 -11 Q0 -22 42 -11" stroke="#D09A63" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>`
+      +[[-44,-7,3,-4],[-36,-14,4,5],[-30,-6,-3,-5],[-22,-17,3,6],[-17,-7,5,-3],[-9,-19,-2,6],[-4,-9,4,4],[4,-18,4,5],[9,-6,-3,-5],[16,-16,-3,6],[22,-8,5,-3],[30,-15,-2,6],[36,-6,3,-5],[43,-11,3,4]]
+        .map(([a,b,c,e])=>`<path d="M${a} ${b} l${c} ${e} l${c>0?3:-3} ${e>0?-1:1}" stroke="#E3B981" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M${a} ${b} l${c} ${e} l${c>0?3:-3} ${e>0?-1:1}" stroke="${K}" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  }else if(art==='hoch'){
+    s=`<path d="M-34 -9 C-41 -35 -23 -55 0 -55 C23 -55 41 -35 34 -9 Q32 0 23 0 H-23 Q-32 0 -34 -9Z" ${st('#B06C33',2.2)}/>`
+      +`<path d="M-30 -7 Q0 3 30 -7" stroke="#8A5226" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".7"/>`
+      +`<ellipse cx="0" cy="-43" rx="9" ry="4" fill="none" stroke="#FBEBD0" stroke-width="3" opacity=".9"/><ellipse cx="0" cy="-39" rx="20" ry="9.5" fill="none" stroke="#FBEBD0" stroke-width="3" opacity=".85"/>`
+      +`<path d="M-31 -33 Q-27 -17 0 -16 Q27 -17 31 -33" stroke="#FBEBD0" stroke-width="3" fill="none" stroke-linecap="round" opacity=".75"/>`;
+  }else throw new Error('Unbekanntes Roggenbrot: '+art);
+  return `<g transform="translate(${x} ${y}) scale(${o.gross||1})">${s}</g>`;
+}
+
+function sackwagen(x,namen){
+  const w=namen.length*62+8;
+  const sack=(sx,c,n)=>`<path d="M${sx-26} 187 q-4 -24 1 -38 q2 -8 10 -12 l-3 -8 h36 l-3 8 q8 4 10 12 q5 14 1 38z" ${st(c,2.2)}/>`
+    +`<path d="M${sx-15} 137 h30" stroke="${K}" stroke-width="2.4" stroke-linecap="round"/>`
+    +`<rect x="${sx-23}" y="152" width="46" height="20" rx="3" ${st('#FFFDF6',1.6)}/>`+schrift(sx,166,n,12,'middle',true);
+  return `<path d="M${x-4} 134 v54" stroke="${K}" stroke-width="3" stroke-linecap="round"/>`
+    +namen.map((n,i)=>sack(x+35+i*62,i%2?'#F8EBCB':'#D9C7A4',n)).join('')
+    +`<rect x="${x-4}" y="187" width="${w+4}" height="8" rx="2" ${st('#C9B79A')}/>`
+    +[x+12,x+w-12].map(a=>`<circle cx="${a}" cy="203.5" r="7" ${st('#5F5E5A')}/><circle cx="${a}" cy="203.5" r="2.2" fill="#D3D1C7"/>`).join('');
+}
+
+function sauerteigeimer(x,y){
+  const blase=(a,b,r)=>`<circle cx="${a}" cy="${b}" r="${r}" fill="#FFF8E8" stroke="#B99A66" stroke-width="1.2"/>`;
+  return `<g transform="translate(${x} ${y})">`
+    +`<g transform="rotate(16 31 -24)"><ellipse cx="33" cy="-25" rx="7" ry="25" ${st('#DCE8F0',2)}/><ellipse cx="35" cy="-25" rx="3.4" ry="18" fill="none" stroke="#AFC3D1" stroke-width="1.6"/></g>`
+    +`<path d="M-27 -46 L-22 -3 Q-21 0 -18 0 H18 Q21 0 22 -3 L27 -46Z" ${st('#F1F5F8',2.2)}/>`
+    +`<path d="M-25 -36 H25 L23.5 -23 H-23.5Z" fill="#EAD7AE" opacity=".65"/>`
+    +`<path d="M-26 -43 Q-34 -18 0 -14 Q34 -18 26 -43" fill="none" stroke="#8E8A84" stroke-width="1.8"/>`
+    +`<ellipse cx="0" cy="-47" rx="28" ry="8" ${st('#E6EAED',2.2)}/>`
+    +`<path d="M-23 -47 q2 -10 12 -9 q10 -6 19 0 q13 -2 15 9 q-8 6 -23 6 q-15 0 -23 -6z" fill="#EAD7AE" stroke="${K}" stroke-width="1.8" stroke-linejoin="round"/>`
+    +blase(-13,-49,3.2)+blase(-4,-53,2.3)+blase(3,-47,3.6)+blase(13,-51,2.8)+blase(-6,-45,1.8)+blase(17,-46,1.7)
+    +`</g>`;
+}
+
+function backmitteltuete(x,y){
+  return `<g transform="translate(${x} ${y})"><path d="M-20 0 L-22 -44 H22 L20 0Z" ${st('#EBD3A8',2.2)}/>`
+    +`<path d="M-22 -44 l3 -9 h38 l3 9z" ${st('#DDB37A',2.2)}/><path d="M-18 -53 l3 -5 h30 l3 5z" ${st('#EBD3A8',2)}/>`
+    +`<path d="M12 -44 L14 0" stroke="#CFAE78" stroke-width="2"/><path d="M-14 -35 l1 25" stroke="#F8EBCB" stroke-width="4" stroke-linecap="round"/></g>`;
+}
+
+function einstechthermometer(x,y,txt){
+  return `<g transform="translate(${x} ${y})"><path d="M0 0 V-46" stroke="${K}" stroke-width="6" stroke-linecap="round"/><path d="M0 0 V-46" stroke="#D3DADF" stroke-width="2.6" stroke-linecap="round"/>`
+    +`<rect x="-7" y="-50" width="14" height="9" rx="2" ${st('#AEB8C0',1.8)}/>`
+    +`<rect x="-42" y="-86" width="84" height="37" rx="9" ${st('#F7C86A',2.4)}/><rect x="-35" y="-80" width="70" height="25" rx="4" fill="#EAF3DE" stroke="${K}" stroke-width="1.8"/>`
+    +`<g class="pop" style="--d:1.2s">${schrift(0,-61,txt,19,'middle',true)}</g></g>`;
+}
+
+function gaerkorb(x,y){
+  let r='';
+  [-7,-14,-21].forEach((b,i)=>{const w=22+i*3;r+=`<path d="M${-w} ${b} Q0 ${b+5} ${w} ${b}" stroke="#A87640" stroke-width="2" fill="none" stroke-linecap="round"/>`;});
+  return `<g transform="translate(${x} ${y})"><path d="M-27 -25 Q0 -51 27 -25Z" ${st('#EAD7AE',2.2)}/>`
+    +`<path d="M0 -37 q-8 -1 -13 3 M0 -37 q8 -2 13 2 M0 -37 q-2 4 -6 6 M0 -37 q4 3 6 6" stroke="#A88A58" stroke-width="1.7" fill="none" stroke-linecap="round"/>`
+    +`<path d="M-29 -26 Q-27 0 -15 0 H15 Q27 0 29 -26 Q0 -18 -29 -26Z" ${st('#D6A66A',2.2)}/>${r}</g>`;
+}
+
+function aehre(x,y,o){
+  const h=(o&&o.h)||50,s=h/60;
+  let k='';
+  for(let i=0;i<5;i++){const b=-28-i*7;
+    k+=`<path d="M0 ${b} q-9 -1 -8 -9 q8 1 8 9z M0 ${b} q9 -1 8 -9 q-8 1 -8 9z" ${st('#D9A94E',1.6)}/><path d="M-8 ${b-9} l-4 -8 M8 ${b-9} l4 -8" stroke="${K}" stroke-width="1.1" stroke-linecap="round"/>`;}
+  return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0 V-58" stroke="#8C7A3A" stroke-width="2.6" stroke-linecap="round"/><path d="M0 -10 q10 -2 13 -12" stroke="#8C7A3A" stroke-width="2.2" fill="none" stroke-linecap="round"/>${k}</g>`;
+}
+
+function backkurve(x,y){
+  const H=20,T=64,A=100;         /* Höhe von 260 °C, 210 °C und der Zeitachse auf der Karte */
+  return `<g transform="translate(${x} ${y})"><rect x="3" y="4" width="344" height="112" rx="10" fill="${K}" opacity=".2"/><rect width="344" height="112" rx="10" ${st('#FFFDF6',2.2)}/>`
+    +`<path d="M78 10 V${A} H328 M78 10 l-4 6 M78 10 l4 6 M328 ${A} l-6 -4 M328 ${A} l-6 4" stroke="${K}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`
+    +`<circle cx="331" cy="${A-14}" r="5.4" ${st('#FFFDF6',1.5)}/><path d="M331 ${A-17.4} v3.4 h2.6" stroke="${K}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`
+    +`<path d="M78 ${H} H328 M78 ${T} H328" stroke="${K}" stroke-width="1" stroke-dasharray="4 5" opacity=".5"/>`
+    +schrift(71,H+4.5,'ca. 260 °C',12,'end',true)+schrift(71,T+4.5,'ca. 210 °C',12,'end',true)
+    +`<path d="M142 ${H+5} V${A}" stroke="${K}" stroke-width="1.2" stroke-dasharray="3 3"/>`
+    +`<path d="M78 ${H} H160 C189 ${H} 198 ${T} 227 ${T} H319" stroke="#C8602A" stroke-width="4" fill="none" stroke-linecap="round"/>`
+    +[90,99,108].map(a=>`<path d="M${a} 41 c-5 -6 5 -9 1 -15" stroke="${K}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`).join('')
+    +schrift(82,54,'Schwaden',11,'start')+schrift(148,87,'Zug auf nach 1–2 min',12,'start',true)+`</g>`;
+}
+
+function professor(x,y,d,breite){
+  const S=window.BOS_FREUNDE||{},w=breite||84,h=w*490/316,sicht=h*.68,id='profclip'+(++nr);
+  /* Das Bild endet in der Kittelmitte am Lochrand; es startet ganz unter dem Loch und fährt um sicht+12 hoch. */
+  const weg=Math.ceil(sicht+12);
+  return `<defs><clipPath id="${id}"><path d="M${x-w} ${y-h} H${x+w} V${y} H${x+w*.56} A${w*.56} 8 0 0 1 ${x-w*.56} ${y} H${x-w}Z"/></clipPath></defs>`
+    +`<ellipse cx="${x}" cy="${y}" rx="${w*.56}" ry="8" fill="#3A2A1E"/>`
+    +`<g clip-path="url(#${id})"><g class="hoch" style="--d:${d==null?.3:d}s;--h:${-weg}px"><image href="${S.professorBild||PROFESSOR}" x="${x-w/2}" y="${y-sicht+weg}" width="${w}" height="${h}"/></g></g>`
+    +`<path d="M${x-w*.56} ${y} a${w*.56} 8 0 0 0 ${w*1.12} 0" fill="none" stroke="#3A2A1E" stroke-width="3"/>`;
+}
+
+const REQUISITEN={etikett,roggenbrot,sackwagen,sauerteigeimer,backmitteltuete,einstechthermometer,gaerkorb,aehre,backkurve,professor};
+Object.keys(REQUISITEN).forEach(n=>{if(F[n])throw new Error('lernfilm_requisiten.js: F.'+n+' gibt es in den Tour-Bausteinen schon');});
+Object.assign(F,REQUISITEN);
+})();
