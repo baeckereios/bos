@@ -1,6 +1,6 @@
 <!--
   schnellrechner.html — BäckereiOS V2 · Schnellrechner
-  Gerüst der Seite: Kopf, Einbindungen, Markup, Wächter. Version 0.37.
+  Gerüst der Seite: Sammler, Kopf, Einbindungen, Markup, Wächter. Version 0.38.
   Teildateien (alle hier im Ordner, eingebunden mit ?v=<Version>):
     schnellrechner.css  — Aussehen (früher <style>)
     sr_liste_logik.js   — Sammelliste, reine Logik (DOM-frei)
@@ -14,6 +14,7 @@
   auch der vollständige alte Kopf). Aufbau: SCHNELLRECHNER_DOKU.md „Dateiaufbau“.
   ------------------------------------------------------------
   Versionen (Datum · Uhrzeit · Version · Stichwort), neueste oben:
+  2026-12-15 · 05:44 · v0.38 · Teile melden sich am Dateiende an, Ladefehler und Seitenschnitt sichtbar (#256)
   2026-12-14 · 16:41 · v0.37 · Gesamtmengen auf zwei feste Seiten, Rand, Hamster-Datei (#271/#239/#265)
   2026-12-14 · 08:02 · v0.36 · Sammelliste: Posten verfallen nach 8 Std., Behalten entfällt
   2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
@@ -60,6 +61,51 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="robots" content="noindex, nofollow">
 <title>Schnellrechner · BäckereiOS</title>
+<script>
+/* ═══ Sammler (v0.38, W1/W2, Freigabe KC Nr. 27) — ERSTES Skript der Seite, vor CSS und Teilen ═══
+   W1: merkt sich je Teil den ersten Fehler beim Laden (nur die vier Teile, nur bis zur Wächter-Prüfung),
+       damit der Wächter die echte Meldung nennen kann. Nichts wird verschluckt (kein preventDefault).
+   W2: Ist bei „load“ der Wächter nie gelaufen (Seite abgeschnitten) und das Markup noch gesperrt,
+       zeigt er eine eigene Decke. Bauweise wie die Wächter-Decke: eigene Inline-Stile, ohne Token. */
+(function () {
+  var TEILE = ['sr_liste_logik.js', 'sr_rechner.js', 'sr_liste.js', 'sr_vorschau.js'];
+  var fehler = {}, offen = true;
+  window.SR_LADEFEHLER = fehler;
+  window.SR_LADEFEHLER_SCHLIESSEN = function () { offen = false; };
+  window.addEventListener('error', function (ev) {
+    try {
+      if (!offen || !ev || !ev.filename) return;
+      var datei = String(ev.filename).split('#')[0].split('?')[0].split('/').pop();
+      if (TEILE.indexOf(datei) < 0 || fehler.hasOwnProperty(datei)) return;
+      fehler[datei] = String(ev.message || (ev.error && ev.error.message) || 'ohne Meldung');
+    } catch (e) {}
+  });
+  window.addEventListener('load', function () {
+    try {
+      if (window.SR_WAECHTER_LIEF || !document.querySelector('[data-sr-wartet]')) return;
+      var GRUND = 'all:initial;box-sizing:border-box;color:CanvasText;background:Canvas;color-scheme:light;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;';
+      var el = function (tag, stil, text) { var e = document.createElement(tag); e.setAttribute('style', GRUND + stil); if (text) e.textContent = text; return e; };
+      var satz = 'Die Seite des Schnellrechners ist unvollständig geladen.';
+      var decke = el('div', 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;');
+      decke.id = 'sr-seite-unvollstaendig';
+      decke.setAttribute('role', 'alertdialog');
+      decke.setAttribute('aria-modal', 'true');
+      var kasten = el('div', 'display:block;width:100%;max-width:34em;padding:20px;border:4px solid CanvasText;');
+      kasten.appendChild(el('p', 'display:block;margin:0 0 12px;font-size:18px;line-height:1.45;font-weight:700;', satz));
+      var knopf = el('button', 'display:inline-block;margin:8px 0 14px;padding:10px 18px;border:3px solid CanvasText;border-radius:6px;font-size:18px;line-height:1.2;font-weight:700;cursor:pointer;', '↻ Neu laden');
+      knopf.type = 'button';
+      knopf.onclick = function () { location.reload(); };
+      kasten.appendChild(knopf);
+      kasten.appendChild(el('p', 'display:block;margin:0;font-size:16px;line-height:1.45;', 'Hilft das nicht: App ganz schließen und neu öffnen.'));
+      decke.appendChild(kasten);
+      document.body.appendChild(decke);
+      var k = document.body.children;
+      for (var j = 0; j < k.length; j++) { if (k[j] !== decke) { try { k[j].setAttribute('inert', ''); } catch (e) {} } }
+      console.error('Schnellrechner-Sammler: ' + satz + ' (der Wächter am Seitenende ist nicht gelaufen)');
+    } catch (e) { console.error('Schnellrechner-Sammler gestört', e); }
+  });
+})();
+</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -71,7 +117,7 @@
 <script src="../bos_density_sync.js"></script>
 <link rel="stylesheet" href="../bos_design_tokens.css">
 
-<link rel="stylesheet" href="schnellrechner.css?v=0.37">
+<link rel="stylesheet" href="schnellrechner.css?v=0.38">
 </head>
 <body>
 
@@ -295,18 +341,19 @@
   </div>
 </div>
 
-<script id="sr-liste-logik" src="sr_liste_logik.js?v=0.37"></script>
+<script id="sr-liste-logik" src="sr_liste_logik.js?v=0.38"></script>
 
-<script src="sr_rechner.js?v=0.37"></script>
+<script src="sr_rechner.js?v=0.38"></script>
 
-<script src="sr_liste.js?v=0.37"></script>
+<script src="sr_liste.js?v=0.38"></script>
 
-<script src="sr_vorschau.js?v=0.37"></script>
+<script src="sr_vorschau.js?v=0.38"></script>
 
 <!-- ═══ Wächter (v0.33, #256; v0.34 + sr_vorschau.js): sind alle Teile da und passen sie zur Seite? Doku: SCHNELLRECHNER_DOKU.md „Dateiaufbau“ ═══ -->
 <script>
 (function () {
-  var SEITE = '0.37';
+  window.SR_WAECHTER_LIEF = true;   // v0.38 (W2): zuerst — auch „gestört“ zählt als gelaufen
+  var SEITE = '0.38';
   var TEILE = ['sr_liste_logik.js', 'sr_rechner.js', 'sr_liste.js', 'sr_vorschau.js'];
   var CSS = 'schnellrechner.css';
   var SCHRIFT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
@@ -317,7 +364,12 @@
     var w = document.querySelectorAll('[data-sr-wartet]');
     for (var i = 0; i < w.length; i++) { w[i].removeAttribute('inert'); w[i].removeAttribute('data-sr-wartet'); }
   }
-  function fehlt(n) { return 'Der Schnellrechner ist unvollständig geladen: ' + n + ' fehlt oder ist beschädigt.'; }
+  function fehlt(n) {
+    // v0.38 (W1): Ladefehler dieses Teils, vom Sammler im <head> bis zur Prüfung gemerkt → echte Meldung
+    var lf = window.SR_LADEFEHLER && Object.prototype.hasOwnProperty.call(window.SR_LADEFEHLER, n) ? window.SR_LADEFEHLER[n] : null;
+    if (lf !== null) return 'Der Schnellrechner ist unvollständig geladen: ' + n + ' ist beim Laden abgebrochen (' + lf + ').';
+    return 'Der Schnellrechner ist unvollständig geladen: ' + n + ' fehlt oder ist beschädigt.';
+  }
   function passtNicht(n, v) { return 'Die Dateien des Schnellrechners passen nicht zusammen (Seite ' + SEITE + ', ' + n + ' ' + v + ').'; }
   function el(tag, stil, text) {
     var e = document.createElement(tag);
@@ -369,6 +421,7 @@
     } catch (e) {}
   }
   try {
+    if (window.SR_LADEFEHLER_SCHLIESSEN) window.SR_LADEFEHLER_SCHLIESSEN();   // v0.38 (W1): nur Fehler bis zur Prüfung zählen
     var js = jsBefunde();
     if (!js.length) freigeben();          // alle drei Teile da und passend: sofort frei (nicht auf die CSS warten)
     var c = cssBefund(false);

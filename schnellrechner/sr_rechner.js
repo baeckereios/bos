@@ -2,17 +2,18 @@
    sr_rechner.js — BäckereiOS V2 · Schnellrechner
    Zweck: Rechner, Froster-Frage, Sondertage und Hilfe des Schnellrechners (früher der zweite Skriptblock).
    Ausgezogen aus schnellrechner.html v0.32, Zeilen 1387–2106 (zeichengleich).
-   Version: 0.37 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
+   Version: 0.38 — alle sechs Dateien des Schnellrechners tragen immer dieselbe
    Version wie die Seite; der Wächter am Ende von schnellrechner.html prüft das.
    Änderungen (Kurzzeile; ausführlich in SCHNELLRECHNER_VERSIONEN.md):
+     2026-12-15 · 05:44 · v0.38 · Teile melden sich am Dateiende an, Ladefehler und Seitenschnitt sichtbar (#256)
      2026-12-14 · 16:41 · v0.37 · Gesamtmengen auf zwei feste Seiten, Rand, Hamster-Datei (#271/#239/#265)
      2026-12-14 · 08:02 · v0.36 · Sammelliste: Posten verfallen nach 8 Std., Behalten entfällt
      2026-12-14 · 01:31 · v0.35 · Vorschau: Reiter mittig, Spalten, mehr Türkis (_F2)
      2026-12-13 · 22:20 · v0.34 · Bedarfsvorschau als zweiter Tab, Labor-Farbe (#237)
      2026-12-13 · 15:13 · v0.33 · Umzug in fünf Dateien, Wächter, Wartesperre (#256)
    ═══════════════════════════════════════════════════════════════════ */
-window.SR_TEILE = window.SR_TEILE || {};
-window.SR_TEILE['sr_rechner.js'] = '0.37';   // Anmeldung beim Wächter (Ende schnellrechner.html)
+// Anmeldung beim Wächter: seit v0.38 die LETZTE Anweisung dieser Datei (nach „ENDE RUMPF“). Sie läuft nur,
+// wenn die ganze Datei geladen und ohne Fehler durchgelaufen ist — sonst meldet der Wächter die Datei.
 /* ═══ ENDE KOPF ═══ */
 // ── i18n-Hook (§6 Checkliste — Pflicht, auch wenn aktuell nur Deutsch) ──
 const I18N_DE = {};
@@ -781,3 +782,6 @@ srWideMQ.addEventListener('change', srLayoutAnpassen);
   srLayoutAnpassen();
   await srLadeProdukte();
 })();
+/* ═══ ENDE RUMPF ═══ */
+window.SR_TEILE = window.SR_TEILE || {};
+window.SR_TEILE['sr_rechner.js'] = '0.38';   // Anmeldung beim Wächter (Ende schnellrechner.html) — letzte Anweisung, nichts danach
